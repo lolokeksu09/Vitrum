@@ -1,7 +1,8 @@
 import re, glob, os, json, sys
 ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..'))
 SRC=os.path.join(ROOT,'app/src/main/java/app/rayclient')+'/'
-SKIP={'Diagnostics.kt','LeakCheck.kt','Brand.kt','I18n.kt','Texts.kt','ProblemReport.kt','ConnWizard.kt'}
+# SettingsSearchKeywords contains only non-display search terms.
+SKIP={'Diagnostics.kt','LeakCheck.kt','Brand.kt','I18n.kt','Texts.kt','ProblemReport.kt','ConnWizard.kt','SettingsSearchKeywords.kt'}
 CYR=re.compile(r'[А-Яа-яЁё]')
 
 def parse_string(t, i):

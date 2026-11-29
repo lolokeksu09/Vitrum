@@ -115,33 +115,33 @@ internal fun MainActivity.SettingsTab() {
                     val sections = listOf(
                         SettingsHubSection("Защита и маршруты", listOf(
                             SettingsHubItem("protect", "Защита", "Kill switch, щит приватности, журнал соединений", RayIcons.Shield,
-                                "kill switch lockdown always-on vpn privacy shield journal leak protection secure screen private notifications reconnect hysteria2 app lock блокировка приложения блокировка экрана приватные уведомления скрывать экран скриншоты постоянный vpn автопереключение серверов проверять защиту смена сети перезапуск hysteria"),
+                                SettingsSearchKeywords.forPage("protect")),
                             SettingsHubItem("routes", "Маршруты", "Правила, профили, режим для РФ, игры напрямую", RayIcons.Route,
-                                "routing rules profiles direct block bypass apps packages ipv4 ipv6 domain port country games rules priority маршрутизация правила профили напрямую блокировка обход приложения пакеты домен порт страна игры приоритет исключения")
+                                SettingsSearchKeywords.forPage("routes"))
                         )),
                         SettingsHubSection("Подключение и сеть", listOf(
                             SettingsHubItem("connect", "Подключение", "Запуск, подписки, мониторинг серверов", RayIcons.Plug,
-                                "startup boot background battery optimization autostart subscriptions update monitor ping root work запуск автозапуск фоновый режим батарея оптимизация батареи подписки обновление подписок мониторинг проверка серверов задержка root"),
+                                SettingsSearchKeywords.forPage("connect")),
                             SettingsHubItem("auto", "Автоматизация", "Сценарии по типу сети", RayIcons.Bolt,
-                                "schedule timer trusted wifi ssid roaming mobile network automatic server selection scenarios расписание таймер доверенный wifi доверенные сети мобильная сеть роуминг автоматический выбор сервера сценарии"),
+                                SettingsSearchKeywords.forPage("auto")),
                             SettingsHubItem("network", "Сеть и DNS", "Трафик, замер задержки, DNS", RayIcons.Globe,
-                                "dns doh fake dns tcp udp tls fingerprint fragmentation mtu ping latency traffic speed xray log поддельный dns шифрованный dns фрагментация длина куска пауза mtu пинг задержка трафик скорость журнал")
+                                SettingsSearchKeywords.forPage("network"))
                         )),
                         SettingsHubSection("Внешний вид и сервис", listOf(
                             SettingsHubItem("look", "Оформление", "Тема", RayIcons.Palette,
-                                "theme dark light system language english russian vibration haptics notification speed тема тёмная темная светлая системная язык русский английский вибрация тактильный отклик уведомления скорость"),
+                                SettingsSearchKeywords.forPage("look")),
                             SettingsHubItem("service", "Сервис", "Обновления, root и память Xray", RayIcons.Terminal,
-                                "updates update url root xray memory обновления адрес память ядро"),
+                                SettingsSearchKeywords.forPage("service")),
                             SettingsHubItem("traffic", "Статистика трафика", "Расход данных, приложения и лимиты", RayIcons.Globe,
-                                "traffic usage apps limit mobile wifi трафик приложения лимит мобильная сеть"),
+                                SettingsSearchKeywords.forPage("traffic")),
                             SettingsHubItem("diagnostics", "Диагностика", "Тест скорости, проверка сервера, журнал Xray", RayIcons.Help,
-                                "diagnostics report logs speed test server ping ports диагностика отчёт отчет логи журнал проверка скорости порты")
+                                SettingsSearchKeywords.forPage("diagnostics"))
                         )),
                         SettingsHubSection("Справка и информация", listOf(
                             SettingsHubItem("help", "Справка", "Что означают термины: Reality, DoH, kill switch и другие", RayIcons.Help,
-                                "glossary terms definitions reality doh dns vpn tun xray protocols глоссарий термины определения протоколы"),
+                                SettingsSearchKeywords.forPage("help")),
                             SettingsHubItem("about", "О приложении", "Версия, лицензии компонентов, внешние службы", RayIcons.Info,
-                                "version licenses open source third party services certificate signature sha256 privacy версия лицензии открытый исходный код сторонние службы сертификат подпись конфиденциальность")
+                                SettingsSearchKeywords.forPage("about"))
                         ))
                     )
                     OutlinedTextField(
