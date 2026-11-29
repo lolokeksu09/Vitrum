@@ -18,7 +18,7 @@ on:
         description: 'Caller workflow run ID used to correlate this build (optional)'
         required: false
       stable:
-        description: 'Publish as a stable release (not a pre-release); use only after device verification.'
+        description: 'Deprecated: promote the existing verified APK separately, without rebuilding.'
         type: boolean
         default: false
 
@@ -29,31 +29,42 @@ env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   RELEASE_SOURCE_REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.source_ref != '' && inputs.source_ref || inputs.tag) || github.ref_name }}
 
+concurrency:
+  group: vitrum-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   tests-and-debug-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_SOURCE_REF }}
-      - name: Validate release candidate version before creating the tag
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.source_ref != '' }}
+          fetch-depth: 0
+      - name: Validate immutable release source before signing
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STABLE_REQUEST: ${{ github.event_name == 'workflow_dispatch' && inputs.stable && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::Invalid release tag'; exit 1; }
-          ACTUAL="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*\"([^\"]+)\".*$/\1/p' app/build.gradle.kts)"
-          test "$ACTUAL" = "${RELEASE_TAG#v}" || { echo "::error::versionName does not match $RELEASE_TAG"; exit 1; }
-          SOURCE_SHA="$(git rev-parse HEAD)"
-          if git ls-remote --exit-code origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+          test "$STABLE_REQUEST" = false || { echo "::error::Promote an existing verified release without rebuilding"; exit 1; }
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid release tag"; exit 1; }
+          source_sha="$(git rev-parse HEAD)"
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$source_sha" origin/main || { echo "::error::Release source is not on main"; exit 1; }
+          actual="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' app/build.gradle.kts)"
+          test "$actual" = "${RELEASE_TAG#v}" || { echo "::error::Version does not match release tag"; exit 1; }
+          tags="$(git ls-remote --tags origin "refs/tags/$RELEASE_TAG")"
+          if [ -n "$tags" ]; then
             git fetch origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
-            TAG_SHA="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
-            test "$TAG_SHA" = "$SOURCE_SHA" || { echo '::error::Existing release tag points to another commit'; exit 1; }
+            test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$source_sha" || { echo "::error::Existing tag points to another source"; exit 1; }
           fi
-          echo "Candidate $SOURCE_SHA matches $RELEASE_TAG"
-      - name: Validate existing tag and version
-        if: ${{ github.event_name == 'push' || inputs.source_ref == '' }}
-        run: bash tools/verify-release.sh "$RELEASE_TAG"
+          bash tools/assert-new-release.sh "$RELEASE_TAG"
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -69,7 +80,7 @@ jobs:
       - name: Fetch Xray and databases (verify SHA-256); provide Linux Xray for tests
         run: tools/FETCH_BINARIES.sh --linux
       - name: Unit tests and Debug + Clone builds
-        run: ./gradlew :app:testCloneUnitTest assembleDebug assembleClone assembleCloneAndroidTest --no-daemon --console=plain
+        run: ./gradlew :app:testCloneUnitTest :app:assembleDebug :app:assembleClone :app:assembleCloneAndroidTest --no-daemon --console=plain
       - name: Release APK (R8) — only the existing author key
         env:
           KS_B64: ${{ secrets.VITRUM_KS_BASE64 }}
@@ -98,6 +109,11 @@ jobs:
             rm -f "$OUT"; exit 1
           }
           echo "Release APK verified against the original author certificate"
+      - name: Bind exact source and APK digests
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          bash tools/release-artifacts.sh create "$SOURCE_SHA" app/build/outputs/apk/debug/app-debug.apk release-apk/Vitrum-release-author.apk release-apk/provenance.txt
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -109,27 +125,27 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Vitrum-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Release-APK (R8)
         uses: actions/upload-artifact@v7
         with:
           name: Vitrum-release-apk
-          path: release-apk/*.apk
+          path: |
+            release-apk/Vitrum-release-author.apk
+            release-apk/provenance.txt
           if-no-files-found: error
 
+
   release:
-    # Upload the APK to GitHub Releases for v* tags or a manual run with an explicit tag.
-    # Releases are pre-releases by default; a manual run with stable=true marks the release as stable after device verification.
     needs: tests-and-debug-apk
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.RELEASE_SOURCE_REF }}
+          ref: ${{ needs.tests-and-debug-apk.outputs.source_sha }}
           fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
@@ -139,63 +155,42 @@ jobs:
         with:
           name: Vitrum-release-apk
           path: apk-release
-      - name: Create pre-release with APK
+      - name: Verify and publish a new pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ env.RELEASE_TAG }}
-          STABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.stable && 'true' || 'false' }}
+          SOURCE_SHA: ${{ needs.tests-and-debug-apk.outputs.source_sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          bash tools/release-artifacts.sh verify "$SOURCE_SHA" apk-debug/app-debug.apk apk-release/Vitrum-release-author.apk apk-release/provenance.txt
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/main
+          tags="$(git ls-remote --tags origin "refs/tags/$TAG")"
+          if [ -n "$tags" ]; then
+            git fetch origin "refs/tags/$TAG:refs/tags/$TAG"
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$SOURCE_SHA" || { echo "::error::Tag no longer matches the built source"; exit 1; }
+          fi
+          bash tools/assert-new-release.sh "$TAG"
           V="${TAG#v}"
-          DBG="Vitrum-$V-debug-fallback.apk"
-          test -s apk-release/Vitrum-release-author.apk || {
-            echo "::error::Author-signed release APK is missing; do not publish"
-            exit 1
-          }
           REL="Vitrum-$V.apk"
+          DBG="Vitrum-$V-debug-fallback.apk"
           cp apk-release/Vitrum-release-author.apk "$REL"
-          SIGN='**Signature:** current maintainer key, certificate SHA-256 `8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61` (verified after build). The official APK updates the previous version with the same certificate. The debug fallback is signed separately and is not an update package.'
-          cp "$(ls apk-debug/*.apk | head -n 1)" "$DBG"
+          cp apk-debug/app-debug.apk "$DBG"
           {
             if [ -f "docs/releases/$TAG.md" ]; then cat "docs/releases/$TAG.md"; else
-              echo "APKs were built by GitHub Actions. They have not been verified on a physical device."; fi
-            echo; echo "$SIGN"
-            echo; echo '**Files:** `'"$REL"'` — release configuration (R8); `'"$DBG"'` — debug build (fallback only).'
-            echo; echo '**SHA-256 checksums for this release:**'; echo '```'; sha256sum "$REL" "$DBG"; echo '```'
+              echo "APKs were built by GitHub Actions. Physical-device acceptance is pending."; fi
+            echo
+            echo "Source commit: $SOURCE_SHA"
+            echo "Official APK: author certificate verified during build. Debug fallback is not an update package."
+            echo
+            echo "SHA-256:"
+            echo '~~~'
+            sha256sum "$REL" "$DBG"
+            echo '~~~'
           } > release-notes.md
-          SOURCE_SHA="$(git rev-parse HEAD)"
-          if [ "$TAG" = "v2.8.3" ]; then
-            # Persist the actual APK hashes in the checked-in release notes before publishing.
-            git fetch origin main
-            MAIN_SHA="$(git rev-parse origin/main)"
-            git merge-base --is-ancestor "$SOURCE_SHA" "$MAIN_SHA" || {
-              echo '::error::Release source is not an ancestor of main; refusing to update release notes'
-              exit 1
-            }
-            git checkout -B release-notes origin/main
-            cp release-notes.md "docs/releases/$TAG.md"
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add "docs/releases/$TAG.md"
-            if ! git diff --cached --quiet; then
-              git commit -m "docs: record Vitrum 2.8.3 APK checksums"
-              git push origin HEAD:main
-            fi
-          fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            CURRENT_PRERELEASE="$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)"
-            if [ "$CURRENT_PRERELEASE" = "false" ] && [ "$STABLE" != "true" ]; then
-              echo "Release $TAG is already stable; refusing to modify it without stable=true"
-              exit 1
-            fi
-            gh release edit "$TAG" --notes-file release-notes.md
-            if [ "$STABLE" = "true" ]; then
-              gh release edit "$TAG" --prerelease=false --latest
-            fi
-          else
-            if [ "$STABLE" = "true" ]; then KIND=--latest; else KIND=--prerelease; fi
-            gh release create "$TAG" $KIND --target "$SOURCE_SHA" --title "Vitrum $TAG" --notes-file release-notes.md
-          fi
-          gh release upload "$TAG" "$REL" "$DBG" --clobber
-          sha256sum "$REL" "$DBG"
+          # Never edit or replace an existing release or its assets. A failed
+          # upload leaves a draft for explicit maintainer recovery.
+          gh release create "$TAG" "$REL" "$DBG" --draft --prerelease --target "$SOURCE_SHA" --title "Vitrum $TAG" --notes-file release-notes.md
+          gh release edit "$TAG" --draft=false --prerelease

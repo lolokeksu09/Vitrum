@@ -1,0 +1,112 @@
+AutoStore.kt|Keystore недоступен
+Demo.kt|Германия · Франкфурт
+Demo.kt|Нидерланды · Амстердам
+Demo.kt|Новые серверы в Японии и Турции
+Demo.kt|Ошибка: Тестовая ошибка подключения
+Demo.kt|Подключено: [P]
+Demo.kt|🇩🇪 Германия · Франкфурт
+Demo.kt|🇫🇮 Финляндия · Хельсинки
+Demo.kt|🇯🇵 Япония · Токио
+Demo.kt|🇰🇿 Казахстан · Алматы
+Demo.kt|🇳🇱 Нидерланды · Амстердам
+Demo.kt|🇷🇺 Россия → 🇩🇪 Германия (мост)
+Demo.kt|🇸🇪 Швеция · Стокгольм
+Demo.kt|🇹🇷 Турция · Стамбул
+Demo.kt|🇺🇸 США · Нью-Йорк
+DnsRoutePolicy.kt|{0} DoT TCP/853 и DoQ UDP/853 направляются через Xray до общих direct-правил, если раньше их не изменили пользовательские правила, блокировка IPv6 или ограничения TCP/UDP. Это схема маршрутизации, не проверка DNS-утечек. Приложения вне VPN и DoH на 443 здесь не измеряются.
+GameScreen.kt|Нет ответов
+RayVpnService.kt|. Скачанная база IP отключена, подключитесь снова
+RayVpnService.kt|TUN сохранён. {0}. Отключайте VPN только если допускаете прямой доступ.
+RayVpnService.kt|Xray завершился после проверки
+RayVpnService.kt|Xray нового сервера завершился
+RayVpnService.kt|Xray нового сервера не запустился
+RayVpnService.kt|{0}; восстановление Xray не удалось
+RayVpnService.kt|{0}; прежний Xray завершился
+RayVpnService.kt|{0}; прежний сервер не ответил
+RayVpnService.kt|{0}; прежний сервер не удалось подготовить
+RayVpnService.kt|Не удалось переключиться. Восстановлен {0}
+RayVpnService.kt|Не удалось переключиться: {0}
+RayVpnService.kt|Откройте Vitrum и подключитесь вручную ({0})
+RayVpnService.kt|Ошибка: Android не разрешил запуск VPN-службы
+RayVpnService.kt|Переключение: {0}…
+RayVpnService.kt|Переключено на {0}
+RayVpnService.kt|Переподключение…
+RayVpnService.kt|Сервер уже выбран
+RayVpnService.kt|кандидаты и прежний сервер не ответили
+RayVpnService.kt|не удалось подготовить новый сервер
+RayVpnService.kt|новый сервер не ответил через Xray
+RayVpnService.kt|прежний сервер не найден
+RouteExplain.kt|Android VPN: приложение исключено из TUN. Правила Xray к нему не применяются.
+RouteExplain.kt|«Прочий трафик»: правило Xray №{0}, {1}.
+RouteExplain.kt|Первое совпадение — правило Xray №{0}: {1}.
+RouteExplain.kt|Правило Xray №{0} может сработать, но для точного решения нужны DNS, геобаза или данные соединения: {1}.
+RouteExplain.kt|Совпадений нет: применяется «Прочий трафик» ({0}).
+RouteExplain.kt|без фильтра
+RouteExplain.kt|блокировать
+RoutingScreen.kt|. Обновляется раз в сутки по Wi-Fi.
+RoutingScreen.kt|Включена. Обновлено [P]
+Scenarios.kt|Не удалось отправить команду смены сервера
+Scenarios.kt|сеть
+ServersScreen.kt|Нет ответа
+SettingsScreen.kt|dns doh fake dns tcp udp tls fingerprint fragmentation mtu ping latency traffic speed xray log поддельный dns шифрованный dns фрагментация длина куска пауза mtu пинг задержка трафик скорость журнал
+SettingsScreen.kt|glossary terms definitions reality doh dns vpn tun xray protocols глоссарий термины определения протоколы
+SettingsScreen.kt|kill switch lockdown always-on vpn privacy shield journal leak protection secure screen private notifications reconnect hysteria2 app lock блокировка приложения блокировка экрана приватные уведомления скрывать экран скриншоты постоянный vpn автопереключение серверов проверять защиту смена сети перезапуск hysteria
+SettingsScreen.kt|routing rules profiles direct block bypass apps packages ipv4 ipv6 domain port country games rules priority маршрутизация правила профили напрямую блокировка обход приложения пакеты домен порт страна игры приоритет исключения
+SettingsScreen.kt|schedule timer trusted wifi ssid roaming mobile network automatic server selection scenarios расписание таймер доверенный wifi доверенные сети мобильная сеть роуминг автоматический выбор сервера сценарии
+SettingsScreen.kt|startup boot background battery optimization autostart subscriptions update monitor ping root work запуск автозапуск фоновый режим батарея оптимизация батареи подписки обновление подписок мониторинг проверка серверов задержка root
+SettingsScreen.kt|theme dark light system language english russian vibration haptics notification speed тема тёмная темная светлая системная язык русский английский вибрация тактильный отклик уведомления скорость
+SettingsScreen.kt|updates update url diagnostics report logs root speed test xray memory traffic apps обновления адрес диагностика отчёт отчет логи журнал проверка скорости память трафик приложения лимит
+SettingsScreen.kt|version licenses open source third party services certificate signature sha256 privacy версия лицензии открытый исходный код сторонние службы сертификат подпись конфиденциальность
+Shield.kt|IP выхода совпал с прямым ({0}). Это повод проверить маршруты отдельно, но само по себе совпадение не доказывает утечку.{1}
+Shield.kt|Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}. Проверьте владельца отдельно.{2}
+Shield.kt|Не удалось получить IP через VPN ({0}). Реальный IP: {1}.{2}
+Shield.kt|Прямой IP не сравнивался. Это отдельная проверка, отправляющая запрос вне VPN. Обычная диагностика его не запрашивает.{0}
+Shield.kt|Реальный IP {0}. Подключитесь к серверу и проверьте снова, чтобы сравнить IP.{1}
+Shield.kt|Результат устарел: сервер или подключение изменились. Проверьте снова.{0}
+Shield.kt|Среди проверенных типичных TCP-портов 127.0.0.1 открытых не найдено. Это не полное сканирование и не доказательство отсутствия утечек.{0}
+ShieldAuditHistory.kt|VITRUM — история проверок Щита приватности
+ShieldAuditHistory.kt|{0} | порты: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN
+ShieldAuditHistory.kt|Локальные порты: {0}
+ShieldAuditHistory.kt|Не доказывает отсутствие DNS, IPv4/IPv6 или других утечек.
+ShieldAuditHistory.kt|Только отметки времени и категории результатов.
+ShieldAuditHistory.kt|не проверено
+ShieldScreen.kt|UNKNOWN · не проверено или результат устарел
+SubscriptionErrorText.kt|В подписке нет поддерживаемых серверов (JSON-ответ). Проверьте формат подписки.
+SubscriptionErrorText.kt|В подписке нет поддерживаемых серверов. Проверьте формат подписки.
+SubscriptionErrorText.kt|Вместо списка серверов получена HTML-страница. Проверьте адрес подписки.
+SubscriptionErrorText.kt|Не удалось загрузить подписку. Проверьте адрес и доступность сервера.
+SubscriptionErrorText.kt|Не удалось найти адрес сервера подписки. Проверьте DNS и сеть.
+SubscriptionErrorText.kt|Не удалось подключиться к серверу подписки.
+SubscriptionErrorText.kt|Не удалось установить защищённое HTTPS-соединение. Проверьте сертификат и дату устройства.
+SubscriptionErrorText.kt|Превышено время ожидания ответа подписки.
+Subscriptions.kt|JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены
+Subscriptions.kt|Не удалось разобрать ссылку сервера. Проверьте формат.
+Subscriptions.kt|Не удалось сохранить отключение авто-серверов: настройки не изменены
+Subscriptions.kt|Не удалось сохранить удаление авто-серверов: данные не изменены
+Updater.kt|Автообновления доступны для сборки с подписью автора. Debug APK с одноразовой подписью обновляется только вручную
+VpnEventHistory.kt|VITRUM — события VPN (только память устройства)
+VpnEventHistory.kt|Нет адресов, доменов, подписок, ключей и сетевого трафика.
+VpnEventHistory.kt|Смен серверов: {0}; проблем: {1}; потерь сети: {2}
+XrayCoreManager.kt|GitHub не отдал архив Xray: HTTP {0}
+XrayCoreManager.kt|GitHub ответил HTTP {0}
+XrayCoreManager.kt|SHA-256 архива Xray не совпал с официальным .dgst
+XrayCoreManager.kt|Xray не ответил на проверку версии за 8 секунд
+XrayCoreManager.kt|Архив Xray больше допустимого размера
+XrayCoreManager.kt|Архив не содержит совместимый ELF ARM64 (AArch64)
+XrayCoreManager.kt|Бинарник Xray превышает лимит размера
+XrayCoreManager.kt|В .dgst нет SHA-256
+XrayCoreManager.kt|В архиве больше одного файла xray
+XrayCoreManager.kt|В архиве нет допустимого бинарника xray
+XrayCoreManager.kt|Выбранная версия Xray не установлена или не прошла проверку; используется встроенное ядро
+XrayCoreManager.kt|На устройстве нет системного linker64
+XrayCoreManager.kt|Не удалось атомарно установить Xray
+XrayCoreManager.kt|Не удалось выставить исполняемый флаг Xray
+XrayCoreManager.kt|Не удалось заменить временный Xray
+XrayCoreManager.kt|Не удалось создать папку версии Xray
+XrayCoreManager.kt|Не удалось сохранить метаданные Xray
+XrayCoreManager.kt|Некорректная SHA-256 в .dgst
+XrayCoreManager.kt|Некорректная версия Xray
+XrayCoreManager.kt|Ответ GitHub превышает допустимый размер
+XrayCoreManager.kt|Проверка версии Xray не подтвердила {0}: {1}
+XrayCoreManager.kt|Пустой архив Xray
+XrayCoreManager.kt|Разрешены только HTTPS assets официального GitHub XTLS/Xray-core

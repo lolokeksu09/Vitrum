@@ -42,13 +42,13 @@ For a manual release dispatch:
 - `tag` is the intended tag such as `v2.1.0`;
 - for a **new tag**, provide `source_ref` as the exact branch or, preferably, immutable commit SHA to build; the workflow validates that `versionName` matches the tag before creating the release tag;
 - if `source_ref` is left empty, the workflow checks out the tag supplied in `tag` and requires that tag to already exist and match the checked-out source;
-- `stable` defaults to `false`, which keeps a newly created release as a pre-release.
+- `stable=true` is rejected by the build workflow. All new builds are published as pre-releases. Promote a previously accepted APK by changing release metadata only, without rebuilding.
 
 The workflow verifies that `versionName` matches the tag when a source ref is supplied, verifies the author signing certificate, uploads the author-signed APK and a separately signed debug fallback, and records SHA-256 hashes in the release notes.
 
-Set `stable=true` only after the maintainer has accepted the candidate on the intended physical device(s). A debug fallback is for diagnosis only and must never be presented as an official update.
+After physical acceptance of the exact published APK and verification of its digest and author certificate, the maintainer may promote it using `gh release edit TAG --prerelease=false --latest`. This changes metadata only. A debug fallback is for diagnosis only and must never be presented as an official update.
 
-Existing stable releases are guarded by the workflow: they must not be silently converted or overwritten through an ordinary pre-release dispatch. Do not move or force-update an existing version tag. Publish a corrected build under a new patch version and explain the change.
+All existing releases, including drafts and pre-releases, are rejected by the build workflow. The source must be an ancestor of main and the same exact SHA is passed to the publishing job; both APK digests are rechecked. A failed draft upload requires explicit maintainer recovery, never automatic asset replacement. Do not move or force-update an existing version tag. Publish a corrected build under a new patch version and explain the change.
 
 ## 5. Lite releases
 

@@ -1,15 +1,32 @@
 #!/bin/bash
-# Фоновая сборка. Использование: tools/build.sh tests|debug|release|all
-#   tests   - unit-тесты и компиляция Android instrumentation для Clone; debug - отладочный APK; release - подписанный APK (нужны keystore/vitrum-release.jks и VITRUM_KS_PASS); all - проверки, Debug, Clone, release.
-# Ход: tail -n 3 /tmp/vitrum-build/<этап>.log ; конец: файл /tmp/vitrum-build/done. Релиз занимает 5-9 минут (R8), не убивайте Gradle через pkill -f gradlew.
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"; OUT=/tmp/vitrum-build; mkdir -p "$OUT"
-if [ "${VITRUM_BG:-}" != 1 ]; then rm -f "$OUT/done"; VITRUM_BG=1 setsid nohup "$0" "$@" >/dev/null 2>&1 </dev/null & echo "Запущено в фоне: $OUT"; exit 0; fi
-cd "$ROOT"; export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
-run() { ./gradlew "${@:2}" --no-daemon --console=plain > "$OUT/$1.log" 2>&1; echo "exit=$?" >> "$OUT/$1.log"; }
+# Background main-app build. done contains the exact aggregate exit code.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT=/tmp/vitrum-build
+mkdir -p "$OUT"
+case "${1:-all}" in tests|debug|release|all) ;; *) echo "Usage: tools/build.sh tests|debug|release|all" >&2; exit 2;; esac
+if [ "${VITRUM_BG:-}" != 1 ]; then
+  rm -f "$OUT/done"
+  VITRUM_BG=1 setsid nohup "$0" "$@" >/dev/null 2>&1 </dev/null &
+  echo "Запущено в фоне: $OUT (done содержит exit=N)"
+  exit 0
+fi
+cd "$ROOT" || exit 1
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
+status=0
+run() {
+  local name="$1" rc=0
+  shift
+  ./gradlew "$@" --no-daemon --console=plain > "$OUT/$name.log" 2>&1 || rc=$?
+  printf 'exit=%s\n' "$rc" >> "$OUT/$name.log"
+  if [ "$status" -eq 0 ]; then status="$rc"; fi
+  return "$rc"
+}
 case "${1:-all}" in
-  tests)   run tests :app:testCloneUnitTest :lite:testDebugUnitTest assembleClone assembleCloneAndroidTest ;;
-  debug)   run debug assembleDebug ;;
-  release) run release assembleRelease ;;
-  all)     run tests :app:testCloneUnitTest :lite:testDebugUnitTest assembleClone assembleCloneAndroidTest assembleDebug; run release assembleRelease ;;
+  tests) run tests :app:testCloneUnitTest :app:assembleClone :app:assembleCloneAndroidTest ;;
+  debug) run debug :app:assembleDebug ;;
+  release) run release :app:assembleRelease ;;
+  all) run tests :app:testCloneUnitTest :app:assembleClone :app:assembleCloneAndroidTest :app:assembleDebug && run release :app:assembleRelease ;;
 esac
-echo done > "$OUT/done"
+printf 'exit=%s\n' "$status" > "$OUT/done"
+exit "$status"
