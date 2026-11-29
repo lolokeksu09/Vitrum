@@ -24,14 +24,19 @@ const SIGTERM: c_int = 15;
 struct Registry {
     next: i32,
     children: HashMap<i32, Child>,
+    retired: Vec<Child>,
 }
 impl Registry {
     fn new() -> Self {
-        Self { next: 1, children: HashMap::new() }
+        Self { next: 1, children: HashMap::new(), retired: Vec::new() }
     }
     fn start(&mut self, command: &mut Command) -> io::Result<i32> {
         if self.next == i32::MAX {
             return Err(io::Error::other("process handle space exhausted"));
+        }
+        self.reap_retired();
+        if !self.retired.is_empty() {
+            return Err(io::Error::other("previous child has not exited"));
         }
         let child = command.spawn()?;
         let handle = self.next;
@@ -48,8 +53,17 @@ impl Registry {
             None => false,
         }
     }
+    fn reap_retired(&mut self) {
+        self.retired.retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
+    }
     fn take(&mut self, handle: i32) -> Option<Child> {
         self.children.remove(&handle)
+    }
+    fn stop(&mut self, handle: i32) {
+        self.reap_retired();
+        if let Some(child) = self.take(handle) {
+            if let Some(pending) = stop_child(child) { self.retired.push(pending); }
+        }
     }
 }
 static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
@@ -75,25 +89,38 @@ fn inherit_fd(command: &mut Command, fd: c_int) {
         });
     }
 }
-fn stop_child(mut child: Child) {
-    if !matches!(child.try_wait(), Ok(None)) { return; }
-    // The registry has transferred exclusive ownership. A running or zombie
-    // child keeps its PID until its exclusive owner reaps it.
+// Retain ownership on uncertain wait/kill outcomes. Never launch a replacement
+// while an earlier child that was asked to stop can still own the TUN.
+fn stop_child(mut child: Child) -> Option<Child> {
+    match child.try_wait() {
+        Ok(Some(_)) => return None,
+        Err(_) => return Some(child),
+        Ok(None) => {}
+    }
     unsafe { kill(child.id() as c_int, SIGTERM); }
     let deadline = Instant::now() + Duration::from_millis(300);
     while Instant::now() < deadline {
         match child.try_wait() {
-            Ok(Some(_)) | Err(_) => return,
+            Ok(Some(_)) => return None,
+            Err(_) => return Some(child),
             Ok(None) => thread::sleep(Duration::from_millis(20)),
         }
     }
-    if matches!(child.try_wait(), Ok(None)) {
-        let _ = child.kill();
-        // Wait off the caller thread: never re-use the raw PID after reaping.
-        let _ = thread::Builder::new().name("vitrum-rust-reaper".into()).spawn(move || {
-            let _ = child.wait();
-        });
+    match child.try_wait() {
+        Ok(Some(_)) => return None,
+        Err(_) => return Some(child),
+        Ok(None) => {}
     }
+    let _ = child.kill();
+    let deadline = Instant::now() + Duration::from_millis(500);
+    while Instant::now() < deadline {
+        match child.try_wait() {
+            Ok(Some(_)) => return None,
+            Err(_) => return Some(child),
+            Ok(None) => thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    Some(child)
 }
 
 unsafe fn path<'a>(ptr: *const c_char) -> Option<&'a OsStr> {
@@ -130,8 +157,7 @@ pub extern "C" fn vitrum_alive(handle: c_int) -> c_int {
 
 #[no_mangle]
 pub extern "C" fn vitrum_stop(handle: c_int) {
-    let child = registry().lock().ok().and_then(|mut r| r.take(handle));
-    if let Some(child) = child { stop_child(child); }
+    if let Ok(mut r) = registry().lock() { r.stop(handle); }
 }
 
 #[cfg(test)]
@@ -143,12 +169,44 @@ mod tests {
     fn obsolete_handle_does_not_stop_replacement() {
         let mut r = Registry::new();
         let first = r.start(&mut Command::new("sleep").arg("30")).unwrap();
-        stop_child(r.take(first).unwrap());
+        r.stop(first);
         let next = r.start(&mut Command::new("sleep").arg("30")).unwrap();
         assert_ne!(first, next);
         assert!(r.take(first).is_none());
         assert!(r.running(next));
-        stop_child(r.take(next).unwrap());
+        r.stop(next);
+    }
+
+    #[test]
+    fn retired_child_blocks_spawn_until_exit() {
+        let mut r = Registry::new();
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        r.retired.push(child);
+        assert!(r.start(&mut Command::new("true")).is_err());
+        let child = r.retired.first_mut().unwrap();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        r.reap_retired();
+        assert!(r.retired.is_empty());
+        let handle = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        r.stop(handle);
+        assert!(!r.running(handle));
+    }
+
+    #[test]
+    fn term_resistant_child_is_reaped_before_replacement() {
+        use std::io::{BufRead, BufReader};
+        let mut r = Registry::new();
+        let mut command = Command::new("sh");
+        command.args(["-c", "trap '' TERM; echo ready; exec sleep 30"]).stdout(Stdio::piped());
+        let handle = r.start(&mut command).unwrap();
+        let mut ready = String::new();
+        BufReader::new(r.children.get_mut(&handle).unwrap().stdout.take().unwrap())
+            .read_line(&mut ready).unwrap();
+        assert_eq!(ready.trim(), "ready");
+        r.stop(handle);
+        assert!(r.retired.is_empty());
+        assert!(!r.running(handle));
     }
 
     #[test]

@@ -4,6 +4,11 @@ on:
     paths:
       - 'native/vitrum-process/**'
       - 'tools/build-rust-candidate.sh'
+      - 'tools/verify-rust-apk.py'
+      - 'app/build.gradle.kts'
+      - 'app/src/main/java/app/rayclient/Native.kt'
+      - 'app/src/main/java/app/rayclient/RustNativeCandidate.kt'
+      - 'app/src/androidTest/java/app/rayclient/RustNativeCandidateTest.kt'
       - '.github/workflows/rust-native-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -11,7 +16,7 @@ permissions:
 jobs:
   host-and-arm64:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - name: Install pinned Rust toolchain
@@ -31,6 +36,32 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Build candidate ARM64 libraries and validate JNI symbols
         run: bash tools/build-rust-candidate.sh
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER="$(find "$SDK/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$MANAGER"
+          "$MANAGER" "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Fetch verified Xray assets
+        run: tools/FETCH_BINARIES.sh --linux
+      - name: Build opt-in Clone and instrumentation APKs
+        run: ./gradlew :app:assembleClone :app:assembleCloneAndroidTest -PvitrumRustCandidate=true --no-daemon --build-cache --console=plain
+      - name: Verify packaged candidate
+        run: |
+          bash tools/verify-clone-apk.sh app/build/outputs/apk/clone/app-clone.apk
+          python3 tools/verify-rust-apk.py candidate app/build/outputs/apk/clone/app-clone.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Vitrum-Rust-Clone-device-test
+          path: |
+            app/build/outputs/apk/clone/app-clone.apk
+            app/build/outputs/apk/androidTest/clone/*.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: Vitrum-Rust-ARM64-candidate

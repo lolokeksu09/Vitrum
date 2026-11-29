@@ -63,6 +63,11 @@ jobs:
           python3 tools/check-workdatabase-r8.py "${release_apks[0]}"
       - name: Verify Clone APK identity and package metadata
         run: bash tools/verify-clone-apk.sh app/build/outputs/apk/clone/app-clone.apk
+      - name: Verify ordinary APKs exclude Rust candidate libraries
+        run: |
+          for apk in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/clone/*.apk app/build/outputs/apk/release/*.apk; do
+            python3 tools/verify-rust-apk.py absent "$apk"
+          done
       - name: Upload Clone APK
         uses: actions/upload-artifact@v7
         with:

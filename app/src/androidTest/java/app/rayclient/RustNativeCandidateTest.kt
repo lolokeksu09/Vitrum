@@ -15,6 +15,7 @@ class RustNativeCandidateTest {
         val i = InstrumentationRegistry.getInstrumentation()
         assumeTrue("Requires explicit rustCandidate=true", InstrumentationRegistry.getArguments().getString("rustCandidate") == "true")
         assertTrue(android.os.Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"))
+        assertTrue("Install the Rust-enabled Clone APK", Native.usesRust)
         val ctx = i.targetContext
         val dir = File(ctx.cacheDir, "rust-native-probe").apply { mkdirs() }
         val cfg = File(dir, "config.json").apply {
@@ -23,14 +24,20 @@ class RustNativeCandidateTest {
         val log = File(dir, "xray.log")
         var handle = -1
         try {
-            handle = RustNativeCandidate.spawn(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+            handle = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
             assertTrue("Candidate spawn failed", handle > 0)
             Thread.sleep(1000)
-            assertTrue("Xray exited before stop", RustNativeCandidate.alive(handle))
-            RustNativeCandidate.stop(handle)
-            assertFalse(RustNativeCandidate.alive(handle))
+            assertTrue("Xray exited before stop", Native.isRunning(handle))
+            Native.stop(handle)
+            assertFalse(Native.isRunning(handle))
+            val old = handle
+            handle = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+            assertTrue(handle > 0 && handle != old)
+            Native.stop(old)
+            assertTrue(Native.isRunning(handle))
+            assertTrue(Native.start(File(dir, "missing-xray").absolutePath, cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1) <= 0)
         } finally {
-            RustNativeCandidate.stop(handle)
+            Native.stop(handle)
             dir.deleteRecursively()
         }
     }

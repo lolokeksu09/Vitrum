@@ -16,6 +16,7 @@ android {
         versionName = "2.1.2"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "RUST_PROCESS_RUNTIME", "false")
     }
     signingConfigs {
         if (System.getenv("VITRUM_KS_PASS") != null) create("release") {
@@ -30,6 +31,7 @@ android {
             applicationIdSuffix = ".clone"
             versionNameSuffix = "-clone"
             matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "RUST_PROCESS_RUNTIME", (providers.gradleProperty("vitrumRustCandidate").orNull == "true").toString())
         }
         release {
             isMinifyEnabled = true; isShrinkResources = true
@@ -39,9 +41,9 @@ android {
     }
     // Candidate libraries are opt-in and never included in the official Release.
     if (providers.gradleProperty("vitrumRustCandidate").orNull == "true") {
-        sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs"))
+        sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
