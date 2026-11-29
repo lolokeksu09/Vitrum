@@ -1,0 +1,108 @@
+package app.rayclient
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+
+internal data class CatalogRow(
+    val server: Server,
+    val selected: Boolean,
+    val favorite: Boolean,
+    val subscriptionName: String?,
+    val ping: Int?,
+    val note: String?,
+    val sampleCount: Int,
+    val uptime: Double,
+    val medianMs: Int
+)
+internal data class CatalogGroup(val subscription: Sub, val count: Int, val rows: List<CatalogRow>)
+internal data class CatalogUiState(
+    val filters: CatalogFilters,
+    val effectiveCountry: String,
+    val countries: List<Pair<String, Int>>,
+    val favorites: List<CatalogRow>,
+    val manual: List<CatalogRow>,
+    val groups: List<CatalogGroup>,
+    val subscriptionCounts: Map<String, Int>,
+    val hasServers: Boolean,
+    val hasSubscriptions: Boolean,
+    val filteredEmpty: Boolean,
+    val sort: CatalogSort,
+    val subBusy: Int,
+    val pingBusy: Boolean,
+    val connected: Boolean,
+    val routeBusy: Boolean,
+    val internetAvailable: Boolean
+)
+
+internal object CatalogProjection {
+    fun build(source: CatalogSource, filters: CatalogFilters, internet: Boolean,
+              stats: (String) -> Stat?, rank: (String, Int?) -> Double): CatalogUiState {
+        val countries = Countries.available(source.servers.map { it.name })
+        val country = filters.country.takeIf { code -> countries.size >= 2 && countries.any { it.first == code } }.orEmpty()
+        val matching = source.servers.filter {
+            (filters.query.isBlank() || it.name.contains(filters.query, ignoreCase = true)) &&
+                (country.isEmpty() || Countries.flagCode(it.name) == country) &&
+                (!filters.favoritesOnly || it.link in source.favorites)
+        }
+        // Compute ranking once per matching server, not from inside the sort comparator.
+        val sorted = when (source.sort) {
+            CatalogSort.DEFAULT -> matching
+            CatalogSort.PING -> matching.sortedBy { source.pings[it.id]?.takeIf { p -> p > 0 } ?: Int.MAX_VALUE }
+            CatalogSort.RATING -> matching.map { it to rank(it.link, source.pings[it.id]) }.sortedByDescending { it.second }.map { it.first }
+        }
+        val names = source.subscriptions.associate { it.id to it.name }
+        val counts = source.servers.mapNotNull { it.subId }.groupingBy { it }.eachCount()
+        val rows = sorted.map { s ->
+            val health = stats(s.link)
+            CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
+                s.subId?.let { names[it] }, source.pings[s.id], source.pingNotes[s.id],
+                health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0)
+        }
+        val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }
+        val showEmptyGroups = filters.query.isBlank() && country.isEmpty()
+        val groups = if (filters.favoritesOnly) emptyList() else source.subscriptions.mapNotNull { sub ->
+            val matches = grouped[sub.id].orEmpty()
+            // Keep a subscription manageable even when it has never returned servers.
+            if (matches.isEmpty() && !(showEmptyGroups && (counts[sub.id] ?: 0) == 0)) null
+            else CatalogGroup(sub, counts[sub.id] ?: 0, matches.filterNot { it.favorite })
+        }
+        return CatalogUiState(filters, country, countries, rows.filter { it.favorite },
+            if (filters.favoritesOnly) emptyList() else rows.filter { it.server.subId == null && !it.favorite },
+            groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
+            source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
+            source.connected, source.routeBusy, internet)
+    }
+}
+
+internal class ServerCatalogViewModel(
+    private val repository: ServerCatalogRepository,
+    testScope: CoroutineScope? = null
+) : ViewModel() {
+    private val filters = MutableStateFlow(repository.initialFilters())
+    private fun project(source: CatalogSource, filters: CatalogFilters, internet: Boolean) =
+        CatalogProjection.build(source, filters, internet, repository::stats, repository::rank)
+    val state = combine(repository.snapshots, filters, repository.internet, ::project)
+        .stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0),
+            project(repository.current(), filters.value, repository.internetNow()))
+
+    fun search(query: String) { filters.update { it.copy(query = query) } }
+    fun selectCountry(country: String) { filters.update { it.copy(country = country) } }
+    fun showFavorites(only: Boolean) { filters.update { it.copy(favoritesOnly = only) } }
+    fun resetFilters() { filters.value = CatalogFilters() }
+    fun sort(sort: CatalogSort) = repository.setSort(sort)
+    fun refreshAll() = repository.refreshAll()
+    fun refresh(id: String) = repository.refresh(id)
+    fun setJson(id: String, enabled: Boolean) = repository.setJson(id, enabled)
+    fun deleteSubscription(id: String) = repository.deleteSubscription(id)
+    fun deleteServer(id: String) = repository.deleteServer(id)
+    fun toggleFavorite(id: String) = repository.toggleFavorite(id)
+    fun pingAll() = repository.pingAll()
+    fun requestAdd() = repository.requestAdd()
+    fun addInput(text: String, name: String = "") = repository.addInput(text, name)
+}
