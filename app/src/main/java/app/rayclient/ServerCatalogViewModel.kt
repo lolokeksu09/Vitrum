@@ -3,6 +3,9 @@ package app.rayclient
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -80,6 +83,7 @@ internal object CatalogProjection {
     }
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal class ServerCatalogViewModel(
     private val repository: ServerCatalogRepository,
     testScope: CoroutineScope? = null
@@ -87,9 +91,12 @@ internal class ServerCatalogViewModel(
     private val filters = MutableStateFlow(repository.initialFilters())
     private fun project(source: CatalogSource, filters: CatalogFilters, internet: Boolean) =
         CatalogProjection.build(source, filters, internet, repository::stats, repository::rank)
-    val state = combine(repository.snapshots, filters, repository.internet, ::project)
-        .stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0),
-            project(repository.current(), filters.value, repository.internetNow()))
+    val state = combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
+        Triple(source, filter, online)
+    }.mapLatest { (source, filter, online) ->
+        withContext(Dispatchers.Default) { project(source, filter, online) }
+    }.stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0),
+        CatalogProjection.build(repository.current(), filters.value, repository.internetNow(), { null }, { _, _ -> 0.5 }))
 
     fun search(query: String) { filters.update { it.copy(query = query) } }
     fun selectCountry(country: String) { filters.update { it.copy(country = country) } }

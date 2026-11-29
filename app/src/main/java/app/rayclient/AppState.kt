@@ -324,23 +324,7 @@ object AppState {
         when (pingMode) {
             2 -> Pinger.viaServers()
             3 -> Pinger.viaVpn()
-            // не больше 16 потоков на любой размер подписки (раньше поток на каждый сервер)
-            else -> java.util.concurrent.Executors.newFixedThreadPool(pingWorkers(16)).also { pool ->
-                val rootReady by lazy { rootOn && RootShell.available() }
-                servers.toList().filter { !it.isAuto }.forEach { sv ->
-                    pool.execute {
-                        pings[sv.id] = runCatching {
-                            val p = Links.parse(sv.link)
-                            val addr = InetAddress.getByName(p.host)   // DNS до начала замера: в пинг входит только сама связь
-                            if (pingMode == 0) {
-                                val t0 = System.nanoTime()
-                                Socket().use { it.connect(InetSocketAddress(addr, p.port), 3000) }
-                                ((System.nanoTime() - t0) / 1_000_000).toInt()
-                            } else IcmpPing.ping(addr) { rootReady }.also { if (it < 0) error("нет ответа") }
-                        }.getOrDefault(-1)
-                    }
-                }
-            }.shutdown()
+            else -> Pinger.directBatch(servers.toList(), pingMode, pingWorkers(16), rootOn)
         }
     }
 }
