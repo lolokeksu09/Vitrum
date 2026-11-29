@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -256,43 +257,45 @@ private fun MainActivity.RoutesPage(onBack: () -> Unit) {
 @Composable
 internal fun MainActivity.SettingsProtection() {
     val act = this
+    val model = settingsViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
         Panel(Modifier.padding(top = 8.dp)) {
-            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { AppState.showShield = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { model.showShield() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_shield), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Text(I18n.tr("Щит приватности"), style = MaterialTheme.typography.titleMedium); Text(I18n.tr("Оценка защиты и советы, как её усилить"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Icon(RayIcons.Chevron, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Divider()
-            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { AppState.showJournal = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { model.showJournal() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(RayIcons.Journal, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Text(I18n.tr("Журнал соединений"), style = MaterialTheme.typography.titleMedium); Text(I18n.tr("Куда ходит трафик: через VPN, напрямую или заблокирован"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Icon(RayIcons.Chevron, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Divider()
-            SwitchRow("Kill switch", "Если Xray упадёт или связь оборвётся, трафик блокируется, пока вы не нажмёте «Отключиться». Если приложение закроет система, защита пропадёт: для постоянной защиты включите «Постоянный VPN» и блокировку соединений без VPN в настройках Android.", AppState.killSwitch) { AppState.killSwitch = it; AppState.save() }
+            SwitchRow("Kill switch", "Если Xray упадёт или связь оборвётся, трафик блокируется, пока вы не нажмёте «Отключиться». Если приложение закроет система, защита пропадёт: для постоянной защиты включите «Постоянный VPN» и блокировку соединений без VPN в настройках Android.", ui.killSwitch) { model.setKillSwitch(it) }
             Divider()
-            SwitchRow("Переподключаться при смене сети", "Wi-Fi ↔ мобильная сеть: Xray перезапускается сам.", AppState.reconnectNet) { AppState.reconnectNet = it; AppState.save() }
+            SwitchRow("Переподключаться при смене сети", "Wi-Fi ↔ мобильная сеть: Xray перезапускается сам.", ui.reconnectNet) { model.setReconnectNet(it) }
             Divider()
-            SwitchRow("Перезапускать Xray для Hysteria2", "Помогает, когда соединение через Hysteria2 со временем перестаёт отвечать: Xray перезапускается по таймеру. Туннель остаётся включённым, обрываются только открытые сейчас соединения. Действует только для серверов Hysteria2.", AppState.hyRestart) { AppState.hyRestart = it; AppState.save() }
-            if (AppState.hyRestart) {
+            SwitchRow("Перезапускать Xray для Hysteria2", "Помогает, когда соединение через Hysteria2 со временем перестаёт отвечать: Xray перезапускается по таймеру. Туннель остаётся включённым, обрываются только открытые сейчас соединения. Действует только для серверов Hysteria2.", ui.hyRestart) { model.setHyRestart(it) }
+            if (ui.hyRestart) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(I18n.tr("Каждые ${AppState.hyRestartMin} мин"), style = MaterialTheme.typography.labelLarge)
-                    Slider(AppState.hyRestartMin.toFloat(), { AppState.hyRestartMin = HyRestart.clamp(it.toInt()) }, valueRange = HyRestart.MIN.toFloat()..HyRestart.MAX.toFloat(), onValueChangeFinished = { AppState.save() })
+                    var restartDraft by remember(ui.hyRestartMin) { mutableIntStateOf(ui.hyRestartMin) }
+                    Text(I18n.tr("Каждые ${restartDraft} мин"), style = MaterialTheme.typography.labelLarge)
+                    Slider(restartDraft.toFloat(), { restartDraft = HyRestart.clamp(it.toInt()) }, valueRange = HyRestart.MIN.toFloat()..HyRestart.MAX.toFloat(), onValueChangeFinished = { model.setHyRestartMin(restartDraft) })
                 }
             }
             Divider()
-            SwitchRow("Автопереключение серверов", "Если сервер перестал отвечать, приложение само перейдёт на другой: сначала избранные, потом с лучшим пингом.", AppState.autoSwitch) { AppState.autoSwitch = it; AppState.save() }
+            SwitchRow("Автопереключение серверов", "Если сервер перестал отвечать, приложение само перейдёт на другой: сначала избранные, потом с лучшим пингом.", ui.autoSwitch) { model.setAutoSwitch(it) }
             Divider()
-            SwitchRow("Проверять защиту после подключения", "Через несколько секунд после подключения приложение запускает проверку сети из «Щита»: смотрит открытые порты и сверяет IP с VPN и без него (запрос к api.ipify.org). Работает, пока приложение открыто. Если найдена проблема, покажет сообщение.", AppState.shieldAuto) { AppState.shieldAuto = it; AppState.save() }
+            SwitchRow("Проверять защиту после подключения", "Через несколько секунд после подключения приложение запускает проверку сети из «Щита»: смотрит открытые порты и сверяет IP с VPN и без него (запрос к api.ipify.org). Работает, пока приложение открыто. Если найдена проблема, покажет сообщение.", ui.shieldAuto) { model.setShieldAuto(it) }
             Divider()
-            SwitchRow("Блокировка приложения", "При входе в приложение, если вы вышли из него больше чем на ${AppLock.GRACE_SEC} секунд, нужно подтвердить личность: отпечаток, PIN или рисунок телефона. Защищает ссылки, серверы и настройки от того, кто взял разблокированный телефон. VPN при этом работает как обычно. Пока включено, снимки экрана запрещены.", AppState.appLock) { on ->
-                if (on && !AppLock.available(act)) AppState.message = I18n.tr("Сначала задайте блокировку экрана в настройках телефона")
-                else { AppState.appLock = on; AppState.save() }
+            SwitchRow("Блокировка приложения", "При входе в приложение, если вы вышли из него больше чем на ${AppLock.GRACE_SEC} секунд, нужно подтвердить личность: отпечаток, PIN или рисунок телефона. Защищает ссылки, серверы и настройки от того, кто взял разблокированный телефон. VPN при этом работает как обычно. Пока включено, снимки экрана запрещены.", ui.appLock) { on ->
+                model.setAppLock(on)
             }
             Divider()
-            SwitchRow("Приватные уведомления", "На заблокированном экране уведомление VPN и сценариев не показывает название сервера: только «${BRAND}» и короткую фразу. На разблокированном экране всё как раньше. Применится при следующем обновлении уведомления (например, при следующем подключении).", AppState.privateNotif) { AppState.privateNotif = it; AppState.save() }
+            SwitchRow("Приватные уведомления", "На заблокированном экране уведомление VPN и сценариев не показывает название сервера: только «${BRAND}» и короткую фразу. На разблокированном экране всё как раньше. Применится при следующем обновлении уведомления (например, при следующем подключении).", ui.privateNotif) { model.setPrivateNotif(it) }
             Divider()
-            SwitchRow("Скрывать экран от скриншотов", "Снимки и запись экрана запрещены, в списке недавних приложений окно пустое: ссылки и QR-коды серверов не попадут на скриншот. Выключите, если хотите сделать скриншот приложения.", AppState.secureScreen) { AppState.secureScreen = it; AppState.save() }
+            SwitchRow("Скрывать экран от скриншотов", "Снимки и запись экрана запрещены, в списке недавних приложений окно пустое: ссылки и QR-коды серверов не попадут на скриншот. Выключите, если хотите сделать скриншот приложения.", ui.secureScreen) { model.setSecureScreen(it) }
             Divider()
             Column(Modifier.padding(16.dp)) {
                 FilledTonalButton({ runCatching { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Системный постоянный VPN")) }
@@ -321,11 +324,13 @@ internal fun MainActivity.SettingsProtection() {
 @Composable
 internal fun MainActivity.SettingsConnection() {
     val act = this
+    val model = settingsViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
         GroupTitle("Запуск")
         Panel {
-            SwitchRow("При открытии приложения", "Подключится к выбранному серверу.", AppState.autoOpen) { AppState.autoOpen = it; AppState.save() }
+            SwitchRow("При открытии приложения", "Подключится к выбранному серверу.", ui.autoOpen) { model.setAutoOpen(it) }
             Divider()
-            SwitchRow("При включении телефона", "Один раз подтвердите разрешение VPN в приложении. На части прошивок нужен автозапуск в системных настройках.", AppState.autoBoot) { AppState.autoBoot = it; AppState.save() }
+            SwitchRow("При включении телефона", "Один раз подтвердите разрешение VPN в приложении. На части прошивок нужен автозапуск в системных настройках.", ui.autoBoot) { model.setAutoBoot(it) }
         }
         GroupTitle("Работа в фоне", "Чтобы VPN не отключался, когда приложение свёрнуто, на многих телефонах нужно исключить его из экономии заряда и разрешить автозапуск. Приложение само этого сделать не может, это настройки системы.")
         Panel {
@@ -353,14 +358,14 @@ internal fun MainActivity.SettingsConnection() {
         Panel {
             var confirmBg by remember { mutableStateOf(0) }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!AppState.rootOn) Text(I18n.tr("Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!ui.rootOn) Text(I18n.tr("Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else {
-                    AppState.bgRootInfo?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    ui.bgRootInfo?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ confirmBg = 1 }, enabled = !AppState.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (AppState.bgRootBusy) I18n.tr("Работаю…") else I18n.tr("Применить (root)")) }
-                        FilledTonalButton({ BgRoot.run(act, 0) }, enabled = !AppState.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить (root)")) }
+                        FilledTonalButton({ confirmBg = 1 }, enabled = !ui.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ui.bgRootBusy) I18n.tr("Работаю…") else I18n.tr("Применить (root)")) }
+                        FilledTonalButton({ BgRoot.run(act, 0) }, enabled = !ui.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить (root)")) }
                     }
-                    FilledTonalButton({ confirmBg = 2 }, enabled = !AppState.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить к умолчанию (root)")) }
+                    FilledTonalButton({ confirmBg = 2 }, enabled = !ui.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить к умолчанию (root)")) }
                 }
             }
             if (confirmBg != 0) RayConfirmDialog(
@@ -374,27 +379,27 @@ internal fun MainActivity.SettingsConnection() {
         }
         GroupTitle("Подписки")
         Panel {
-            SwitchRow("Автообновление", "Обновление идёт в фоне, в том числе при закрытом приложении. Идентификатор устройства панели не передаётся.", AppState.autoUpd) { AppState.autoUpd = it; AppState.save(); Scheduler.apply(act) }
-            if (AppState.autoUpd) {
-                var txt by remember { mutableStateOf(AppState.updMinutes.toString()) }
-                OutlinedTextField(txt, { v -> txt = v.filter { it.isDigit() }.take(5); txt.toIntOrNull()?.let { n -> AppState.updMinutes = n.coerceAtLeast(15); AppState.save(); Scheduler.apply(act) } },
+            SwitchRow("Автообновление", "Обновление идёт в фоне, в том числе при закрытом приложении. Идентификатор устройства панели не передаётся.", ui.autoUpd) { model.setAutoUpd(it) }
+            if (ui.autoUpd) {
+                var txt by remember { mutableStateOf(ui.updMinutes.toString()) }
+                OutlinedTextField(txt, { v -> txt = v.filter { it.isDigit() }.take(5); txt.toIntOrNull()?.let { n -> model.setUpdMinutes(n.coerceAtLeast(15)) } },
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), singleLine = true, label = { Text(I18n.tr("Каждые, минут (не меньше 15)")) })
             }
         }
         GroupTitle("Мониторинг серверов", "Приложение по расписанию быстро проверяет серверы и копит историю. По ней считается рейтинг стабильности, ею пользуются «Авто-выбор» и автопереключение.")
         Panel {
-            SwitchRow("Фоновый мониторинг", "Приложение само проверяет все серверы и копит историю: из неё считается рейтинг стабильности, ею пользуются «Авто-выбор» и автопереключение. Примерно 300 КБ за круг.", AppState.monitor) { AppState.monitor = it; AppState.save(); Scheduler.applyMonitor(act) }
-            if (AppState.monitor) {
+            SwitchRow("Фоновый мониторинг", "Приложение само проверяет все серверы и копит историю: из неё считается рейтинг стабильности, ею пользуются «Авто-выбор» и автопереключение. Примерно 300 КБ за круг.", ui.monitor) { model.setMonitor(it) }
+            if (ui.monitor) {
                 Divider()
-                SwitchRow("Только по Wi-Fi", "Не тратить мобильный трафик на проверки.", AppState.monitorWifi) { AppState.monitorWifi = it; AppState.save(); Scheduler.applyMonitor(act) }
-                var mm by remember { mutableStateOf(AppState.monitorMin.toString()) }
-                OutlinedTextField(mm, { v -> mm = v.filter { it.isDigit() }.take(4); mm.toIntOrNull()?.let { n -> AppState.monitorMin = n.coerceAtLeast(15); AppState.save(); Scheduler.applyMonitor(act) } },
+                SwitchRow("Только по Wi-Fi", "Не тратить мобильный трафик на проверки.", ui.monitorWifi) { model.setMonitorWifi(it) }
+                var mm by remember { mutableStateOf(ui.monitorMin.toString()) }
+                OutlinedTextField(mm, { v -> mm = v.filter { it.isDigit() }.take(4); mm.toIntOrNull()?.let { n -> model.setMonitorMin(n.coerceAtLeast(15)) } },
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), singleLine = true, label = { Text(I18n.tr("Каждые, минут (не меньше 15)")) })
             }
             Divider()
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(I18n.tr("Записей в истории: ${HealthUi.version.let { Health.count() }}"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton({ Health.clear(); Health.save(AppState.context()) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить"), color = Pal.Red) }
+                Text(I18n.tr("Записей в истории: ${ui.historyCount}"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton({ model.clearHealth() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить"), color = Pal.Red) }
             }
         }
 }
@@ -402,80 +407,79 @@ internal fun MainActivity.SettingsConnection() {
 @Composable
 internal fun MainActivity.SettingsAutomation() {
     val act = this
+    val model = settingsViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
         GroupTitle("Расписание VPN", "В заданное время (например, ночью) приложение выключает VPN, а утром включает снова. Включает только если выбран сервер и выдано разрешение VPN. Срабатывает с задержкой до нескольких минут: система экономит заряд. Если включены «Сценарии по типу сети», действует то, что сработало последним.")
         Panel {
-            SwitchRow("Выключать VPN по расписанию", "Окно «VPN выключен» задаётся ниже, может переходить через полночь.", AppState.schedOn) { AppState.schedOn = it; AppState.save(); VpnSchedule.enqueue(act) }
-            if (AppState.schedOn) {
-                var from by remember { mutableStateOf(VpnSchedule.format(AppState.schedFrom)) }; var to by remember { mutableStateOf(VpnSchedule.format(AppState.schedTo)) }
+            SwitchRow("Выключать VPN по расписанию", "Окно «VPN выключен» задаётся ниже, может переходить через полночь.", ui.schedOn) { model.setSchedOn(it) }
+            if (ui.schedOn) {
+                var from by remember { mutableStateOf(VpnSchedule.format(ui.schedFrom)) }; var to by remember { mutableStateOf(VpnSchedule.format(ui.schedTo)) }
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(from, { v -> from = v.take(5); VpnSchedule.parse(from)?.let { AppState.schedFrom = it; AppState.save(); VpnSchedule.enqueue(act) } }, Modifier.fillMaxWidth(), singleLine = true,
+                    OutlinedTextField(from, { v -> from = v.take(5); VpnSchedule.parse(from)?.let { model.setSchedFrom(it) } }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(I18n.tr("Выключить в (ЧЧ:ММ)")) }, isError = VpnSchedule.parse(from) == null)
-                    OutlinedTextField(to, { v -> to = v.take(5); VpnSchedule.parse(to)?.let { AppState.schedTo = it; AppState.save(); VpnSchedule.enqueue(act) } }, Modifier.fillMaxWidth(), singleLine = true,
+                    OutlinedTextField(to, { v -> to = v.take(5); VpnSchedule.parse(to)?.let { model.setSchedTo(it) } }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(I18n.tr("Включить в (ЧЧ:ММ)")) }, isError = VpnSchedule.parse(to) == null)
-                    if (AppState.schedFrom == AppState.schedTo) Text(I18n.tr("Время начала и конца совпадает: окна нет, расписание ничего не делает."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                    if (ui.schedFrom == ui.schedTo) Text(I18n.tr("Время начала и конца совпадает: окна нет, расписание ничего не делает."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                 }
             }
         }
         GroupTitle("Сценарии", "Приложение само меняет настройки при смене типа сети: Wi-Fi, мобильная сеть или роуминг. Действует в момент смены сети, а не всё время.")
         Panel {
-            SwitchRow("Сценарии по типу сети", "Приложение следит за сетью (небольшое уведомление) и при смене Wi-Fi, мобильной сети или роуминга само включает или выключает VPN, меняет профиль маршрутизации и kill switch. Действует при смене типа сети, а не всё время.", AppState.scenariosOn) {
-                AppState.scenariosOn = it; if (!it) AppState.scenarioKs = 0; AppState.save(); Scenarios.syncService(act) }
-            if (AppState.scenariosOn) {
+            SwitchRow("Сценарии по типу сети", "Приложение следит за сетью (небольшое уведомление) и при смене Wi-Fi, мобильной сети или роуминга само включает или выключает VPN, меняет профиль маршрутизации и kill switch. Действует при смене типа сети, а не всё время.", ui.scenariosOn) {
+                model.setScenariosOn(it) }
+            if (ui.scenariosOn) {
                 Divider()
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(I18n.tr("Сейчас: ") + (Scenarios.current(act)?.let { Scenarios.names[it] } ?: I18n.tr("не определено")), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton({ Scenarios.template() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Шаблон «в дороге»")) }
+                    TextButton({ model.template() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Шаблон «в дороге»")) }
                 }
             }
         }
-        if (AppState.scenariosOn) {
+        if (ui.scenariosOn) {
             GroupTitle("Доверенные Wi-Fi сети", "В этих сетях (дом, работа) приложение само выключает VPN при подключении, остальное из сценария «Wi-Fi» остаётся. Название сети Android считает данными о местоположении, поэтому нужно разрешение «Местоположение». Приложение местоположение не определяет и не сохраняет: оно только читает название сети, к которой вы подключены. Список хранится зашифрованно. Без разрешения (или при выключенной геолокации в телефоне) название недоступно и VPN в таких сетях не выключается: безопасный вариант по умолчанию.")
             Panel {
                 var perm by remember { mutableStateOf(Scenarios.hasLocationPermission(act)) }
-                val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted -> perm = granted; if (granted) Scenarios.syncService(act) }
+                val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted -> perm = granted; if (granted) model.syncScenarios() }
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!perm) {
                         Text(I18n.tr("Чтобы читать название сети, разрешите доступ к местоположению."), style = MaterialTheme.typography.bodyMedium)
                         FilledTonalButton({ ask.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Разрешить чтение названия сети")) }
                     } else {
                         FilledTonalButton({
-                            val s = Scenarios.currentWifiSsid(act)
-                            if (s == null) AppState.message = I18n.tr("Название сети недоступно: подключитесь к Wi-Fi и включите геолокацию в настройках телефона")
-                            else if (s in AppState.trustedSsids) AppState.message = I18n.tr("Эта сеть уже в списке")
-                            else { AppState.trustedSsids += s; AppState.save(); Scenarios.syncService(act, apply = true) }
+                            model.addTrustedWifi()
                         }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Добавить текущую сеть")) }
                     }
-                    if (AppState.trustedSsids.isEmpty()) Text(I18n.tr("Список пуст."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    AppState.trustedSsids.toList().forEach { name ->
+                    if (ui.trustedSsids.isEmpty()) Text(I18n.tr("Список пуст."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ui.trustedSsids.toList().forEach { name ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            IconButton({ AppState.trustedSsids.remove(name); AppState.save() }) { Icon(RayIcons.Trash, I18n.tr("Удалить"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            IconButton({ model.removeTrustedWifi(name) }) { Icon(RayIcons.Trash, I18n.tr("Удалить"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                     }
                 }
             }
         }
-        if (AppState.scenariosOn) for (i in 0..3) {
-            val s = AppState.scen[i]
+        if (ui.scenariosOn) for (i in 0..3) {
+            val s = ui.scen[i]
             if (i == Scenarios.OPEN) GroupTitle("Когда: ${Scenarios.names[i]}", "Wi-Fi без пароля. Тип защиты сети система сообщает на Android 12 и новее; на более старых это правило не сработает. Пока для открытой Wi-Fi настроен сценарий, «Доверенные сети» на неё не действуют: сеть с таким же названием может поднять кто угодно.")
             else GroupTitle("Когда: ${Scenarios.names[i]}")
             Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("VPN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Segmented(listOf(I18n.tr("Не менять"), I18n.tr("Включить"), I18n.tr("Выключить")), s.vpn) { AppState.scen[i] = s.copy(vpn = it); AppState.save() }
+                    Segmented(listOf(I18n.tr("Не менять"), I18n.tr("Включить"), I18n.tr("Выключить")), s.vpn) { model.setScenarioVpn(i, it) }
                     Text(I18n.tr("Профиль маршрутизации"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(s.profile.isEmpty(), { AppState.scen[i] = s.copy(profile = ""); AppState.save() }, { Text(I18n.tr("Не менять")) })
-                        AppState.profiles.forEach { p -> FilterChip(s.profile == p.id, { AppState.scen[i] = s.copy(profile = p.id); AppState.save() }, { Text(p.name, maxLines = 1) }) }
-                        if (AppState.subProfile() != null) FilterChip(s.profile == "sub", { AppState.scen[i] = s.copy(profile = "sub"); AppState.save() }, { Text(I18n.tr("Из подписки")) })
+                        FilterChip(s.profile.isEmpty(), { model.setScenarioProfile(i, "") }, { Text(I18n.tr("Не менять")) })
+                        ui.profiles.forEach { p -> FilterChip(s.profile == p.id, { model.setScenarioProfile(i, p.id) }, { Text(p.name, maxLines = 1) }) }
+                        if (ui.hasSubProfile) FilterChip(s.profile == "sub", { model.setScenarioProfile(i, "sub") }, { Text(I18n.tr("Из подписки")) })
                     }
                     Text("Kill switch", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Segmented(listOf(I18n.tr("Как в настройках"), I18n.tr("Включить"), I18n.tr("Выключить")), s.ks) { AppState.scen[i] = s.copy(ks = it); AppState.save() }
+                    Segmented(listOf(I18n.tr("Как в настройках"), I18n.tr("Включить"), I18n.tr("Выключить")), s.ks) { model.setScenarioKillSwitch(i, it) }
                 }
             }
         }
 
-        val networkPolicy = AppState.networkServerPolicy
+        val networkPolicy = ui.networkPolicy
         GroupTitle("Выбор сервера по сети", "Назначьте отдельный сервер для Wi-Fi, мобильной сети, роуминга и конкретных Wi-Fi сетей. При смене сети используется существующий защищённый механизм переключения. Ручной выбор действует до следующей смены сети. Для открытой Wi-Fi используется только отдельное назначение.")
         Panel {
             SwitchRow(
@@ -483,26 +487,20 @@ internal fun MainActivity.SettingsAutomation() {
                 "При включении приложение следит за сетью и выбирает назначенный сервер. Если сервер удалён или недоступен, текущий выбор не подменяется.",
                 networkPolicy.enabled
             ) {
-                AppState.networkServerPolicy = networkPolicy.copy(enabled = it)
-                AppState.save()
-                Scenarios.syncService(act, apply = true)
+                model.setNetworkEnabled(it)
             }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 NetworkServerPicker("Wi-Fi по умолчанию", networkPolicy.wifiServerId, networkPolicy.enabled) { id ->
-                    AppState.networkServerPolicy = AppState.networkServerPolicy.copy(wifiServerId = id)
-                    AppState.save(); Scenarios.syncService(act, apply = true)
+                    model.assignNetwork(NetworkAssignment.WIFI, id)
                 }
                 NetworkServerPicker("Мобильная сеть", networkPolicy.mobileServerId, networkPolicy.enabled) { id ->
-                    AppState.networkServerPolicy = AppState.networkServerPolicy.copy(mobileServerId = id)
-                    AppState.save(); Scenarios.syncService(act, apply = true)
+                    model.assignNetwork(NetworkAssignment.MOBILE, id)
                 }
                 NetworkServerPicker("Роуминг", networkPolicy.roamingServerId, networkPolicy.enabled) { id ->
-                    AppState.networkServerPolicy = AppState.networkServerPolicy.copy(roamingServerId = id)
-                    AppState.save(); Scenarios.syncService(act, apply = true)
+                    model.assignNetwork(NetworkAssignment.ROAMING, id)
                 }
                 NetworkServerPicker("Открытая Wi-Fi", networkPolicy.openWifiServerId, networkPolicy.enabled) { id ->
-                    AppState.networkServerPolicy = AppState.networkServerPolicy.copy(openWifiServerId = id)
-                    AppState.save(); Scenarios.syncService(act, apply = true)
+                    model.assignNetwork(NetworkAssignment.OPEN_WIFI, id)
                 }
                 Divider()
                 Text(I18n.tr("Правила для отдельных Wi-Fi"), style = MaterialTheme.typography.titleSmall)
@@ -519,19 +517,9 @@ internal fun MainActivity.SettingsAutomation() {
                 } else {
                     FilledTonalButton(
                         onClick = {
-                            val ssid = Scenarios.currentWifiSsid(act)
-                            val target = AppState.selectedId ?: AppState.networkServerPolicy.wifiServerId
-                            when {
-                                ssid == null -> AppState.message = I18n.tr("Название сети недоступно. Подключитесь к обычной Wi-Fi и включите геолокацию.")
-                                target == null -> AppState.message = I18n.tr("Сначала выберите сервер для этой Wi-Fi.")
-                                AppState.networkServerPolicy.ssidRules.any { it.ssid == ssid } -> AppState.message = I18n.tr("Для этой Wi-Fi уже есть правило.")
-                                else -> {
-                                    AppState.networkServerPolicy = AppState.networkServerPolicy.setSsid(ssid, target)
-                                    AppState.save(); Scenarios.syncService(act, apply = true)
-                                }
-                            }
+                            model.addCurrentWifiRule()
                         },
-                        enabled = networkPolicy.enabled && AppState.servers.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)
+                        enabled = networkPolicy.enabled && ui.servers.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text(I18n.tr("Добавить текущую Wi-Fi с выбранным сервером")) }
                 }
                 if (networkPolicy.ssidRules.isEmpty()) {
@@ -544,16 +532,13 @@ internal fun MainActivity.SettingsAutomation() {
                                 Text(rule.ssid, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                                     overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    AppState.servers.firstOrNull { it.id == rule.serverId }?.name ?: I18n.tr("Сервер недоступен"),
+                                    ui.servers.firstOrNull { it.id == rule.serverId }?.name ?: I18n.tr("Сервер недоступен"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             NetworkServerPicker("Сервер", rule.serverId, networkPolicy.enabled, Modifier.weight(0.46f)) { id ->
-                                val updated = if (id == null) AppState.networkServerPolicy.removeSsid(rule.ssid)
-                                    else AppState.networkServerPolicy.setSsid(rule.ssid, id)
-                                AppState.networkServerPolicy = updated
-                                AppState.save(); Scenarios.syncService(act, apply = true)
+                                model.setWifiRule(rule.ssid, id)
                             }
                         }
                     }
@@ -606,22 +591,24 @@ private fun NetworkServerPicker(
 @Composable
 internal fun MainActivity.SettingsNetwork() {
     val act = this
+    val model = settingsViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
         GroupTitle("Трафик", "TCP и UDP: пускать оба вида трафика. «Только TCP» блокирует UDP (кроме DNS): иногда помогает при проблемах, но ломает игры и звонки.")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("TCP + UDP", I18n.tr("Только TCP"), I18n.tr("Только UDP")), AppState.transport) { AppState.transport = it; AppState.save() } } }
+        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("TCP + UDP", I18n.tr("Только TCP"), I18n.tr("Только UDP")), ui.transport) { model.setTransport(it) } } }
         GroupTitle("Обход блокировок", "Фрагментация TLS режет начало защищённого соединения с сервером на части: так провайдеру сложнее распознать и заблокировать VPN. Работает только для серверов с TLS или Reality по TCP (не для Hysteria2). Может немного замедлить подключение; если сервер перестал открываться, выключите.")
-        Panel { SwitchRow("Фрагментация TLS", "Если VPN уже включён, туннель перезапустится.", AppState.fragment) { on ->
-            AppState.fragment = on; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() } }
-        if (AppState.fragment) {
+        Panel { SwitchRow("Фрагментация TLS", "Если VPN уже включён, туннель перезапустится.", ui.fragment) { on ->
+            model.setFragment(on) } }
+        if (ui.fragment) {
             Panel(Modifier.padding(top = 8.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // поля хранят введённое как есть; в конфиг идёт только проверенное значение, иначе стандартное
-                    OutlinedTextField(AppState.fragLength, { AppState.fragLength = it.trim(); AppState.save() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Длина куска, байт")) },
-                        isError = !FragmentParams.valid(AppState.fragLength), supportingText = { Text(if (FragmentParams.valid(AppState.fragLength)) I18n.tr("Число или диапазон, например 100-200.") else I18n.tr("Неверное значение: действует ${FragmentParams.DEFAULT_LENGTH}.")) })
-                    OutlinedTextField(AppState.fragInterval, { AppState.fragInterval = it.trim(); AppState.save() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Пауза между кусками, мс")) },
-                        isError = !FragmentParams.valid(AppState.fragInterval), supportingText = { Text(if (FragmentParams.valid(AppState.fragInterval)) I18n.tr("Число или диапазон, например 10-20.") else I18n.tr("Неверное значение: действует ${FragmentParams.DEFAULT_INTERVAL}.")) })
-                    FilledTonalButton({ AppState.fragLength = FragmentParams.DEFAULT_LENGTH; AppState.fragInterval = FragmentParams.DEFAULT_INTERVAL; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Вернуть стандартные")) }
+                    OutlinedTextField(ui.fragLength, { model.setFragLength(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Длина куска, байт")) },
+                        isError = !FragmentParams.valid(ui.fragLength), supportingText = { Text(if (FragmentParams.valid(ui.fragLength)) I18n.tr("Число или диапазон, например 100-200.") else I18n.tr("Неверное значение: действует ${FragmentParams.DEFAULT_LENGTH}.")) })
+                    OutlinedTextField(ui.fragInterval, { model.setFragInterval(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Пауза между кусками, мс")) },
+                        isError = !FragmentParams.valid(ui.fragInterval), supportingText = { Text(if (FragmentParams.valid(ui.fragInterval)) I18n.tr("Число или диапазон, например 10-20.") else I18n.tr("Неверное значение: действует ${FragmentParams.DEFAULT_INTERVAL}.")) })
+                    FilledTonalButton({ model.resetFragment() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Вернуть стандартные")) }
                     Text(I18n.tr("Изменения применятся при следующем подключении (или «Применить», если VPN включён)."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton({ if (RayVpnService.connected) RayVpnService.requestReload() }, enabled = RayVpnService.connected, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Применить")) }
+                    FilledTonalButton({ model.reload() }, enabled = ui.connected, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Применить")) }
                 }
             }
         }
@@ -629,8 +616,8 @@ internal fun MainActivity.SettingsNetwork() {
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(AppState.fingerprint.isEmpty(), { AppState.fingerprint = ""; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }, { Text(I18n.tr("Как в ссылке")) })
-                    FragmentParams.FINGERPRINTS.forEach { f -> FilterChip(AppState.fingerprint == f, { AppState.fingerprint = f; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }, { Text(f) }) }
+                    FilterChip(ui.fingerprint.isEmpty(), { model.setFingerprint("") }, { Text(I18n.tr("Как в ссылке")) })
+                    FragmentParams.FINGERPRINTS.forEach { f -> FilterChip(ui.fingerprint == f, { model.setFingerprint(f) }, { Text(f) }) }
                 }
                 Text(I18n.tr("Если VPN включён, туннель перезапустится. Нестандартный отпечаток может не подойти серверу: тогда вернитесь на «Как в ссылке»."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -638,29 +625,29 @@ internal fun MainActivity.SettingsNetwork() {
         GroupTitle("Туннель (входящие)", "MTU: наибольший размер пакета в туннеле. По умолчанию 1500. Если часть сайтов или видео зависает, а пинг есть, попробуйте 1400 или 1280. Адрес туннеля 172.19.0.1 и режим работы VPN-службы не настраиваются; локальных портов, режима «только прокси» и раздачи VPN по сети в ${BRAND} нет сознательно.")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                var mtuText by remember { mutableStateOf(AppState.mtu.toString()) }
+                var mtuText by remember { mutableStateOf(ui.mtu.toString()) }
                 val mtuOk = mtuText.toIntOrNull()?.let { TunParams.valid(it) } == true
-                OutlinedTextField(mtuText, { mtuText = it.filter { c -> c.isDigit() }.take(4); mtuText.toIntOrNull()?.takeIf { v -> TunParams.valid(v) }?.let { v -> AppState.mtu = v; AppState.save() } },
+                OutlinedTextField(mtuText, { mtuText = it.filter { c -> c.isDigit() }.take(4); mtuText.toIntOrNull()?.takeIf { v -> TunParams.valid(v) }?.let { v -> model.setMtu(v) } },
                     Modifier.fillMaxWidth(), singleLine = true, label = { Text("MTU") }, isError = !mtuOk,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                    supportingText = { Text(if (mtuOk) I18n.tr("От ${TunParams.MIN_MTU} до ${TunParams.DEFAULT_MTU}. Применится при следующем подключении.") else I18n.tr("Неверное значение: действует ${AppState.mtu}.")) })
-                FilledTonalButton({ AppState.mtu = TunParams.DEFAULT_MTU; mtuText = TunParams.DEFAULT_MTU.toString(); AppState.save() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Вернуть 1500")) }
+                    supportingText = { Text(if (mtuOk) I18n.tr("От ${TunParams.MIN_MTU} до ${TunParams.DEFAULT_MTU}. Применится при следующем подключении.") else I18n.tr("Неверное значение: действует ${ui.mtu}.")) })
+                FilledTonalButton({ model.setMtu(TunParams.DEFAULT_MTU); mtuText = TunParams.DEFAULT_MTU.toString() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Вернуть 1500")) }
             }
         }
         GroupTitle("Замер задержки", "TCP: проверяет, что порт сервера открыт. ICMP: обычный ping. HEAD через сервер: отправляет настоящий запрос через каждый сервер и показывает реальную задержку, это самый честный способ.")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Segmented(listOf("TCP", "ICMP", I18n.tr("HEAD сервер"), "HEAD VPN"), AppState.pingMode) { AppState.pingMode = it; AppState.save() }
+                Segmented(listOf("TCP", "ICMP", I18n.tr("HEAD сервер"), "HEAD VPN"), ui.pingMode) { model.setPingMode(it) }
                 Text(listOf(I18n.tr("Соединение с портом сервера. Быстро, но не доказывает, что прокси работает."), I18n.tr("Классический ICMP-ping: часть серверов на него молчит."),
-                    I18n.tr("Реальный запрос через каждый сервер. Подключаться к VPN не нужно."), I18n.tr("Запрос через уже работающий туннель, только для подключённого сервера."))[AppState.pingMode],
+                    I18n.tr("Реальный запрос через каждый сервер. Подключаться к VPN не нужно."), I18n.tr("Запрос через уже работающий туннель, только для подключённого сервера."))[ui.pingMode],
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (AppState.pingMode >= 2) OutlinedTextField(AppState.pingUrl, { AppState.pingUrl = it.trim(); AppState.save() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес проверки (только http://)")) })
-                if (AppState.pingMode == 1) Text(I18n.tr("Время берётся из системной команды ping. Если прошивка не даёт приложению её запустить, она выполнится через root (нужны «Root-функции»); иначе останется проверка попроще."),
+                if (ui.pingMode >= 2) OutlinedTextField(ui.pingUrl, { model.setPingUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес проверки (только http://)")) })
+                if (ui.pingMode == 1) Text(I18n.tr("Время берётся из системной команды ping. Если прошивка не даёт приложению её запустить, она выполнится через root (нужны «Root-функции»); иначе останется проверка попроще."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (AppState.pingMode != 3) {
+                if (ui.pingMode != 3) {
                     val steps = listOf(0, 1, 4, 8, 16)
                     Text(I18n.tr("Сколько серверов проверять одновременно"), style = MaterialTheme.typography.labelLarge)
-                    Segmented(listOf(I18n.tr("Авто"), "1", "4", "8", "16"), steps.indexOf(AppState.pingThreads).coerceAtLeast(0)) { AppState.pingThreads = steps[it]; AppState.save() }
+                    Segmented(listOf(I18n.tr("Авто"), "1", "4", "8", "16"), steps.indexOf(ui.pingThreads).coerceAtLeast(0)) { model.setPingThreads(steps[it]) }
                     Text(I18n.tr("Один поток самый щадящий: провайдер с «белыми списками» может заметить пачку одновременных соединений. Авто: как прежде (16 потоков для TCP и ICMP, 6 для HEAD)."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -670,13 +657,13 @@ internal fun MainActivity.SettingsNetwork() {
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DNS_PRESETS.forEachIndexed { i, (n, _) -> FilterChip(AppState.dnsPreset == i, { AppState.dnsPreset = i; AppState.save() }, { Text(n) }) }
-                    FilterChip(AppState.dnsPreset == 4, { AppState.dnsPreset = 4; AppState.save() }, { Text(I18n.tr("Свой")) })
+                    DNS_PRESETS.forEachIndexed { i, (n, _) -> FilterChip(ui.dnsPreset == i, { model.setDnsPreset(i) }, { Text(n) }) }
+                    FilterChip(ui.dnsPreset == 4, { model.setDnsPreset(4) }, { Text(I18n.tr("Свой")) })
                 }
-                if (AppState.dnsPreset == 4) OutlinedTextField(AppState.dnsCustom, { AppState.dnsCustom = it; AppState.save() }, Modifier.fillMaxWidth(), singleLine = true,
+                if (ui.dnsPreset == 4) OutlinedTextField(ui.dnsCustom, { model.setDnsCustom(it) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(I18n.tr("IP-адреса DNS через запятую")) }, supportingText = { Text(I18n.tr("Например: 1.1.1.1, 9.9.9.9")) })
-                if (AppState.dnsPreset == 4) {
-                    val parsed = DnsAddressPolicy.parse(AppState.dnsCustom)
+                if (ui.dnsPreset == 4) {
+                    val parsed = DnsAddressPolicy.parse(ui.dnsCustom)
                     if (parsed.invalidCount > 0) Text(
                         I18n.tr("Некорректных DNS-адресов: ${parsed.invalidCount}. Эти значения не будут переданы Xray. Исходный текст сохранён для исправления."),
                         style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
@@ -684,82 +671,86 @@ internal fun MainActivity.SettingsNetwork() {
                         I18n.tr("Нет корректных адресов собственного DNS: используется стандартный набор DNS."),
                         style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                 }
-                Text(I18n.tr("Сейчас: ") + AppState.dnsIps().joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(I18n.tr("Сейчас: ") + ui.dnsIps.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Divider()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(I18n.tr("Протокол обычного DNS"), style = MaterialTheme.typography.titleSmall)
-                Segmented(listOf("UDP", "TCP"), if (AppState.dnsTcp) 1 else 0) { AppState.dnsTcp = it == 1; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }
-                Text(if (AppState.dnsDoh) I18n.tr("Сейчас включён DoH: он важнее, этот выбор действует при выключенном DoH.") else I18n.tr("UDP: как обычно. TCP: помогает, когда UDP-запросы режут или теряют. Чуть медленнее."),
+                Segmented(listOf("UDP", "TCP"), if (ui.dnsTcp) 1 else 0) { model.setDnsTcp(it == 1) }
+                Text(if (ui.dnsDoh) I18n.tr("Сейчас включён DoH: он важнее, этот выбор действует при выключенном DoH.") else I18n.tr("UDP: как обычно. TCP: помогает, когда UDP-запросы режут или теряют. Чуть медленнее."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(I18n.tr("Стратегия доменов DNS"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                Segmented(listOf(I18n.tr("Оба"), I18n.tr("Только IPv4"), I18n.tr("Только IPv6")), AppState.dnsQuery) { AppState.dnsQuery = it; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }
+                Segmented(listOf(I18n.tr("Оба"), I18n.tr("Только IPv4"), I18n.tr("Только IPv6")), ui.dnsQuery) { model.setDnsQuery(it) }
                 Text(when {
-                    AppState.blockV6 -> I18n.tr("Сейчас включено «Не использовать IPv6» (Маршруты): оно важнее, Xray просит только IPv4.")
-                    AppState.dnsQuery == 2 -> I18n.tr("Только IPv6: сайты без IPv6 не откроются. Нужно редко, обычно выбирают «Оба».")
+                    ui.blockV6 -> I18n.tr("Сейчас включено «Не использовать IPv6» (Маршруты): оно важнее, Xray просит только IPv4.")
+                    ui.dnsQuery == 2 -> I18n.tr("Только IPv6: сайты без IPv6 не откроются. Нужно редко, обычно выбирают «Оба».")
                     else -> I18n.tr("Что просит Xray, когда сам разбирает домены (правила, серверы). Ответы приложениям он меняет только при DoH или «Не использовать IPv6».")
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Divider()
-            SwitchRow("Поддельный DNS (экспериментально)", "Приложения получают временные адреса вида 198.18.x.x, а Xray по ним узнаёт сайт и применяет правила по доменам даже без определения по байтам соединения. Побочные эффекты: правила по IP-адресам и странам (в том числе «Все, кроме РФ» по адресам) для таких соединений не работают, работают только правила по доменам; определение адреса назначения включается само. Адреса живут секунды, но часть приложений может после отключения VPN или смены сети ненадолго зависать. Если что-то сломалось, выключите. Не проверено на телефоне. Если VPN включён, туннель перезапустится.", AppState.fakeDns) { AppState.fakeDns = it; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }
+            SwitchRow("Поддельный DNS (экспериментально)", "Приложения получают временные адреса вида 198.18.x.x, а Xray по ним узнаёт сайт и применяет правила по доменам даже без определения по байтам соединения. Побочные эффекты: правила по IP-адресам и странам (в том числе «Все, кроме РФ» по адресам) для таких соединений не работают, работают только правила по доменам; определение адреса назначения включается само. Адреса живут секунды, но часть приложений может после отключения VPN или смены сети ненадолго зависать. Если что-то сломалось, выключите. Не проверено на телефоне. Если VPN включён, туннель перезапустится.", ui.fakeDns) { model.setFakeDns(it) }
             Divider()
-            SwitchRow("Шифрованный DNS (DoH)", "Запросы приложений разбирает сам Xray по HTTPS через сервер: провайдер видит только шифрованный трафик. Применяется при следующем подключении.", AppState.dnsDoh) { AppState.dnsDoh = it; AppState.save() }
+            SwitchRow("Шифрованный DNS (DoH)", "Запросы приложений разбирает сам Xray по HTTPS через сервер: провайдер видит только шифрованный трафик. Применяется при следующем подключении.", ui.dnsDoh) { model.setDnsDoh(it) }
         }
 }
 
 @Composable
 internal fun MainActivity.SettingsAppearance() {
     val act = this
+    val model = settingsViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
         GroupTitle("Язык")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf(I18n.tr("Авто"), I18n.tr("Русский"), "English"), listOf("auto", "ru", "en").indexOf(AppState.lang).coerceAtLeast(0)) { AppState.lang = listOf("auto", "ru", "en")[it]; AppState.save() } } }
+        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf(I18n.tr("Авто"), I18n.tr("Русский"), "English"), listOf("auto", "ru", "en").indexOf(ui.lang).coerceAtLeast(0)) { model.setLang(listOf("auto", "ru", "en")[it]) } } }
         GroupTitle("Оформление")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf(I18n.tr("Система"), I18n.tr("Тёмная"), I18n.tr("Светлая")), AppState.theme) { AppState.theme = it; AppState.save() } } }
+        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf(I18n.tr("Система"), I18n.tr("Тёмная"), I18n.tr("Светлая")), ui.theme) { model.setTheme(it) } } }
         GroupTitle("Отклик")
         Panel {
-            SwitchRow("Вибрация", "Короткий отклик при нажатии на кнопки, вкладки и переключатели и при успешном подключении. Если выключить, приложение не вибрирует само (системные настройки телефона не меняются).", AppState.haptics) { AppState.haptics = it; AppState.save() }
+            SwitchRow("Вибрация", "Короткий отклик при нажатии на кнопки, вкладки и переключатели и при успешном подключении. Если выключить, приложение не вибрирует само (системные настройки телефона не меняются).", ui.haptics) { model.setHaptics(it) }
             Divider()
-            SwitchRow("Показывать скорость в уведомлении", "В уведомлении VPN каждую секунду обновляются скорости загрузки и отдачи. Уведомление обновляется чаще, расход заряда чуть выше.", AppState.notifSpeed) { AppState.notifSpeed = it; AppState.save() }
+            SwitchRow("Показывать скорость в уведомлении", "В уведомлении VPN каждую секунду обновляются скорости загрузки и отдачи. Уведомление обновляется чаще, расход заряда чуть выше.", ui.notifSpeed) { model.setNotifSpeed(it) }
         }
 }
 
 @Composable
 internal fun MainActivity.SettingsService() {
     val act = this
+    val model = settingsViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
     var showLog by remember { mutableStateOf(false) }
     var showChoiceBlocked by remember { mutableStateOf(false) }
         GroupTitle("Root", "Необязательные функции, которым нужен root-доступ. Они помечены словом root. Пока переключатель выключен, приложение вообще не обращается к su. Сам переключатель root не запрашивает: запрос покажет менеджер root при первом нажатии на кнопку такой функции или на «Проверить root». Сейчас такая функция одна: «Щит → Чьи это порты». Переключатель не переносится через резервную копию: после восстановления он выключен.")
         Panel {
-            SwitchRow("Root-функции", "Показывать и разрешать функции, которым нужен root.", AppState.rootOn) { AppState.rootOn = it; if (!it) AppState.rootInfo = null; AppState.save() }
-            if (AppState.rootOn) {
+            SwitchRow("Root-функции", "Показывать и разрешать функции, которым нужен root.", ui.rootOn) { model.setRootOn(it) }
+            if (ui.rootOn) {
                 Divider()
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(when (AppState.rootInfo) { true -> I18n.tr("Root доступен."); false -> I18n.tr("Root не выдан или su не найден. Выдайте доступ приложению в менеджере root."); null -> I18n.tr("Root не проверялся.") },
+                    Text(when (ui.rootInfo) { true -> I18n.tr("Root доступен."); false -> I18n.tr("Root не выдан или su не найден. Выдайте доступ приложению в менеджере root."); null -> I18n.tr("Root не проверялся.") },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton({ RootShell.checkAsync() }, enabled = !AppState.rootChecking, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (AppState.rootChecking) I18n.tr("Проверяю…") else I18n.tr("Проверить root")) }
+                    FilledTonalButton({ model.checkRoot() }, enabled = !ui.rootChecking, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ui.rootChecking) I18n.tr("Проверяю…") else I18n.tr("Проверить root")) }
                 }
             }
         }
         GroupTitle("Обновления")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(AppState.updateUrl, { AppState.updateUrl = it.trim(); AppState.save() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла update.json (необязательно)")) })
+                OutlinedTextField(ui.updateUrl, { model.setUpdateUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла update.json (необязательно)")) })
                 Text(I18n.tr("Оставьте пустым: проверка идёт по релизам проекта на GitHub (lolokeksu09/Vitrum), берётся файл под подпись вашей сборки. Запрос уходит на api.github.com и показывает GitHub ваш IP и версию приложения; больше ничего не отправляется. Автоматически не проверяется, пока вы не включите это ниже."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (AppState.updateUrl.isBlank()) SwitchRow("Проверять раз в сутки (GitHub)", "При открытии приложения, не чаще раза в сутки. По умолчанию выключено.", AppState.updAutoDefault) { AppState.updAutoDefault = it; AppState.save() }
+                if (ui.updateUrl.isBlank()) SwitchRow("Проверять раз в сутки (GitHub)", "При открытии приложения, не чаще раза в сутки. По умолчанию выключено.", ui.updAutoDefault) { model.setUpdAutoDefault(it) }
                 Text(I18n.tr("Файл на вашем сервере:") + " " + """{"version":"0.9.0","code":14,"url":"https://…/${BRAND}.apk","sha256":"…","notes":"…"}. """ + I18n.tr("Проверка раз в сутки при открытии."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton({ AppState.checkUpdate(false) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить сейчас")) }
+                FilledTonalButton({ model.checkUpdate() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить сейчас")) }
             }
         }
         GroupTitle("Тест скорости", "Скачивает тестовый файл через VPN и показывает скорость загрузки в Мбит/с. Запускается только по кнопке, качает не больше 20 МБ и не дольше 8 секунд: на мобильной сети это тратит трафик. Работает только при подключении. Файл по умолчанию на стороннем сервере (speedtest.tele2.net), его доступность я не проверял; если не отвечает, укажите свой адрес файла по http. Скорость зависит от сервера, сети и времени суток, одно измерение это ориентир.")
         Panel {
             var busy by remember { mutableStateOf(false) }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(AppState.speedUrl, { AppState.speedUrl = it.trim(); AppState.save() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
-                val can = RayVpnService.connected && Pinger.probePath.isNotEmpty() && !busy
+                OutlinedTextField(ui.speedUrl, { model.setSpeedUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
+                val can = ui.connected && Pinger.probePath.isNotEmpty() && !busy
                 FilledTonalButton({
                     busy = true; SpeedTest.last = null
-                    Thread { SpeedTest.last = SpeedTest.measure(Pinger.connector(Pinger.probePath), AppState.speedUrl.ifBlank { SpeedTest.DEFAULT_URL }); busy = false }.start()
+                    Thread { SpeedTest.last = SpeedTest.measure(Pinger.connector(Pinger.probePath), ui.speedUrl.ifBlank { SpeedTest.DEFAULT_URL }); busy = false }.start()
                 }, enabled = can, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) I18n.tr("Измеряю…") else I18n.tr("Измерить скорость через VPN")) }
-                if (!RayVpnService.connected) Text(I18n.tr("Подключитесь к серверу, чтобы измерить."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!ui.connected) Text(I18n.tr("Подключитесь к серверу, чтобы измерить."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SpeedTest.last?.let { r ->
                     if (r.ok) {
                         Text(I18n.tr("↓ %.1f Мбит/с").format(r.mbps), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = Pal.Green)
@@ -768,12 +759,12 @@ internal fun MainActivity.SettingsService() {
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 var askAll by remember { mutableStateOf(false) }
-                val cands = remember(AppState.servers.size, AppState.favs.size) { Pinger.gameCandidates() }
+                val cands = remember(ui.servers.size, AppState.favs.size) { Pinger.gameCandidates() }
                 FilledTonalButton({ askAll = true }, enabled = !AppState.speedAllBusy && cands.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (AppState.speedAllBusy) I18n.tr("Проверяю серверы…") else I18n.tr("Скорость всех серверов")) }
                 Text(I18n.tr("Серверы проверяются по очереди без подключения к VPN: до ${cands.size} (избранные и лучшие по рейтингу), каждому не больше ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val ranked = SpeedTest.rank(AppState.speedResults)
                 ranked.forEach { (id, r) ->
-                    val sv = AppState.servers.firstOrNull { it.id == id }
+                    val sv = ui.servers.firstOrNull { it.id == id }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(sv?.name ?: "—", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         Text(I18n.tr("%.1f Мбит/с").format(r.mbps), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = Pal.Green)
@@ -795,7 +786,7 @@ internal fun MainActivity.SettingsService() {
                     title = I18n.tr("Проверить скорость серверов?"),
                     message = I18n.tr("Будет проверено серверов: ${cands.size}. С каждого скачивается до ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ, всего не больше ${cands.size * (SpeedTest.ALL_MAX_BYTES / 1024 / 1024)} МБ. На мобильной сети это расходует трафик. Проверка идёт мимо VPN, в обход текущего подключения."),
                     confirmLabel = I18n.tr("Проверить"),
-                    onConfirm = { askAll = false; Pinger.speedAll(AppState.speedUrl.ifBlank { SpeedTest.DEFAULT_URL }) },
+                    onConfirm = { askAll = false; Pinger.speedAll(ui.speedUrl.ifBlank { SpeedTest.DEFAULT_URL }) },
                     onDismiss = { askAll = false }
                 )
             }
@@ -823,13 +814,13 @@ internal fun MainActivity.SettingsService() {
                         Text(size(rx + tx), Modifier.width(78.dp).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
                     }
                 }
-                var lim by remember { mutableStateOf(if (AppState.trafficLimitGb > 0) AppState.trafficLimitGb.toString() else "") }
-                OutlinedTextField(lim, { v -> lim = v.filter { it.isDigit() }.take(5); AppState.trafficLimitGb = lim.toIntOrNull() ?: 0; AppState.save() }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
+                var lim by remember { mutableStateOf(if (ui.trafficLimitGb > 0) ui.trafficLimitGb.toString() else "") }
+                OutlinedTextField(lim, { v -> lim = v.filter { it.isDigit() }.take(5); model.setTrafficLimitGb(lim.toIntOrNull() ?: 0) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                     label = { Text(I18n.tr("Лимит за месяц, ГБ")) }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })
-                if (AppState.trafficLimitGb > 0) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", AppState.trafficLimitMobileOnly) { AppState.trafficLimitMobileOnly = it; AppState.save() }
-                if (AppState.trafficLimitGb > 0) {
-                    val used = TrafficLimit.used(TrafficLog.month().let { it.first + it.second }, TrafficLog.mobileMonth(), AppState.trafficLimitMobileOnly); val limit = AppState.trafficLimitGb.toLong() * 1024 * 1024 * 1024
+                if (ui.trafficLimitGb > 0) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.trafficLimitMobileOnly) { model.setTrafficLimitMobileOnly(it) }
+                if (ui.trafficLimitGb > 0) {
+                    val used = TrafficLimit.used(TrafficLog.month().let { it.first + it.second }, TrafficLog.mobileMonth(), ui.trafficLimitMobileOnly); val limit = ui.trafficLimitGb.toLong() * 1024 * 1024 * 1024
                     UsageBar(used.toFloat() / limit, Modifier.fillMaxWidth(), color = if (used >= limit) Pal.Red else if (used * 10 >= limit * 8) Pal.Amber else Pal.Green, height = 6.dp)
                 }
                 TextButton({ TrafficLog.clear(); TrafficLog.save(act) }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }
@@ -877,16 +868,16 @@ internal fun MainActivity.SettingsService() {
         GroupTitle("Память Xray", "Мягкий предел памяти для ядра (переменная Go GOMEMLIMIT). Если приложение закрывает система из-за нехватки памяти, попробуйте 256 МиБ, затем 128 МиБ. Чем меньше предел, тем чаще ядро чистит память и тем больше расходует процессор. Применяется при следующем подключении. Эффект на телефоне не проверялся.")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Segmented(listOf(I18n.tr("Выкл"), I18n.tr("128 МиБ"), I18n.tr("256 МиБ")), AppState.memLimit) { AppState.memLimit = it; AppState.save() }
+                Segmented(listOf(I18n.tr("Выкл"), I18n.tr("128 МиБ"), I18n.tr("256 МиБ")), ui.memLimit) { model.setMemLimit(it) }
                 Text(I18n.tr("Если VPN включён, переподключитесь, чтобы изменение вступило в силу."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         GroupTitle("Журнал Xray", "Уровень записи в журнал ядра. error: только ошибки. warning: ошибки и предупреждения (по умолчанию). info: ещё и сведения о соединениях. debug: подробно, для поиска причины сбоя. На info и debug в журнал попадают адреса и домены, к которым вы обращаетесь; журнал лежит только в закрытой папке приложения и очищается при следующем подключении. Верните warning, когда разберётесь.")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Segmented(listOf("error", "warning", "info", "debug"), XrayLog.LEVELS.indexOf(AppState.xrayLog).coerceAtLeast(1)) { AppState.xrayLog = XrayLog.LEVELS[it]; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }
+                Segmented(listOf("error", "warning", "info", "debug"), XrayLog.LEVELS.indexOf(ui.xrayLog).coerceAtLeast(1)) { model.setXrayLog(XrayLog.LEVELS[it]) }
                 TextButton({ runCatching { java.io.File(filesDir, "xray.log").writeText("") }; RayVpnService.logTail = ""; AppState.message = I18n.tr("Журнал Xray очищен") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить журнал Xray")) }
-                if (AppState.xrayLog == "info" || AppState.xrayLog == "debug")
+                if (ui.xrayLog == "info" || ui.xrayLog == "debug")
                     Text(I18n.tr("В журнале будут адреса и домены ваших соединений. Включайте на время поиска сбоя. Журнал можно посмотреть ниже в «Диагностике»."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                 Text(I18n.tr("Если VPN включён, туннель перезапустится."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -894,7 +885,7 @@ internal fun MainActivity.SettingsService() {
         GroupTitle("Диагностика")
         Panel {
             Column(Modifier.padding(16.dp)) {
-                val selSv = AppState.servers.firstOrNull { it.id == AppState.selectedId }
+                val selSv = ui.servers.firstOrNull { it.id == AppState.selectedId }
                 Text(selSv?.let { I18n.tr("Выбран: ${it.name}") } ?: I18n.tr("Выберите сервер на главном экране"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton({ AppState.diagBusy = true; Thread { AppState.diag = try {
                     val w = ConnWizard.run(act, selSv)

@@ -82,6 +82,11 @@ class MainActivity : ComponentActivity() {
             initializer { RoutingViewModel(LegacyRoutingRepository(applicationContext)) }
         })[RoutingViewModel::class.java]
     }
+    internal val settingsViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { SettingsViewModel(LegacySettingsRepository(applicationContext)) }
+        })[SettingsViewModel::class.java]
+    }
     private var locked by mutableStateOf(false)
 
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.leftAt = android.os.SystemClock.elapsedRealtime() }
