@@ -1,21 +1,28 @@
 package app.rayclient
 
-/** Путь к Xray: бинарник лежит среди «библиотек» приложения, только оттуда Android 10+ разрешает его запускать. */
+/** Packaged Xray remains the production executable. */
 fun xrayPath(ctx: android.content.Context): String = java.io.File(ctx.applicationInfo.nativeLibraryDir, "libxray.so").absolutePath
 
 object Native {
     init { System.loadLibrary("spawn") }
-    @JvmStatic external fun spawn(exe: String, cfg: String, assets: String, log: String, fd: Int): Int
-    @JvmStatic external fun kill(pid: Int)
-    @JvmStatic external fun alive(pid: Int): Boolean
+    // Preserve the shipped JNI ABI. Only this object can access OS PIDs.
+    @JvmStatic private external fun spawn(exe: String, cfg: String, assets: String, log: String, fd: Int): Int
+    @JvmStatic private external fun kill(pid: Int)
+    @JvmStatic private external fun alive(pid: Int): Boolean
 
-    /**
-     * Остановить Xray. kill() шлёт SIGTERM, через 300 мс SIGKILL и один раз проверяет без ожидания: если процесс не успел
-     * исчезнуть, он оставался «зомби» до конца работы приложения. Добираем его в фоне (до 2 с). Можно звать из любого потока.
-     */
-    fun stop(pid: Int) {
-        if (pid <= 0) return
-        kill(pid)
-        Thread { repeat(40) { if (!alive(pid)) return@Thread; Thread.sleep(50) } }.start()
+    private val processes = ProcessOwnership(::alive, ::kill) { reap ->
+        Thread({
+            repeat(40) {
+                if (!reap()) return@Thread
+                Thread.sleep(50)
+            }
+        }, "VitrumXrayReaper").start()
     }
+
+    /** Returns an opaque process handle, never an OS PID. */
+    fun start(exe: String, cfg: String, assets: String, log: String, fd: Int): Int =
+        processes.start { spawn(exe, cfg, assets, log, fd) }
+
+    fun isRunning(handle: Int): Boolean = processes.isRunning(handle)
+    fun stop(handle: Int) = processes.stop(handle)
 }

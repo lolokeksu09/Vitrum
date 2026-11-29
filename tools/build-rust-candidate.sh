@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+NDK="${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to an installed Android NDK}"
+BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+CC="$BIN/aarch64-linux-android26-clang"
+test -x "$CC"
+OUT="$ROOT/app/build/rust-candidate/jniLibs/arm64-v8a"
+TARGET="$ROOT/app/build/rust-candidate/cargo"
+mkdir -p "$OUT"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-soname,libvitrum_process.so -C link-arg=-Wl,-z,max-page-size=16384"
+cargo build --manifest-path "$ROOT/native/vitrum-process/Cargo.toml" --locked --release --target aarch64-linux-android --target-dir "$TARGET"
+cp "$TARGET/aarch64-linux-android/release/libvitrum_process.so" "$OUT/"
+"$CC" -shared -fPIC -Wall -Wextra -Werror -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libspawn_rust_jni.so \
+  "$ROOT/native/vitrum-process/jni/bridge.c" -L"$OUT" -lvitrum_process -o "$OUT/libspawn_rust_jni.so"
+"$BIN/llvm-readelf" -h "$OUT/libvitrum_process.so" | grep -q AArch64
+"$BIN/llvm-readelf" -h "$OUT/libspawn_rust_jni.so" | grep -q AArch64
+"$BIN/llvm-readelf" -d "$OUT/libspawn_rust_jni.so" | grep -q 'libvitrum_process.so'
+symbols="$("$BIN/llvm-nm" -D --defined-only "$OUT/libspawn_rust_jni.so")"
+for name in spawn alive stop; do
+  grep -q "Java_app_rayclient_RustNativeCandidate_$name$" <<< "$symbols"
+done
+(cd "$OUT" && sha256sum libvitrum_process.so libspawn_rust_jni.so > SHA256SUMS)
+echo "Rust ARM64 candidate built; not activated in production"

@@ -1,0 +1,38 @@
+name: Rust native candidate
+on:
+  pull_request:
+    paths:
+      - 'native/vitrum-process/**'
+      - 'tools/build-rust-candidate.sh'
+      - '.github/workflows/rust-native-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-and-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.85.1 --profile minimal
+          rustup target add aarch64-linux-android --toolchain 1.85.1
+          rustup override set 1.85.1
+      - name: Test child ownership and descriptor inheritance on Linux
+        run: cargo test --manifest-path native/vitrum-process/Cargo.toml --locked
+      - name: Install Android NDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER="$(find "$SDK/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$MANAGER" || { echo "::error::Android sdkmanager unavailable"; exit 1; }
+          "$MANAGER" "ndk;27.2.12479018"
+          test -x "$SDK/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Build candidate ARM64 libraries and validate JNI symbols
+        run: bash tools/build-rust-candidate.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Vitrum-Rust-ARM64-candidate
+          path: app/build/rust-candidate/jniLibs/arm64-v8a/*
+          if-no-files-found: error

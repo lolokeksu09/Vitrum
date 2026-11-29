@@ -1,0 +1,179 @@
+//! Candidate child-process runtime. The production library is not replaced.
+//! No external crates; Android and Linux only.
+use std::{
+    collections::HashMap,
+    ffi::{c_char, c_int, CStr, OsStr},
+    fs::OpenOptions,
+    io,
+    os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
+    process::{Child, Command, Stdio},
+    sync::{Mutex, OnceLock},
+    thread,
+    time::{Duration, Instant},
+};
+
+extern "C" {
+    fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+    fn kill(pid: c_int, sig: c_int) -> c_int;
+}
+const F_GETFD: c_int = 1;
+const F_SETFD: c_int = 2;
+const FD_CLOEXEC: c_int = 1;
+const SIGTERM: c_int = 15;
+
+struct Registry {
+    next: i32,
+    children: HashMap<i32, Child>,
+}
+impl Registry {
+    fn new() -> Self {
+        Self { next: 1, children: HashMap::new() }
+    }
+    fn start(&mut self, command: &mut Command) -> io::Result<i32> {
+        if self.next == i32::MAX {
+            return Err(io::Error::other("process handle space exhausted"));
+        }
+        let child = command.spawn()?;
+        let handle = self.next;
+        self.next += 1;
+        self.children.insert(handle, child);
+        Ok(handle)
+    }
+    fn running(&mut self, handle: i32) -> bool {
+        match self.children.get_mut(&handle).map(Child::try_wait) {
+            Some(Ok(None)) => true,
+            Some(Ok(Some(_))) => { self.children.remove(&handle); false }
+            // Do not signal a child whose wait status could not be established.
+            Some(Err(_)) => false,
+            None => false,
+        }
+    }
+    fn take(&mut self, handle: i32) -> Option<Child> {
+        self.children.remove(&handle)
+    }
+}
+static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
+fn registry() -> &'static Mutex<Registry> {
+    REGISTRY.get_or_init(|| Mutex::new(Registry::new()))
+}
+
+fn inherit_fd(command: &mut Command, fd: c_int) {
+    if fd < 0 {
+        command.env_remove("XRAY_TUN_FD").env_remove("xray.tun.fd");
+        return;
+    }
+    command.env("XRAY_TUN_FD", fd.to_string()).env("xray.tun.fd", fd.to_string());
+    // Only fcntl and errno access occur after fork, not allocation, environment
+    // mutation or a lock. Parent descriptor flags are left unchanged.
+    unsafe {
+        command.pre_exec(move || {
+            let flags = fcntl(fd, F_GETFD);
+            if flags < 0 || fcntl(fd, F_SETFD, flags & !FD_CLOEXEC) < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+}
+fn stop_child(mut child: Child) {
+    if !matches!(child.try_wait(), Ok(None)) { return; }
+    // The registry has transferred exclusive ownership. A running or zombie
+    // child keeps its PID until its exclusive owner reaps it.
+    unsafe { kill(child.id() as c_int, SIGTERM); }
+    let deadline = Instant::now() + Duration::from_millis(300);
+    while Instant::now() < deadline {
+        match child.try_wait() {
+            Ok(Some(_)) | Err(_) => return,
+            Ok(None) => thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    if matches!(child.try_wait(), Ok(None)) {
+        let _ = child.kill();
+        // Wait off the caller thread: never re-use the raw PID after reaping.
+        let _ = thread::Builder::new().name("vitrum-rust-reaper".into()).spawn(move || {
+            let _ = child.wait();
+        });
+    }
+}
+
+unsafe fn path<'a>(ptr: *const c_char) -> Option<&'a OsStr> {
+    if ptr.is_null() { None } else { Some(OsStr::from_bytes(CStr::from_ptr(ptr).to_bytes())) }
+}
+
+/// C ABI for the separate JNI adapter. Inputs must be valid NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn vitrum_spawn(
+    exe: *const c_char, cfg: *const c_char, assets: *const c_char,
+    log: *const c_char, fd: c_int,
+) -> c_int {
+    let (Some(exe), Some(cfg), Some(assets), Some(log)) =
+        (path(exe), path(cfg), path(assets), path(log)) else { return -1; };
+    let result = (|| -> io::Result<i32> {
+        let output = OpenOptions::new().create(true).append(true).mode(0o600).open(log)?;
+        let stderr = output.try_clone()?;
+        let mut command = Command::new(exe);
+        command.arg("run").arg("-c").arg(cfg)
+            .env("XRAY_LOCATION_ASSET", assets)
+            .env("xray.location.asset", assets)
+            .stdin(Stdio::null()).stdout(Stdio::from(output)).stderr(Stdio::from(stderr));
+        inherit_fd(&mut command, fd);
+        let mut r = registry().lock().map_err(|_| io::Error::other("registry unavailable"))?;
+        r.start(&mut command)
+    })();
+    result.unwrap_or(-1)
+}
+
+#[no_mangle]
+pub extern "C" fn vitrum_alive(handle: c_int) -> c_int {
+    registry().lock().map(|mut r| i32::from(r.running(handle))).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn vitrum_stop(handle: c_int) {
+    let child = registry().lock().ok().and_then(|mut r| r.take(handle));
+    if let Some(child) = child { stop_child(child); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs::File, os::fd::AsRawFd};
+
+    #[test]
+    fn obsolete_handle_does_not_stop_replacement() {
+        let mut r = Registry::new();
+        let first = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        stop_child(r.take(first).unwrap());
+        let next = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        assert_ne!(first, next);
+        assert!(r.take(first).is_none());
+        assert!(r.running(next));
+        stop_child(r.take(next).unwrap());
+    }
+
+    #[test]
+    fn failed_exec_has_no_registered_child() {
+        let mut r = Registry::new();
+        assert!(r.start(&mut Command::new("/no-such-vitrum-executable")).is_err());
+        assert!(r.children.is_empty());
+    }
+
+    #[test]
+    fn closed_descriptor_rejects_spawn() {
+        let mut command = Command::new("true");
+        inherit_fd(&mut command, i32::MAX);
+        assert!(command.spawn().is_err());
+    }
+
+    #[test]
+    fn tun_descriptor_survives_exec_without_mutating_parent_flags() {
+        let file = File::open("/dev/null").unwrap();
+        let fd = file.as_raw_fd();
+        let before = unsafe { fcntl(fd, F_GETFD) };
+        let mut command = Command::new("sh");
+        command.args(["-c", "test -e /proc/self/fd/$XRAY_TUN_FD"]);
+        inherit_fd(&mut command, fd);
+        assert!(command.status().unwrap().success());
+        assert_eq!(before, unsafe { fcntl(fd, F_GETFD) });
+    }
+}

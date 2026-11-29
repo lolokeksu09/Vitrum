@@ -68,8 +68,8 @@ object GeoData {
         val log = File(ctx.filesDir, "geo-test.log").apply { writeText("") }
         var pid = 0
         return try {
-            pid = Native.spawn(xrayPath(ctx), cfg.absolutePath, dir(ctx).absolutePath, log.absolutePath, -1)
-            var alive = pid > 0; repeat(12) { if (alive) { Thread.sleep(250); alive = Native.alive(pid) } }
+            pid = Native.start(xrayPath(ctx), cfg.absolutePath, dir(ctx).absolutePath, log.absolutePath, -1)
+            var alive = pid > 0; repeat(12) { if (alive) { Thread.sleep(250); alive = Native.isRunning(pid) } }
             if (!alive) pid = 0   // завершившийся процесс уже убран alive(): его PID трогать нельзя
             alive
         } finally { Native.stop(pid); runCatching { cfg.delete(); log.delete() } }

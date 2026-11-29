@@ -54,7 +54,7 @@ object Diagnostics {
             val dir = File(ctx.filesDir, "probe-diag").apply { deleteRecursively(); mkdirs() }
             val cfg = File(ctx.filesDir, "diag-config.json").apply { writeText(ConfigBuilder.buildProbe(listOf(p to ip), dir.absolutePath, "info")) }
             val log = File(ctx.filesDir, "diag.log").apply { writeText("") }
-            val pid = Native.spawn(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+            val pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
             val sock = File(dir, "p0.sock")
             try {
                 var up = false
