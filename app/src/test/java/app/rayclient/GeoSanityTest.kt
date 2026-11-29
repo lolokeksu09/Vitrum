@@ -50,6 +50,35 @@ class GeoSanityTest {
         val d = dat(); assertEquals("файл не разобрался", GeoSanity.check(d.copyOf(d.size - 3)))
     }
 
+    @Test fun fileParserMatchesInMemoryAndRejectsTruncation() {
+        val f = File.createTempFile("geo-sanity", ".dat")
+        try {
+            val bytes = dat()
+            f.writeBytes(bytes)
+            assertNull(GeoSanity.check(f))
+            assertEquals(GeoSanity.parse(bytes).mapValues { it.value.size }, GeoSanity.parse(f).mapValues { it.value.size })
+            f.writeBytes(bytes.copyOf(bytes.size - 1))
+            assertNotNull(GeoSanity.check(f))
+        } finally { f.delete() }
+    }
+
+    @Test fun largeUnknownEntryDoesNotAllocateItsPayload() {
+        val f = File.createTempFile("geo-sanity-large", ".dat")
+        try {
+            f.writeBytes(dat())
+            java.io.FileOutputStream(f, true).use { stream ->
+                val header = ByteArrayOutputStream()
+                varint(header, 10)
+                varint(header, 2_000_004)
+                varint(header, 18)
+                varint(header, 2_000_000)
+                stream.write(header.toByteArray())
+                repeat(2000) { stream.write(ByteArray(1000)) }
+            }
+            assertNull(GeoSanity.check(f))
+        } finally { f.delete() }
+    }
+
     @Test fun bundledDatabasePasses() {
         val f = File("src/main/assets/geoip.dat")
         if (f.isFile) assertNull("встроенная база должна проходить проверку", GeoSanity.check(f.readBytes()))

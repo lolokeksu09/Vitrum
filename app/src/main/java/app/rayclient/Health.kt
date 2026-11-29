@@ -20,17 +20,50 @@ object Health {
     private const val MAX = 200
     private const val KEEP_MS = 7L * 24 * 3600 * 1000
     private const val DAY_MS = 24L * 3600 * 1000
-    private val map = HashMap<String, ArrayDeque<Sample>>()
+    internal const val TOTAL_LIMIT = 100_000
+    internal const val SERVER_LIMIT = 2_000
+    private const val FILE_LIMIT = 8 * 1024 * 1024
+    private val map = LinkedHashMap<String, ArrayDeque<Sample>>()
+    private var total = 0
+
+    /** Evict expired buckets periodically, then oldest recorded samples if the cap is reached. */
+    private var lastPrune = Long.MIN_VALUE
+    private fun prune(now: Long, force: Boolean = false) {
+        if (force || lastPrune == Long.MIN_VALUE || now < lastPrune || now - lastPrune >= DAY_MS) {
+            val it = map.entries.iterator()
+            while (it.hasNext()) {
+                val q = it.next().value
+                val before = q.size
+                q.removeAll { sample -> sample.t < now - KEEP_MS }
+                total -= before - q.size
+                if (q.isEmpty()) it.remove()
+            }
+            lastPrune = now
+        }
+        while (map.size > SERVER_LIMIT) {
+            val oldest = map.minByOrNull { (_, q) -> q.maxOf { it.t } } ?: break
+            total -= oldest.value.size
+            map.remove(oldest.key)
+        }
+        while (total > TOTAL_LIMIT) {
+            val oldest = map.minByOrNull { (_, q) -> q.first().t } ?: break
+            oldest.value.removeFirst()
+            total--
+            if (oldest.value.isEmpty()) map.remove(oldest.key)
+        }
+    }
 
     /** В истории вместо ссылки хранится её хэш: ключи серверов не лежат на диске в открытом виде. */
-    private fun k(link: String) = MessageDigest.getInstance("SHA-256").digest(link.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+    private fun k(link: String) = MessageDigest.getInstance("SHA-256").digest(link.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
     @Volatile var onChange: (() -> Unit)? = null
 
     @Synchronized fun add(link: String, ok: Boolean, ms: Int, now: Long = System.currentTimeMillis()) {
         val q = map.getOrPut(k(link)) { ArrayDeque() }
         q.addLast(Sample(now, ok, if (ok) ms else -1))
-        while (q.size > MAX) q.removeFirst()
-        while (q.isNotEmpty() && now - q.first().t > KEEP_MS) q.removeFirst()
+        total++
+        while (q.size > MAX) { q.removeFirst(); total-- }
+        while (q.isNotEmpty() && now - q.first().t > KEEP_MS) { q.removeFirst(); total-- }
+        prune(now)
         onChange?.invoke()
     }
 
@@ -52,9 +85,9 @@ object Health {
         return 0.7 * up + 0.3 * lat
     }
 
-    @Synchronized fun count(): Int = map.values.sumOf { it.size }
+    @Synchronized fun count(): Int = total
 
-    @Synchronized fun clear() { map.clear(); onChange?.invoke() }
+    @Synchronized fun clear() { map.clear(); total = 0; lastPrune = Long.MIN_VALUE; onChange?.invoke() }
 
     @Synchronized fun toJson(): String {
         val o = JSONObject()
@@ -62,16 +95,47 @@ object Health {
         return o.toString()
     }
 
-    @Synchronized fun fromJson(s: String) {
-        map.clear()
+    @Synchronized fun fromJson(s: String, now: Long? = null) {
+        require(s.length <= FILE_LIMIT)
         val o = JSONObject(s)
-        o.keys().forEach { k ->
-            val a = o.getJSONArray(k); val q = ArrayDeque<Sample>()
-            for (i in 0 until a.length()) a.getJSONArray(i).let { q.addLast(Sample(it.getLong(0), it.getInt(1) == 1, it.getInt(2))) }
-            map[if ("://" in k) k(k) else k] = q   // старые записи с ссылкой в ключе превращаем в хэш
+        val loaded = LinkedHashMap<String, ArrayDeque<Sample>>()
+        var newest = Long.MIN_VALUE
+        o.keys().forEach { raw ->
+            val key = if ("://" in raw) k(raw) else raw
+            if (!key.matches(Regex("[0-9a-f]{16}"))) return@forEach
+            val a = o.getJSONArray(raw)
+            val q = ArrayDeque<Sample>()
+            for (i in maxOf(0, a.length() - MAX) until a.length()) {
+                val row = a.getJSONArray(i)
+                val t = row.getLong(0)
+                val ok = row.getInt(1) == 1
+                val ms = if (ok) row.getInt(2) else -1
+                if (t <= 0 || (ok && ms < 0)) continue
+                q.addLast(Sample(t, ok, ms))
+                newest = maxOf(newest, t)
+            }
+            if (q.isNotEmpty()) loaded[key] = ArrayDeque(q.sortedBy { it.t })
         }
+        map.clear()
+        map.putAll(loaded)
+        total = map.values.sumOf { it.size }
+        lastPrune = Long.MIN_VALUE
+        prune(now ?: newest.takeIf { it != Long.MIN_VALUE } ?: System.currentTimeMillis(), true)
     }
 
-    fun load(ctx: Context) { runCatching { File(ctx.filesDir, "health.json").takeIf { it.exists() }?.readText()?.let { fromJson(it) } }; onChange?.invoke() }
-    fun save(ctx: Context) { runCatching { File(ctx.filesDir, "health.json").writeText(toJson()) } }
+    fun load(ctx: Context) {
+        runCatching {
+            File(ctx.filesDir, "health.json").takeIf { it.exists() }?.inputStream()?.use {
+                fromJson(BoundedNetworkInput.readUtf8(it, FILE_LIMIT), System.currentTimeMillis())
+            }
+        }
+        onChange?.invoke()
+    }
+    @Synchronized fun save(ctx: Context) {
+        if (AppState.frozen) return
+        runCatching {
+            prune(System.currentTimeMillis(), true)
+            SafeFileReplace.write(File(ctx.filesDir, "health.json"), toJson().toByteArray(Charsets.UTF_8))
+        }
+    }
 }

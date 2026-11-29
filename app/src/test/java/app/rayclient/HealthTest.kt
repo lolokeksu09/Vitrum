@@ -21,6 +21,30 @@ class HealthTest {
         assertEquals(0.6, Health.stats("B", now)!!.uptime, 1e-9)
         assertNull(Health.stats("нет такого", now))
     }
+    @Test fun expiredHistoryFromOtherServersIsPruned() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        Health.add("old", true, 10, now - 8 * 24 * H)
+        Health.add("new", true, 20, now)
+        assertEquals(1, Health.count())
+    }
+
+    @Test fun malformedRestoreDoesNotDiscardCurrentHistory() {
+        Health.clear()
+        Health.add("keep", true, 10)
+        try { Health.fromJson("not json"); fail("invalid JSON accepted") } catch (_: Exception) {}
+        assertEquals(1, Health.count())
+    }
+
+    @Test fun globalServerLimitIsEnforced() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        repeat(Health.SERVER_LIMIT + 10) { Health.add("server-$it", true, 10, now + it) }
+        assertEquals(Health.SERVER_LIMIT, Health.count())
+        assertNull(Health.stats("server-0", now + Health.SERVER_LIMIT))
+        assertNotNull(Health.stats("server-${Health.SERVER_LIMIT + 9}", now + Health.SERVER_LIMIT + 10))
+    }
+
     @Test fun windowAndPersistence() {
         Health.clear()
         val now = 2_000_000_000_000L
