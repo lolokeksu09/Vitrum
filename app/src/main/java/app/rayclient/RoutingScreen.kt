@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +33,9 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
+    val model = routingViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val editing by model.editing.collectAsStateWithLifecycle()
     var pick by remember { mutableStateOf(false) }
     var routePreview by remember { mutableStateOf(false) }
     var routeQuery by remember { mutableStateOf("") }
@@ -41,26 +45,24 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var routeProtocol by remember { mutableStateOf("tcp") }
     var routeResult by remember { mutableStateOf<RouteExplanation?>(null) }
     var routeApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var addRule by remember { mutableStateOf(false) }
-    var editIdx by remember { mutableIntStateOf(-1) }            // номер правила, которое правится (-1: никакое)
-    var askDefault by remember { mutableIntStateOf(-1) }         // «остальной трафик»: выбранное значение ждёт подтверждения
-    var profDialog by remember { mutableStateOf<String?>(null) }   // "new" | "copy" | "rename"
-    var confirmProfDel by remember { mutableStateOf(false) }
-    var deleteRuleAt by remember { mutableIntStateOf(-1) }
-    var bankPlan by remember { mutableStateOf<BankApps.Plan?>(null) }   // пресет «Банки и госуслуги мимо VPN», ждёт подтверждения
-    val editable = AppState.activeProfile != "sub"
+    var askDefault by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var profDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var confirmProfDel by remember { mutableStateOf<RoutingProfileLabel?>(null) }
+    var deleteRule by remember { mutableStateOf<RuleTarget?>(null) }
+    var bankPlan by remember { mutableStateOf<BankConfirmation?>(null) }
+    val editable = ui.editable
     val kinds = listOf("Домены", "IP", "Порты"); val acts = listOf("Через VPN", "Напрямую", "Блокировать")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         if (!embedded) Text(I18n.tr("Маршрутизация"), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineLarge)
         // итог одной панелью: что происходит с трафиком и сколько правил ведёт его через VPN, напрямую и в блок
-        val enabledRules = AppState.rules.filter { it.enabled }
-    val direct = enabledRules.count { it.action == 1 } + AppState.presets.size + (if (AppState.exceptRu) 1 else 0) + (if (AppState.useWhitelist) 1 else 0)
+        val enabledRules = ui.rules.filter { it.enabled }
+    val direct = enabledRules.count { it.action == 1 } + ui.presets.size + (if (ui.exceptRu) 1 else 0) + (if (ui.useWhitelist) 1 else 0)
         Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
             Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(I18n.tr(when (AppState.appMode) {
+                Text(I18n.tr(when (ui.appMode) {
                     1 -> "В VPN попадают только выбранные приложения, остальные идут мимо него."
                     2 -> "Выбранные приложения идут напрямую; остальные подчиняются правилам и настройке прочего трафика."
-                    else -> when (AppState.defaultAction) {
+                    else -> when (ui.defaultAction) {
                         1 -> "Трафик по правилам; прочий трафик идёт напрямую, мимо VPN."
                         2 -> "Трафик по правилам; прочий трафик блокируется."
                         else -> "Трафик по правилам; прочий трафик идёт через VPN."
@@ -78,7 +80,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 }
             }
         }
-        if (direct > 0 || AppState.appMode != 0 || AppState.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
+        if (direct > 0 || ui.appMode != 0 || ui.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
             Column(Modifier.padding(14.dp)) {
                 Text(I18n.tr("Часть соединений может идти мимо VPN"), color = Pal.Amber,
                     style = MaterialTheme.typography.titleSmall)
@@ -91,66 +93,65 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 var profileMenu by remember { mutableStateOf(false) }
-                val subscriptionProfile = AppState.subProfile()
-                val profileTitle = if (AppState.activeProfile == "sub") "Из подписки" else
-                    AppState.profiles.firstOrNull { it.id == AppState.activeProfile }?.name ?: "Профиль"
+                val subscriptionProfile = ui.hasSubscriptionProfile
+                val profileTitle = if (ui.profile == "sub") "Из подписки" else
+                    ui.profiles.firstOrNull { it.id == ui.profile }?.name ?: "Профиль"
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedButton({ profileMenu = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(if (AppState.activeProfile == "sub") I18n.tr(profileTitle) else profileTitle, Modifier.weight(1f))
+                        Text(if (ui.profile == "sub") I18n.tr(profileTitle) else profileTitle, Modifier.weight(1f))
                         Icon(RayIcons.Chevron, null, Modifier.size(16.dp).rotate(90f))
                     }
                     DropdownMenu(profileMenu, { profileMenu = false }) {
-                        AppState.profiles.forEach { profile ->
+                        ui.profiles.forEach { profile ->
                             DropdownMenuItem(
                                 text = { Text(profile.name) },
-                                onClick = { AppState.activateProfile(profile.id); profileMenu = false },
-                                trailingIcon = if (AppState.activeProfile == profile.id) ({ Icon(RayIcons.Check, null) }) else null
+                                onClick = { model.activate(profile.id); profileMenu = false },
+                                trailingIcon = if (ui.profile == profile.id) ({ Icon(RayIcons.Check, null) }) else null
                             )
                         }
-                        if (subscriptionProfile != null) DropdownMenuItem(
+                        if (subscriptionProfile) DropdownMenuItem(
                             text = { Text(I18n.tr("Из подписки")) },
-                            onClick = { AppState.activateProfile("sub"); profileMenu = false },
-                            trailingIcon = if (AppState.activeProfile == "sub") ({ Icon(RayIcons.Check, null) }) else null
+                            onClick = { model.activate("sub"); profileMenu = false },
+                            trailingIcon = if (ui.profile == "sub") ({ Icon(RayIcons.Check, null) }) else null
                         )
                     }
                 }
-                TextButton({ profDialog = "new" }, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton({ profDialog = ui.profile to "new" }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(RayIcons.Plus, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(I18n.tr("Новый профиль"))
                 }
                 if (editable) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton({ profDialog = "rename" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Переименовать")) }
-                    TextButton({ profDialog = "copy" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Копия")) }
-                    TextButton({ confirmProfDel = true }, enabled = AppState.profiles.size > 1, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Удалить"), color = if (AppState.profiles.size > 1) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    TextButton({ profDialog = ui.profile to "rename" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Переименовать")) }
+                    TextButton({ profDialog = ui.profile to "copy" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Копия")) }
+                    TextButton({ confirmProfDel = RoutingProfileLabel(ui.profile, ui.profileName) }, enabled = ui.profiles.size > 1, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Удалить"), color = if (ui.profiles.size > 1) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else {
-                    Text(I18n.tr("Правила (${AppState.rules.size}) взяты из подписки и обновляются вместе с ней. Редактировать их нельзя: сделайте копию."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton({ profDialog = "copy" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Сделать копию для редактирования")) }
+                    Text(I18n.tr("Правила (${ui.rules.size}) взяты из подписки и обновляются вместе с ней. Редактировать их нельзя: сделайте копию."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ profDialog = ui.profile to "copy" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Сделать копию для редактирования")) }
                 }
             }
         }
         if (editable) {
         GroupTitle("Режим для РФ", "Российские сайты и сервисы открываются напрямую, без VPN: так они работают быстрее и не видят IP сервера. Всё остальное идёт через VPN. Правило работает по адресам и доменам (.ru, .su, .рф и известные российские сервисы).")
-        Panel { SwitchRow("Все, кроме РФ", "Российские сайты и сервисы (.ru, Яндекс, VK, банки, госуслуги, российские IP) идут напрямую, всё остальное через VPN.", AppState.exceptRu) { AppState.exceptRu = it; AppState.save() } }
+        Panel { SwitchRow("Все, кроме РФ", "Российские сайты и сервисы (.ru, Яндекс, VK, банки, госуслуги, российские IP) идут напрямую, всё остальное через VPN.", ui.exceptRu) { model.flag(RoutingFlag.EXCEPT_RU, it) } }
         }
         GroupTitle("Фильтры и сеть", "Это общие настройки для всех профилей маршрутизации.")
         Panel {
-            val reload = { AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }
-            SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", AppState.blockAds) { AppState.blockAds = it; reload() }
+            SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", ui.blockAds) { model.flag(RoutingFlag.ADS, it) }
             Divider()
-            SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", AppState.bypassLan) { AppState.bypassLan = it; reload() }
+            SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", ui.bypassLan) { model.flag(RoutingFlag.LAN, it) }
             Divider()
-            SwitchRow("Определять адрес назначения", "По первым байтам соединения (http, tls, quic) определяется сайт, чтобы работали правила по доменам, например «Все, кроме РФ». Если выключить, правила по доменам будут срабатывать только для запросов, которые приложение прислало по имени, и часть сайтов пойдёт не так, как задано.", AppState.sniff) { AppState.sniff = it; reload() }
+            SwitchRow("Определять адрес назначения", "По первым байтам соединения (http, tls, quic) определяется сайт, чтобы работали правила по доменам, например «Все, кроме РФ». Если выключить, правила по доменам будут срабатывать только для запросов, которые приложение прислало по имени, и часть сайтов пойдёт не так, как задано.", ui.sniff) { model.flag(RoutingFlag.SNIFF, it) }
             Divider()
-            SwitchRow("Не использовать IPv6", "Xray запрашивает IPv4 вместо IPv6 и блокирует прямые IPv6-адреса внутри своей маршрутизации. Android VPN по-прежнему содержит маршрут ::/0. Отсутствие утечек требует отдельной проверки устройства.", AppState.blockV6) { AppState.blockV6 = it; reload() }
+            SwitchRow("Не использовать IPv6", "Xray запрашивает IPv4 вместо IPv6 и блокирует прямые IPv6-адреса внутри своей маршрутизации. Android VPN по-прежнему содержит маршрут ::/0. Отсутствие утечек требует отдельной проверки устройства.", ui.blockV6) { model.flag(RoutingFlag.IPV6, it) }
         }
         GroupTitle("Программы")
         Panel {
             Column(Modifier.padding(16.dp)) {
-                Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), AppState.appMode) { AppState.appMode = it; AppState.save() }
-                Text(I18n.tr(listOf("Весь трафик телефона идёт через VPN.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[AppState.appMode]),
+                Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.appMode(it) }
+                Text(I18n.tr(listOf("Весь трафик телефона идёт через VPN.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (AppState.appMode != 0) FilledTonalButton({ pick = true }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${AppState.apps.size})")) }
+                if (ui.appMode != 0) FilledTonalButton({ pick = true }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
                 OutlinedButton({
                     routeQuery = ""
                     routeCandidate = null
@@ -173,12 +174,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     // установленные программы определяем так же, как в списке «Выбрать программы»: по значкам запуска
                     val installed = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
                         .map { it.activityInfo.packageName }.toSet()
-                    val plan = BankApps.plan(AppState.appMode, AppState.apps, installed)
-                    when {
-                        plan.found.isEmpty() -> AppState.message = I18n.tr("Установленных банков и госуслуг из списка не нашлось")
-                        plan.added.isEmpty() && AppState.appMode == 2 -> AppState.message = I18n.tr("Уже в списке: эти программы и так идут мимо VPN")
-                        else -> bankPlan = plan
-                    }
+                    bankPlan = model.bankPlan(installed)
                 }, Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Банки и госуслуги мимо VPN")) }
             }
         }
@@ -186,7 +182,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         GroupTitle("Игры мимо VPN")
         Panel {
             PRESETS.forEachIndexed { i, p ->
-                SwitchRow(p.title, p.desc, p.id in AppState.presets) { on -> if (on) AppState.presets += p.id else AppState.presets -= p.id; AppState.save()
+                SwitchRow(p.title, p.desc, p.id in ui.presets) { on -> model.preset(p.id, on)
                     if (on && p.asns.isNotEmpty()) Thread { val e = AsnPrefixes.refresh(this@RoutingTab, AppState.presets.toSet(), force = false); if (e != null) AppState.message = I18n.tr("Не удалось скачать подсети: $e") }.start() }
                 if (i < PRESETS.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             }
@@ -195,7 +191,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             val ctx = this@RoutingTab
             val v = AsnUi.version
             val withAsn = PRESETS.filter { it.asns.isNotEmpty() }
-            val enabled = withAsn.filter { it.id in AppState.presets }
+            val enabled = withAsn.filter { it.id in ui.presets }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(I18n.tr("Подсети игровых серверов"), style = MaterialTheme.typography.titleSmall)
                 Text(I18n.tr("У матчей нет доменов: они идут по UDP на IP-адреса. Для Steam, Riot и Battle.net приложение скачивает подсети компаний (RIPEstat, без вшитых данных) и пускает их напрямую. Обновляется раз в сутки."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -214,7 +210,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             }
         }
         GroupTitle("Белый список", "Список адресов, которые на мобильном интернете в России открываются даже при ограничениях. Включённый список пускает эти адреса напрямую, а не через VPN. Список подтягивается с GitHub раз в сутки.")
-        Panel { SwitchRow("Белый список мобильного интернета", "Эти домены идут напрямую. Список обновляется сам раз в сутки.", AppState.useWhitelist) { AppState.useWhitelist = it; AppState.save() } }
+        Panel { SwitchRow("Белый список мобильного интернета", "Эти домены идут напрямую. Список обновляется сам раз в сутки.", ui.useWhitelist) { model.flag(RoutingFlag.WHITELIST, it) } }
         GroupTitle("Базы для России", "Свежий geoip.dat проекта runetfreedom (≈18 МБ). В нём есть метка «белых» IP мобильных сетей и более точные российские адреса. Файл проверяется по контрольной сумме из релиза и пробным запуском Xray; если он не подойдёт, останется встроенная база.")
         Panel {
             val ctx = this@RoutingTab
@@ -238,11 +234,11 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         }
         GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
         Panel {
-            if (AppState.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            AppState.rules.forEachIndexed { i, r ->
+            if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ui.rules.forEachIndexed { i, r ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Switch(r.enabled, { AppState.rules[i] = Rule(r.kind, r.value, r.action, it); AppState.save() }, Modifier.padding(end = 12.dp))
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { editIdx = i }.alpha(if (r.enabled) 1f else 0.5f)) {
+                    Switch(r.enabled, { model.toggle(RuleTarget(ui.profile, i, r), it) }, Modifier.padding(end = 12.dp))
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { model.openRule(RuleTarget(ui.profile, i, r)) }.alpha(if (r.enabled) 1f else 0.5f)) {
                         Text(r.value, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Tag(kinds[r.kind], Pal.Gray); Tag(acts[r.action], when (r.action) { 0 -> Pal.Violet; 1 -> Pal.Green; else -> Pal.Red })
@@ -250,12 +246,10 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val canMoveUp = i > 0
-                        val canMoveDown = i < AppState.rules.lastIndex
+                        val canMoveDown = i < ui.rules.lastIndex
                         IconButton(
                             onClick = {
-                                RuleOrder.move(AppState.rules.toList(), i, -1)?.let {
-                                    AppState.rules.clear(); AppState.rules.addAll(it); AppState.save()
-                                }
+                                model.move(RuleTarget(ui.profile, i, r), -1)
                             },
                             enabled = canMoveUp
                         ) {
@@ -268,9 +262,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                         }
                         IconButton(
                             onClick = {
-                                RuleOrder.move(AppState.rules.toList(), i, 1)?.let {
-                                    AppState.rules.clear(); AppState.rules.addAll(it); AppState.save()
-                                }
+                                model.move(RuleTarget(ui.profile, i, r), 1)
                             },
                             enabled = canMoveDown
                         ) {
@@ -282,30 +274,30 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                             )
                         }
                     }
-                    IconButton({ deleteRuleAt = i }) {
+                    IconButton({ deleteRule = RuleTarget(ui.profile, i, r) }) {
                         Icon(RayIcons.Trash, I18n.tr("Удалить правило:") + " " + r.value)
                     }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             }
-            TextButton({ addRule = true }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
+            TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
         }
         Text(I18n.tr("Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняют стрелки ▲ ▼. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми."),
             Modifier.padding(start = 6.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GroupTitle("Прочий трафик", "Что делать с трафиком, который не подошёл ни под одно правило. По умолчанию он идёт через VPN. «Напрямую»: через VPN идёт только то, что вы выбрали правилами, остальное с вашим обычным IP. «Блокировать»: остальное не пройдёт совсем.")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(acts, AppState.defaultAction) { if (it == 0) { AppState.defaultAction = 0; AppState.save() } else if (it != AppState.defaultAction) askDefault = it } } }
-        if (AppState.subs.any { it.json }) {
+        Panel { Column(Modifier.padding(16.dp)) { Segmented(acts, ui.defaultAction) { if (it == 0) model.defaultAction(ui.profile, 0) else if (it != ui.defaultAction) askDefault = ui.profile to it } } }
+        if (ui.hasAuto) {
             GroupTitle("Стратегия балансировщика", "Только для авто-серверов (JSON-подписки): как Xray выбирает сервер из группы. «Как в панели» оставляет настройку панели. «Быстрый» выбирает по задержке и работает, только если панель передала проверку серверов; иначе остаётся настройка панели. Применится при следующем подключении.")
-            Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").map(I18n::tr), AppState.balancerStrategy) { AppState.balancerStrategy = it; AppState.save() } } }
+            Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").map(I18n::tr), ui.balancerStrategy) { model.balancerStrategy(it) } } }
         }
         GroupTitle("Стратегия доменов", "Как Xray выбирает маршрут, когда адрес записан доменом. AsIs: по имени, без запроса IP (быстрее). IPIfNonMatch: если по имени правило не нашлось, узнаёт IP и сверяет с правилами по IP (рекомендуется). IPOnDemand: всегда узнаёт IP.")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), AppState.domainStrategy) { AppState.domainStrategy = it; AppState.save() } } }
+        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), ui.domainStrategy) { model.domainStrategy(it) } } }
         }
         Text(I18n.tr("Изменения применяются при следующем подключении."), Modifier.padding(start = 6.dp, top = 10.dp, bottom = 24.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(LocalTabBottom.current))
     }
-    profDialog?.let { mode ->
-        var nm by remember { mutableStateOf(if (mode == "rename") AppState.profileName(AppState.activeProfile) else if (mode == "copy") AppState.profileName(AppState.activeProfile) + " (" + I18n.tr("Копия") + ")" else "") }
+    profDialog?.let { (profile, mode) ->
+        var nm by remember { mutableStateOf(if (mode == "rename") ui.profileName else if (mode == "copy") ui.profileName + " (" + I18n.tr("Копия") + ")" else "") }
         RayDialogFrame(
             title = I18n.tr(when (mode) { "rename" -> "Переименовать профиль"; "copy" -> "Копия профиля"; else -> "Новый профиль" }),
             onDismiss = { profDialog = null },
@@ -314,37 +306,32 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             },
             confirmButton = { TextButton({
                 val n = nm.trim().ifBlank { I18n.tr("Профиль") }
-                when (mode) { "rename" -> AppState.renameProfile(AppState.activeProfile, n); "copy" -> AppState.newProfile(n, true); else -> AppState.newProfile(n, false) }
+                model.profileAction(profile, mode, n)
                 profDialog = null
             }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Готово")) } },
             dismissButton = { TextButton({ profDialog = null }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
         )
     }
-    AppState.rules.getOrNull(deleteRuleAt)?.let { pendingRule ->
+    deleteRule?.let { target ->
         RayConfirmDialog(
             title = I18n.tr("Удалить правило?"),
-            message = I18n.tr("Правило:") + " " + pendingRule.value + ". " + I18n.tr("Это действие нельзя отменить."),
+            message = I18n.tr("Правило:") + " " + target.original?.value.orEmpty() + ". " + I18n.tr("Это действие нельзя отменить."),
             confirmLabel = I18n.tr("Удалить"),
             destructive = true,
-            onConfirm = {
-                val current = AppState.rules.getOrNull(deleteRuleAt)
-                if (current == pendingRule) {
-                    AppState.rules.removeAt(deleteRuleAt)
-                    AppState.save()
-                }
-                deleteRuleAt = -1
-            },
-            onDismiss = { deleteRuleAt = -1 }
+            onConfirm = { model.delete(target); deleteRule = null },
+            onDismiss = { deleteRule = null }
         )
     }
-    if (confirmProfDel) RayConfirmDialog(
-        title = I18n.tr("Удалить профиль?"),
-        message = I18n.tr("«${AppState.profileName(AppState.activeProfile)}» будет удалён вместе с правилами."),
-        confirmLabel = I18n.tr("Удалить"),
-        destructive = true,
-        onConfirm = { AppState.deleteProfile(AppState.activeProfile); confirmProfDel = false },
-        onDismiss = { confirmProfDel = false }
-    )
+    confirmProfDel?.let { profile ->
+        RayConfirmDialog(
+            title = I18n.tr("Удалить профиль?"),
+            message = I18n.tr("«${profile.name}» будет удалён вместе с правилами."),
+            confirmLabel = I18n.tr("Удалить"),
+            destructive = true,
+            onConfirm = { model.deleteProfile(profile.id); confirmProfDel = null },
+            onDismiss = { confirmProfDel = null }
+        )
+    }
     if (routePreview) RayDialogFrame(
         title = I18n.tr("Маршрут приложения · по настройкам"),
         onDismiss = { routePreview = false },
@@ -388,10 +375,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                         routeResult = null
                     }
                     FilledTonalButton({
-                        routeResult = RouteExplain.evaluate(
-                            AppState.routingOptions(), AppState.appMode, AppState.apps.toSet(),
-                            pkg, packageName, routeTarget, routePort.toIntOrNull(), routeProtocol
-                        )
+                        routeResult = model.explain(pkg, routeTarget, routePort.toIntOrNull(), routeProtocol)
                     }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(I18n.tr("Проверить маршрут"))
                     }
@@ -423,7 +407,8 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         }
     )
     if (pick) AppPicker { pick = false }
-    bankPlan?.let { plan ->
+    bankPlan?.let { confirmation ->
+        val plan = confirmation.plan
         RayDialogFrame(
             title = I18n.tr("Банки и госуслуги мимо VPN?"),
             onDismiss = { bankPlan = null },
@@ -432,70 +417,55 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     Text(I18n.tr("Напрямую, без VPN пойдут: ${BankApps.names(plan.found).joinToString(", ") { I18n.tr(it) }}. Банк или сервис увидит ваш настоящий IP."), style = MaterialTheme.typography.bodyMedium)
                     Text(I18n.tr("Признаки VPN на самом телефоне (интерфейс tun, сеть VPN в списке сетей) могут остаться видны этим приложениям. «Щит → Что видят другие приложения» покажет, что именно видно."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (plan.flipsMeaning) Text(I18n.tr("Сейчас режим «Только выбранные»: ваши программы (${AppState.apps.size}) идут через VPN. После переключения на «Кроме выбранных» они тоже пойдут мимо VPN."),
+                    if (plan.flipsMeaning) Text(I18n.tr("Сейчас режим «Только выбранные»: ваши программы (${ui.apps.size}) идут через VPN. После переключения на «Кроме выбранных» они тоже пойдут мимо VPN."),
                         style = MaterialTheme.typography.bodyMedium, color = Pal.Amber)
                     Text(I18n.tr("Список составлен вручную и может устареть. Изменения применятся при следующем подключении."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = { TextButton({
-                plan.added.forEach { if (it !in AppState.apps) AppState.apps += it }
-                AppState.appMode = plan.mode; AppState.save(); bankPlan = null
+                model.applyBank(confirmation); bankPlan = null
             }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Добавить")) } },
             dismissButton = { TextButton({ bankPlan = null }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
         )
     }
-    if (addRule || editIdx >= 0) {
-        val cur = AppState.rules.getOrNull(editIdx)
-        val close = { addRule = false; editIdx = -1 }
-        var kind by remember(editIdx) { mutableIntStateOf(cur?.kind ?: 0) }; var act by remember(editIdx) { mutableIntStateOf(cur?.action ?: 1) }; var v by remember(editIdx) { mutableStateOf(cur?.value ?: "") }
-        var err by remember(editIdx) { mutableStateOf("") }; var checking by remember(editIdx) { mutableStateOf(false) }
+    editing?.let { editor ->
+        val cur = editor.target.original
+        val close = model::closeRule
+        var kind by remember(editor.target) { mutableIntStateOf(cur?.kind ?: 0) }
+        var act by remember(editor.target) { mutableIntStateOf(cur?.action ?: 1) }
+        var v by remember(editor.target) { mutableStateOf(cur?.value ?: "") }
         RayDialogFrame(
             title = I18n.tr("Правило"),
             onDismiss = close,
             content = {
-                Segmented(kinds.map(I18n::tr), kind) { kind = it; err = "" }
-                Segmented(acts.map(I18n::tr), act) { act = it }
-                OutlinedTextField(v, { v = it; err = "" }, Modifier.fillMaxWidth(), minLines = 2,
-                    label = { Text(I18n.tr(kinds[kind])) }, isError = err.isNotEmpty(),
-                    supportingText = if (err.isNotEmpty()) ({ Text(I18n.tr(err)) }) else null)
+                Segmented(kinds.map(I18n::tr), kind) { if (!editor.checking) { kind = it; model.clearError() } }
+                Segmented(acts.map(I18n::tr), act) { if (!editor.checking) act = it }
+                OutlinedTextField(v, { v = it; model.clearError() }, Modifier.fillMaxWidth(), minLines = 2,
+                    enabled = !editor.checking, label = { Text(I18n.tr(kinds[kind])) }, isError = editor.error.isNotEmpty(),
+                    supportingText = if (editor.error.isNotEmpty()) ({ Text(I18n.tr(editor.error)) }) else null)
             },
-            confirmButton = { TextButton({
-                val value = v.trim(); val idx = editIdx
-                val badFormat = RuleCheck.invalid(kind, value)
-                if (badFormat.isNotEmpty()) err = I18n.tr("Не разобрал запись: ${badFormat.joinToString(", ")}. Проверьте формат.")
-                else if (value.isNotEmpty() && !checking) {
-                    checking = true
-                    // метки geoip/geosite читаются из баз: с несуществующей меткой Xray не запустится
-                    Thread {
-                        val bad = GeoTags.sanitize(Rule(kind, value, act), GeoTags.load(GeoData.assetDir(AppState.context()))).dropped
-                        if (bad.isNotEmpty()) { err = I18n.tr("Нет такой метки в базах: ${bad.joinToString(", ")}. Проверьте название."); checking = false }
-                        else {
-                            if (idx >= 0 && idx < AppState.rules.size) AppState.rules[idx] = Rule(kind, value, act, AppState.rules[idx].enabled) else AppState.rules += Rule(kind, value, act)
-                            AppState.save(); close()
-                        }
-                    }.start()
-                }
-            }, enabled = !checking, modifier = Modifier.heightIn(min = 48.dp)) {
+            confirmButton = { TextButton({ model.saveRule(kind, v, act) }, enabled = !editor.checking, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(I18n.tr(if (cur != null) "Сохранить" else "Добавить"))
             } },
             dismissButton = { TextButton(close, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
         )
     }
-    if (askDefault > 0) {
-        val pick = askDefault
+    askDefault?.let { (profile, pick) ->
         RayConfirmDialog(
             title = I18n.tr(if (pick == 1) "Остальной трафик напрямую?" else "Блокировать остальной трафик?"),
             message = I18n.tr(if (pick == 1) "Всё, что не подошло ни под одно правило, пойдёт без VPN, с вашим настоящим IP и через вашего провайдера. Проверьте, что нужные сайты и приложения есть в правилах с действием «Через VPN». Применится при следующем подключении."
                 else "Всё, что не подошло ни под одно правило, перестанет работать. Проверьте, что нужное есть в правилах. Если интернет пропал, верните «Через VPN». Применится при следующем подключении."),
             confirmLabel = I18n.tr("Включить"),
-            onConfirm = { AppState.defaultAction = pick; AppState.save(); askDefault = -1 },
-            onDismiss = { askDefault = -1 }
+            onConfirm = { model.defaultAction(profile, pick); askDefault = null },
+            onDismiss = { askDefault = null }
         )
     }
 }
 
 @Composable
 internal fun MainActivity.AppPicker(onClose: () -> Unit) {
+    val model = routingViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
     val pm = packageManager
     val list = remember {
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
@@ -504,20 +474,20 @@ internal fun MainActivity.AppPicker(onClose: () -> Unit) {
     var q by remember { mutableStateOf("") }
     RayDialogFrame(
         title = I18n.tr("Программы"),
-        onDismiss = { AppState.save(); onClose() },
+        onDismiss = { model.saveApps(); onClose() },
         content = {
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Поиск")) })
             LazyColumn(Modifier.heightIn(max = 380.dp)) {
                 items(list.filter { q.isBlank() || it.first.contains(q, true) || it.second.contains(q, true) }, key = { it.second }) { (name, pkg) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = pkg in AppState.apps, role = Role.Checkbox) { checked -> if (checked) AppState.apps += pkg else AppState.apps -= pkg },
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = pkg in ui.apps, role = Role.Checkbox) { checked -> model.toggleApp(pkg, checked) },
                         verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(pkg in AppState.apps, onCheckedChange = null)
+                        Checkbox(pkg in ui.apps, onCheckedChange = null)
                         Column { Text(name, maxLines = 1); Text(pkg, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ AppState.save(); onClose() }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Готово")) } }
+        confirmButton = { TextButton({ model.saveApps(); onClose() }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Готово")) } }
     )
 }
 
