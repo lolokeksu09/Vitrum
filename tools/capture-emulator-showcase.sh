@@ -23,7 +23,7 @@ tools/FETCH_BINARIES.sh --linux
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm clear app.rayclient
 
-mkdir -p assets/screenshots emulator-showcase
+mkdir -p emulator-showcase/captures emulator-showcase
 {
   echo 'Origin: Vitrum source debug build on Android 13 x86_64 emulator'
   echo 'Source revision:' "$GITHUB_SHA"
@@ -60,7 +60,7 @@ capture() {
   if grep -Eq 'Process: app\.rayclient|FATAL EXCEPTION.*app\.rayclient' "emulator-showcase/$name-crash.txt"; then
     echo "::error::Vitrum crash when capturing $name"; exit 1
   fi
-  adb exec-out screencap -p > "assets/screenshots/$name-android13-demo.png"
+  adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
 }
 
 for screen in home servers routing shield settings game; do
@@ -103,7 +103,7 @@ tap_label nav-routes-before-settings Settings
 assert_label nav-settings "Search settings"
 adb shell input keyevent 4
 sleep 2
-assert_label nav-back Home
+assert_label nav-back Connect
 adb shell pidof app.rayclient >/dev/null
 adb logcat -d -b crash -v threadtime > emulator-showcase/navigation-crash.txt
 ! grep -Eq 'Process: app\.rayclient|FATAL EXCEPTION.*app\.rayclient' emulator-showcase/navigation-crash.txt
@@ -114,7 +114,7 @@ import hashlib
 from pathlib import Path
 import struct
 
-folder = Path("assets/screenshots")
+folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
          ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "game-results", "diagnostics", "routing-large", "settings-large"]]
 digests = set()
