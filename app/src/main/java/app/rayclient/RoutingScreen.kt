@@ -21,6 +21,9 @@ import androidx.compose.material3.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +39,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     val model = routingViewModel
     val ui by model.state.collectAsStateWithLifecycle()
     val editing by model.editing.collectAsStateWithLifecycle()
+    var section by rememberSaveable { mutableIntStateOf(0) }
     var pick by remember { mutableStateOf(false) }
     var routePreview by remember { mutableStateOf(false) }
     var routeQuery by remember { mutableStateOf("") }
@@ -43,7 +47,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var routeTarget by remember { mutableStateOf("") }
     var routePort by remember { mutableStateOf("") }
     var routeProtocol by remember { mutableStateOf("tcp") }
-    var routeResult by remember { mutableStateOf<RouteExplanation?>(null) }
+    var routeResult by remember(ui) { mutableStateOf<RouteExplanation?>(null) }
     var routeApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var askDefault by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var profDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -51,44 +55,15 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var deleteRule by remember { mutableStateOf<RuleTarget?>(null) }
     var bankPlan by remember { mutableStateOf<BankConfirmation?>(null) }
     val editable = ui.editable
+    DisposableEffect(model) { onDispose { model.closeRule() } }
     val kinds = listOf("Домены", "IP", "Порты"); val acts = listOf("Через VPN", "Напрямую", "Блокировать")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        if (!embedded) Text(I18n.tr("Маршрутизация"), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineLarge)
-        // итог одной панелью: что происходит с трафиком и сколько правил ведёт его через VPN, напрямую и в блок
-        val enabledRules = ui.rules.filter { it.enabled }
-    val direct = enabledRules.count { it.action == 1 } + ui.presets.size + (if (ui.exceptRu) 1 else 0) + (if (ui.useWhitelist) 1 else 0)
-        Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(I18n.tr(when (ui.appMode) {
-                    1 -> "В VPN попадают только выбранные приложения, остальные идут мимо него."
-                    2 -> "Выбранные приложения идут напрямую; остальные подчиняются правилам и настройке прочего трафика."
-                    else -> when (ui.defaultAction) {
-                        1 -> "Трафик по правилам; прочий трафик идёт напрямую, мимо VPN."
-                        2 -> "Трафик по правилам; прочий трафик блокируется."
-                        else -> "Трафик по правилам; прочий трафик идёт через VPN."
-                    }
-                }), style = MaterialTheme.typography.titleSmall)
-                Text(I18n.tr("Настроенные правила"), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf("Через VPN" to enabledRules.count { it.action == 0 },
-                    "Напрямую" to direct,
-                    "Блокировать" to enabledRules.count { it.action == 2 }).forEach { (label, count) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(I18n.tr(label), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Text(count.toString(), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-                    }
-                }
-            }
-        }
-        if (direct > 0 || ui.appMode != 0 || ui.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
-            Column(Modifier.padding(14.dp)) {
-                Text(I18n.tr("Часть соединений может идти мимо VPN"), color = Pal.Amber,
-                    style = MaterialTheme.typography.titleSmall)
-                Text(I18n.tr("Так работают выбранные исключения, профили и правила напрямую. Это настройка маршрута, не результат проверки трафика."),
-                    Modifier.padding(top = 5.dp), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (!embedded) RayScreenHeader("Маршрутизация", Modifier.padding(top = 12.dp))
+        Segmented(listOf("Правила", "Программы", "Дополнительно").map(I18n::tr), section) { section = it }
+        key(section) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        when (section) {
+        0 -> {
         GroupTitle("Профиль")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,40 +91,127 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                         )
                     }
                 }
-                TextButton({ profDialog = ui.profile to "new" }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ profDialog = ui.profile to "new" }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                     Icon(RayIcons.Plus, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(I18n.tr("Новый профиль"))
                 }
-                if (editable) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton({ profDialog = ui.profile to "rename" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Переименовать")) }
-                    TextButton({ profDialog = ui.profile to "copy" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Копия")) }
-                    TextButton({ confirmProfDel = RoutingProfileLabel(ui.profile, ui.profileName) }, enabled = ui.profiles.size > 1, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Удалить"), color = if (ui.profiles.size > 1) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else {
+                if (editable) {
+                    var actions by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton({ actions = true }) { Icon(RayIcons.More, I18n.tr("Действия с профилем")) }
+                        DropdownMenu(actions, { actions = false }) {
+                            DropdownMenuItem({ Text(I18n.tr("Переименовать")) }, { actions = false; profDialog = ui.profile to "rename" })
+                            DropdownMenuItem({ Text(I18n.tr("Копия")) }, { actions = false; profDialog = ui.profile to "copy" })
+                            DropdownMenuItem({ Text(I18n.tr("Удалить"), color = Pal.Red) }, { actions = false; confirmProfDel = RoutingProfileLabel(ui.profile, ui.profileName) }, enabled = ui.profiles.size > 1)
+                        }
+                    }
+                }
+                }
+                if (!editable) {
                     Text(I18n.tr("Правила (${ui.rules.size}) взяты из подписки и обновляются вместе с ней. Редактировать их нельзя: сделайте копию."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton({ profDialog = ui.profile to "copy" }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Сделать копию для редактирования")) }
                 }
             }
         }
+        // итог одной панелью: что происходит с трафиком и сколько правил ведёт его через VPN, напрямую и в блок
+        val enabledRules = ui.rules.filter { it.enabled }
+        val direct = enabledRules.count { it.action == 1 } + ui.presets.size + (if (ui.exceptRu) 1 else 0) + (if (ui.useWhitelist) 1 else 0)
+        Panel(Modifier.padding(top = 12.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(I18n.tr(when (ui.appMode) {
+                    1 -> "В VPN попадают только выбранные приложения, остальные идут мимо него."
+                    2 -> "Выбранные приложения идут напрямую; остальные подчиняются правилам и настройке прочего трафика."
+                    else -> when (ui.defaultAction) {
+                        1 -> "Трафик по правилам; прочий трафик идёт напрямую, мимо VPN."
+                        2 -> "Трафик по правилам; прочий трафик блокируется."
+                        else -> "Трафик по правилам; прочий трафик идёт через VPN."
+                    }
+                }), style = MaterialTheme.typography.titleSmall)
+                Text(I18n.tr("Активные правила и исключения"), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf("Через VPN" to enabledRules.count { it.action == 0 },
+                    "Напрямую" to direct,
+                    "Блокировать" to enabledRules.count { it.action == 2 }).forEach { (label, count) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(I18n.tr(label), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(count.toString(), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+                    }
+                }
+            }
+        }
+        if (direct > 0 || ui.appMode != 0 || ui.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
+            Column(Modifier.padding(14.dp)) {
+                Text(I18n.tr("Часть соединений может идти мимо VPN"), color = Pal.Amber,
+                    style = MaterialTheme.typography.titleSmall)
+                Text(I18n.tr("Так работают выбранные исключения, профили и правила напрямую. Это настройка маршрута, не результат проверки трафика."),
+                    Modifier.padding(top = 5.dp), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (editable) {
-        GroupTitle("Режим для РФ", "Российские сайты и сервисы открываются напрямую, без VPN: так они работают быстрее и не видят IP сервера. Всё остальное идёт через VPN. Правило работает по адресам и доменам (.ru, .su, .рф и известные российские сервисы).")
-        Panel { SwitchRow("Все, кроме РФ", "Российские сайты и сервисы (.ru, Яндекс, VK, банки, госуслуги, российские IP) идут напрямую, всё остальное через VPN.", ui.exceptRu) { model.flag(RoutingFlag.EXCEPT_RU, it) } }
-        }
-        GroupTitle("Фильтры и сеть", "Это общие настройки для всех профилей маршрутизации.")
+        GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
         Panel {
-            SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", ui.blockAds) { model.flag(RoutingFlag.ADS, it) }
-            Divider()
-            SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", ui.bypassLan) { model.flag(RoutingFlag.LAN, it) }
-            Divider()
-            SwitchRow("Определять адрес назначения", "По первым байтам соединения (http, tls, quic) определяется сайт, чтобы работали правила по доменам, например «Все, кроме РФ». Если выключить, правила по доменам будут срабатывать только для запросов, которые приложение прислало по имени, и часть сайтов пойдёт не так, как задано.", ui.sniff) { model.flag(RoutingFlag.SNIFF, it) }
-            Divider()
-            SwitchRow("Не использовать IPv6", "Xray запрашивает IPv4 вместо IPv6 и блокирует прямые IPv6-адреса внутри своей маршрутизации. Android VPN по-прежнему содержит маршрут ::/0. Отсутствие утечек требует отдельной проверки устройства.", ui.blockV6) { model.flag(RoutingFlag.IPV6, it) }
+            if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ui.rules.forEachIndexed { i, r ->
+                key(ui.profile, r) {
+                    var actions by remember { mutableStateOf(false) }
+                    val target = RuleTarget(ui.profile, i, r)
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text((i + 1).toString(), Modifier.widthIn(min = 24.dp), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { model.openRule(target) }.padding(vertical = 4.dp, horizontal = 4.dp)) {
+                            Text(r.value, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(I18n.tr(kinds[r.kind]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(I18n.tr(acts[r.action]), style = MaterialTheme.typography.bodySmall, color = when (r.action) { 0 -> MaterialTheme.colorScheme.primary; 1 -> Pal.Amber; else -> Pal.Red })
+                                if (!r.enabled) Text(I18n.tr("выкл"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Box {
+                            IconButton({ actions = true }) { Icon(RayIcons.More, I18n.tr("Действия с правилом")) }
+                            DropdownMenu(actions, { actions = false }) {
+                                DropdownMenuItem({ Text(I18n.tr(if (r.enabled) "Выключить" else "Включить")) }, { actions = false; model.toggle(target, !r.enabled) })
+                                DropdownMenuItem({ Text(I18n.tr("Переместить правило выше")) }, { actions = false; model.move(target, -1) }, enabled = i > 0)
+                                DropdownMenuItem({ Text(I18n.tr("Переместить правило ниже")) }, { actions = false; model.move(target, 1) }, enabled = i < ui.rules.lastIndex)
+                                DropdownMenuItem({ Text(I18n.tr("Удалить"), color = Pal.Red) }, { actions = false; deleteRule = target })
+                            }
+                        }
+                    }
+                    if (i < ui.rules.lastIndex) HorizontalDivider(Modifier.padding(start = 36.dp), color = Tone.divider)
+                }
+            }
+            TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
         }
+        Text(I18n.tr("Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняется в меню правила. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми."),
+            Modifier.padding(start = 6.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        GroupTitle("Прочий трафик", "Что делать с трафиком, который не подошёл ни под одно правило. По умолчанию он идёт через VPN. «Напрямую»: через VPN идёт только то, что вы выбрали правилами, остальное с вашим обычным IP. «Блокировать»: остальное не пройдёт совсем.")
+        Panel { Column(Modifier.padding(16.dp)) { Segmented(acts, ui.defaultAction) { if (it == 0) model.defaultAction(ui.profile, 0) else if (it != ui.defaultAction) askDefault = ui.profile to it } } }
+        } else {
+            GroupTitle("Правила")
+            Panel {
+                ui.rules.forEachIndexed { index, rule ->
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text((index + 1).toString(), Modifier.widthIn(min = 28.dp), style = MaterialTheme.typography.labelMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(rule.value, style = MaterialTheme.typography.bodyMedium)
+                            Text(I18n.tr(kinds[rule.kind]) + " · " + I18n.tr(acts[rule.action]) + if (rule.enabled) "" else " · " + I18n.tr("выкл"),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (index < ui.rules.lastIndex) HorizontalDivider(color = Tone.divider)
+                }
+            }
+        }
+        }
+        1 -> {
         GroupTitle("Программы")
         Panel {
             Column(Modifier.padding(16.dp)) {
                 Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.appMode(it) }
-                Text(I18n.tr(listOf("Весь трафик телефона идёт через VPN.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
+                Text(I18n.tr(listOf("Приложения не исключаются из Android VPN. Маршрут определяется правилами.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ui.appMode != 0) FilledTonalButton({ pick = true }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
                 OutlinedButton({
@@ -177,6 +239,22 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     bankPlan = model.bankPlan(installed)
                 }, Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Банки и госуслуги мимо VPN")) }
             }
+        }
+        }
+        else -> {
+        if (editable) {
+        GroupTitle("Режим для РФ", "Российские сайты и сервисы открываются напрямую, без VPN: так они работают быстрее и не видят IP сервера. Всё остальное идёт через VPN. Правило работает по адресам и доменам (.ru, .su, .рф и известные российские сервисы).")
+        Panel { SwitchRow("Все, кроме РФ", "Российские сайты и сервисы (.ru, Яндекс, VK, банки, госуслуги, российские IP) идут напрямую, всё остальное через VPN.", ui.exceptRu) { model.flag(RoutingFlag.EXCEPT_RU, it) } }
+        }
+        GroupTitle("Фильтры и сеть", "Это общие настройки для всех профилей маршрутизации.")
+        Panel {
+            SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", ui.blockAds) { model.flag(RoutingFlag.ADS, it) }
+            Divider()
+            SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", ui.bypassLan) { model.flag(RoutingFlag.LAN, it) }
+            Divider()
+            SwitchRow("Определять адрес назначения", "По первым байтам соединения (http, tls, quic) определяется сайт, чтобы работали правила по доменам, например «Все, кроме РФ». Если выключить, правила по доменам будут срабатывать только для запросов, которые приложение прислало по имени, и часть сайтов пойдёт не так, как задано.", ui.sniff) { model.flag(RoutingFlag.SNIFF, it) }
+            Divider()
+            SwitchRow("Не использовать IPv6", "Xray запрашивает IPv4 вместо IPv6 и блокирует прямые IPv6-адреса внутри своей маршрутизации. Android VPN по-прежнему содержит маршрут ::/0. Отсутствие утечек требует отдельной проверки устройства.", ui.blockV6) { model.flag(RoutingFlag.IPV6, it) }
         }
         if (editable) Column {
         GroupTitle("Игры мимо VPN")
@@ -232,60 +310,6 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 onDismiss = { askGeo = false }
             )
         }
-        GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
-        Panel {
-            if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ui.rules.forEachIndexed { i, r ->
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Switch(r.enabled, { model.toggle(RuleTarget(ui.profile, i, r), it) }, Modifier.padding(end = 12.dp))
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { model.openRule(RuleTarget(ui.profile, i, r)) }.alpha(if (r.enabled) 1f else 0.5f)) {
-                        Text(r.value, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Tag(kinds[r.kind], Pal.Gray); Tag(acts[r.action], when (r.action) { 0 -> Pal.Violet; 1 -> Pal.Green; else -> Pal.Red })
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val canMoveUp = i > 0
-                        val canMoveDown = i < ui.rules.lastIndex
-                        IconButton(
-                            onClick = {
-                                model.move(RuleTarget(ui.profile, i, r), -1)
-                            },
-                            enabled = canMoveUp
-                        ) {
-                            Icon(
-                                RayIcons.Chevron,
-                                I18n.tr("Переместить правило выше"),
-                                Modifier.rotate(270f),
-                                tint = if (canMoveUp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                model.move(RuleTarget(ui.profile, i, r), 1)
-                            },
-                            enabled = canMoveDown
-                        ) {
-                            Icon(
-                                RayIcons.Chevron,
-                                I18n.tr("Переместить правило ниже"),
-                                Modifier.rotate(90f),
-                                tint = if (canMoveDown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            )
-                        }
-                    }
-                    IconButton({ deleteRule = RuleTarget(ui.profile, i, r) }) {
-                        Icon(RayIcons.Trash, I18n.tr("Удалить правило:") + " " + r.value)
-                    }
-                }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            }
-            TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
-        }
-        Text(I18n.tr("Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняют стрелки ▲ ▼. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми."),
-            Modifier.padding(start = 6.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        GroupTitle("Прочий трафик", "Что делать с трафиком, который не подошёл ни под одно правило. По умолчанию он идёт через VPN. «Напрямую»: через VPN идёт только то, что вы выбрали правилами, остальное с вашим обычным IP. «Блокировать»: остальное не пройдёт совсем.")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(acts, ui.defaultAction) { if (it == 0) model.defaultAction(ui.profile, 0) else if (it != ui.defaultAction) askDefault = ui.profile to it } } }
         if (ui.hasAuto) {
             GroupTitle("Стратегия балансировщика", "Только для авто-серверов (JSON-подписки): как Xray выбирает сервер из группы. «Как в панели» оставляет настройку панели. «Быстрый» выбирает по задержке и работает, только если панель передала проверку серверов; иначе остаётся настройка панели. Применится при следующем подключении.")
             Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").map(I18n::tr), ui.balancerStrategy) { model.balancerStrategy(it) } } }
@@ -293,8 +317,12 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         GroupTitle("Стратегия доменов", "Как Xray выбирает маршрут, когда адрес записан доменом. AsIs: по имени, без запроса IP (быстрее). IPIfNonMatch: если по имени правило не нашлось, узнаёт IP и сверяет с правилами по IP (рекомендуется). IPOnDemand: всегда узнаёт IP.")
         Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), ui.domainStrategy) { model.domainStrategy(it) } } }
         }
+        }
+        }
         Text(I18n.tr("Изменения применяются при следующем подключении."), Modifier.padding(start = 6.dp, top = 10.dp, bottom = 24.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(LocalTabBottom.current))
+        }
+        }
     }
     profDialog?.let { (profile, mode) ->
         var nm by remember { mutableStateOf(if (mode == "rename") ui.profileName else if (mode == "copy") ui.profileName + " (" + I18n.tr("Копия") + ")" else "") }
@@ -374,9 +402,11 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                         routeProtocol = if (it == 0) "tcp" else "udp"
                         routeResult = null
                     }
+                    val validPort = routePort.isBlank() || routePort.toIntOrNull()?.let { it in 1..65535 } == true
+                    if (!validPort) Text(I18n.tr("Порт вне диапазона 1–65535."), color = Pal.Red, style = MaterialTheme.typography.bodySmall)
                     FilledTonalButton({
                         routeResult = model.explain(pkg, routeTarget, routePort.toIntOrNull(), routeProtocol)
-                    }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = routeTarget.isNotBlank() && validPort) {
                         Text(I18n.tr("Проверить маршрут"))
                     }
                     routeResult?.let { result ->
@@ -387,12 +417,14 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                             RouteVerdict.EXCLUDED -> "Вне Android VPN"
                             RouteVerdict.UNKNOWN -> "UNKNOWN · маршрут не определён"
                         }
+                        Panel { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(I18n.tr("Предполагаемый маршрут: {0}".replace("{0}", name)),
                             style = MaterialTheme.typography.titleSmall,
                             color = if (result.verdict == RouteVerdict.DIRECT || result.verdict == RouteVerdict.EXCLUDED ||
                                 result.verdict == RouteVerdict.UNKNOWN) Pal.Amber else MaterialTheme.colorScheme.onSurface)
                         Text(I18n.tr(result.reason), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } }
                     }
                     Text(I18n.tr("DNS IPv4: UNKNOWN · DNS IPv6: UNKNOWN · реальный трафик: UNKNOWN"),
                         style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
@@ -417,7 +449,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     Text(I18n.tr("Напрямую, без VPN пойдут: ${BankApps.names(plan.found).joinToString(", ") { I18n.tr(it) }}. Банк или сервис увидит ваш настоящий IP."), style = MaterialTheme.typography.bodyMedium)
                     Text(I18n.tr("Признаки VPN на самом телефоне (интерфейс tun, сеть VPN в списке сетей) могут остаться видны этим приложениям. «Щит → Что видят другие приложения» покажет, что именно видно."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (plan.flipsMeaning) Text(I18n.tr("Сейчас режим «Только выбранные»: ваши программы (${ui.apps.size}) идут через VPN. После переключения на «Кроме выбранных» они тоже пойдут мимо VPN."),
+                    if (plan.flipsMeaning) Text(I18n.tr("Сейчас режим «Только выбранные»: ваши программы (${confirmation.apps.size}) идут через VPN. После переключения на «Кроме выбранных» они тоже пойдут мимо VPN."),
                         style = MaterialTheme.typography.bodyMedium, color = Pal.Amber)
                     Text(I18n.tr("Список составлен вручную и может устареть. Изменения применятся при следующем подключении."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

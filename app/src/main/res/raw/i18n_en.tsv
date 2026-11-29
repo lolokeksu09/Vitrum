@@ -1313,3 +1313,9 @@ S	Подробная проверка сервера	Detailed server check
 S	ядро Xray	Xray core
 S	Сначала отключите VPN	Disconnect the VPN first
 S	Не удалось восстановить копию	Could not restore the backup
+S	Дополнительно	Advanced
+S	Активные правила и исключения	Active rules and exceptions
+S	Действия с профилем	Profile actions
+S	Действия с правилом	Rule actions
+S	Приложения не исключаются из Android VPN. Маршрут определяется правилами.	Apps are not excluded from Android VPN. Routing follows the rules.
+S	Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняется в меню правила. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми.	Tap a rule to edit it. Disabled rules stay in the list but do not apply. Rules are checked from top to bottom; the first matching rule wins. Change order in the rule menu. Domains: example.com, geosite:xx. IP: address, subnet, geoip:ru, geoip:private. Ports: 443, 6881-6889. Separate values with commas.
