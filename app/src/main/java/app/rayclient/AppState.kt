@@ -154,10 +154,12 @@ object AppState {
     /** Зашифрованные поля, которые не удалось расшифровать при запуске: до перезапуска их не перезаписываем. */
     private val lockedKeys = mutableSetOf<String>()
 
-    /** Зашифрованное поле: не пишем, если его не удалось прочитать или зашифровать (открытым текстом не храним). */
-    private fun putSealed(e: SharedPreferences.Editor, key: String, plain: String) {
-        if (key in lockedKeys) return
-        Vault.seal(plain)?.let { e.putString(key, it) } ?: run { message = "Не удалось зашифровать список серверов: изменения не сохранены" }
+    /** Prepare every sensitive field before editing preferences. Never persist a partial snapshot. */
+    internal fun sealSnapshot(fields: Map<String, String>, locked: Set<String>, seal: (String) -> String?): Map<String, String>? {
+        if (fields.keys.any { it in locked }) return null
+        val result = LinkedHashMap<String, String>()
+        for ((key, value) in fields) result[key] = seal(value) ?: return null
+        return result
     }
 
     @Synchronized fun init(c: Context) {
@@ -225,7 +227,7 @@ object AppState {
     /** После восстановления копии хранилище уже заменено, а приложение ждёт перезапуска: запись из памяти затёрла бы восстановленное. */
     @Volatile var frozen = false
 
-    fun save() {
+    @Synchronized fun save() {
         if (frozen || !Demo.allowsPersistence) return
         val sv = JSONArray(); servers.toList().forEach { sv.put(JSONObject().put("id", it.id).put("name", it.name).put("link", it.link).put("subId", it.subId ?: "")) }
         val sb = JSONArray(); subs.toList().forEach { sb.put(JSONObject().put("id", it.id).put("url", it.url).put("name", it.name).put("updated", it.updated)
@@ -235,8 +237,18 @@ object AppState {
         val pf = JSONArray(); profiles.toList().forEach { pr -> pf.put(JSONObject().put("id", pr.id).put("name", pr.name).put("exRu", pr.exceptRu).put("wl", pr.wl).put("ds", pr.ds).put("df", pr.dflt)
             .put("rules", JSONArray().also { ar -> pr.rules.forEach { x -> ar.put(JSONObject().put("k", x.kind).put("v", x.value).put("a", x.action).put("e", x.enabled)) } })
             .put("presets", JSONArray(pr.presets.toList()))) }
+        val sealed = sealSnapshot(mapOf(
+            "servers" to sv.toString(),
+            "subs" to sb.toString(),
+            "favs" to JSONArray(favs.toList()).toString(),
+            "ssids" to JSONArray(trustedSsids.toList()).toString(),
+            "networkServerPolicy" to networkServerPolicy.toJson().toString()
+        ), lockedKeys, Vault::seal) ?: run {
+            message = "Не удалось зашифровать список серверов: изменения не сохранены"
+            return
+        }
         prefs().edit()
-            .also { e -> putSealed(e, "servers", sv.toString()); putSealed(e, "subs", sb.toString()); putSealed(e, "favs", JSONArray(favs.toList()).toString()); putSealed(e, "ssids", JSONArray(trustedSsids.toList()).toString()); putSealed(e, "networkServerPolicy", networkServerPolicy.toJson().toString()) }
+            .also { e -> sealed.forEach { (key, value) -> e.putString(key, value) } }
             .putString("profiles", pf.toString())
             .putString("activeProfile", activeProfile)
             .putBoolean("onboarded", onboarded)
