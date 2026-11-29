@@ -47,6 +47,9 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
             try {
                 val result = repository.speed(original, url)
                 if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(result)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(SpeedResult(0L, 0L, 0L, "Ошибка"))
             } finally { speedRunning.value = false }
         }
     }
@@ -56,6 +59,7 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
         trafficJob?.cancel()
         trafficJob = viewModelScope.launch {
             repository.setTrafficBusy(true)
+            repository.setTraffic(null)
             try {
                 val result = repository.traffic(period)
                 if (request == trafficRequest) repository.setTraffic(result)

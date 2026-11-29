@@ -33,6 +33,8 @@ internal fun MainActivity.ShieldDialog() {
     val checks = ui.checks
     val sc = ui.score
     val close = { model.reset(); AppState.showShield = false }
+    DisposableEffect(model) { onDispose { model.reset() } }
+    var section by remember { mutableIntStateOf(0) }
     val col = if (sc.value >= 8) Pal.Green else if (sc.value >= 5) Pal.Amber else Pal.Red
     var confirm by remember { mutableStateOf<Act?>(null) }
     var strengthen by remember { mutableStateOf<List<Act>?>(null) }   // «Усилить защиту»: ждёт подтверждения
@@ -48,13 +50,15 @@ internal fun MainActivity.ShieldDialog() {
             EdgeToEdgeDialog()
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 PageHeader(I18n.tr("Щит приватности"), close)
+                Segmented(listOf("Обзор", "Проверки", "История").map(I18n::tr), section) { section = it }
+                if (section == 0) {
                 val lit = sc.value.coerceIn(0, 10)
                 val unknownCount = checks.count { it.st == St.UNKNOWN }
                 Panel(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(I18n.tr("Оценка защиты"), style = MaterialTheme.typography.labelLarge,
+                                Text(I18n.tr("Оценка настроек и проверок"), style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(I18n.tr("$lit / 10"), Modifier.padding(top = 2.dp),
                                     style = MaterialTheme.typography.headlineMedium, color = col,
@@ -70,12 +74,18 @@ internal fun MainActivity.ShieldDialog() {
                             color = col,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
+                        listOf("Требует внимания" to checks.count { it.st == St.BAD || it.st == St.WARN }, "Не проверено" to unknownCount, "В порядке" to checks.count { it.st == St.OK }).forEach { (label, count) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(I18n.tr(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text(count.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                            }
+                        }
                         if (unknownCount > 0) Text(
                             I18n.tr("Не проверено: {0}. Эти пункты не прибавляют баллы.".replace("{0}", unknownCount.toString())),
                             style = MaterialTheme.typography.bodySmall, color = Pal.Amber
                         )
                         Text(
-                            "Оценка настроек и ограниченных локальных проверок. Она не подтверждает безопасность DNS, IPv4/IPv6 других приложений или отсутствие утечек.",
+                            I18n.tr("Оценка настроек и ограниченных локальных проверок. Она не подтверждает безопасность DNS, IPv4/IPv6 других приложений или отсутствие утечек."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -83,6 +93,38 @@ internal fun MainActivity.ShieldDialog() {
                 }
                 if (sc.preliminary) Notice(I18n.tr("Оценка предварительная: часть пунктов не проверена или устарела."), Pal.Amber)
                 sc.capReason?.let { Notice(I18n.tr(it), Pal.Red) }
+                FilledTonalButton({ section = 1 }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Проверки")) }
+                val fixes = Shield.fixable(checks)
+                if (fixes.isNotEmpty()) FilledTonalButton({ strengthen = fixes }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Усилить защиту")) }
+                val groups = listOf(
+                    "Требует внимания" to checks.filter { it.st == St.BAD || it.st == St.WARN },
+                    "Не проверено" to checks.filter { it.st == St.UNKNOWN },
+                    "В порядке" to checks.filter { it.st == St.OK },
+                    "К сведению" to checks.filter { it.st == St.INFO })
+                groups.forEach { (name, list) ->
+                    if (list.isNotEmpty()) {
+                        GroupTitle(I18n.tr(name))
+                        list.forEach { ch ->
+                            Column {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                                    val (sym, c) = when (ch.st) { St.OK -> RayIcons.Check to Pal.Green; St.WARN -> RayIcons.Alert to Pal.Amber; St.BAD -> RayIcons.Close to Pal.Red; St.UNKNOWN -> RayIcons.Help to Pal.Gray; St.INFO -> RayIcons.Info to Pal.Gray }
+                                    Icon(sym, null, Modifier.size(20.dp), tint = c)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                            if (ch.weight > 0) Text(I18n.tr("${ch.points}/${ch.weight}"), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = if (ch.st == St.OK) Pal.Green else c)
+                                        }
+                                        Text(I18n.tr(ch.detail), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (ch.act != Act.NONE) TextButton({ if (ch.act == Act.DOH) confirm = ch.act else if (ch.act == Act.VPN_SETTINGS) doAct(ch.act) else model.strengthen(listOf(ch.act)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
+                    }
+                }
+                } else if (section == 1) {
                 Button({ model.full() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !ui.busy && familyProof?.running != true, shape = RoundedCornerShape(16.dp)) {
                     if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                     Text(I18n.tr(if (ui.busy || familyProof?.running == true) "Проверяю…" else "Проверить порты и IPv4/IPv6"))
@@ -91,7 +133,7 @@ internal fun MainActivity.ShieldDialog() {
                     Modifier.padding(top = 6.dp, bottom = 4.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ui.ready) {
-                    TextButton({ confirmDirect = true }, enabled = !ui.busy,
+                    TextButton({ confirmDirect = true }, enabled = !ui.busy && familyProof?.running != true,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(I18n.tr("Отдельно сравнить IP вне VPN"))
                     }
@@ -104,7 +146,7 @@ internal fun MainActivity.ShieldDialog() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val ready = ui.ready
                         FilledTonalButton({ model.family() }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            enabled = ready && familyProof?.running != true) {
+                            enabled = ready && !ui.busy && familyProof?.running != true) {
                             Text(I18n.tr(if (familyProof?.running == true) "Проверяю IPv4 и IPv6…"
                                 else if (familyProof != null) "Повторить IPv4 / IPv6" else "Проверить IPv4 / IPv6"))
                         }
@@ -127,6 +169,11 @@ internal fun MainActivity.ShieldDialog() {
                         if (ui.blockV6) Text(
                             I18n.tr("Настройка «Не использовать IPv6» включена. Тест через служебный Xray-сокет не проверяет IPv6-трафик других приложений."),
                             style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                    }
+                }
+                GroupTitle("Сеть и DNS")
+                Panel {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(I18n.tr("Политика маршрутов DNS 53 (по настройкам)"), style = MaterialTheme.typography.titleSmall)
                         Text(I18n.tr(ui.routeDescription), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -169,67 +216,6 @@ internal fun MainActivity.ShieldDialog() {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                val auditHistory = ui.history
-                if (auditHistory.isNotEmpty()) {
-                    Panel(Modifier.padding(top = 10.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(I18n.tr("История диагностик"), style = MaterialTheme.typography.titleSmall)
-                            Text(I18n.tr("До 12 проверок только в памяти процесса. Не сохраняются IP, порты, серверы и ключи. Время проверок остаётся в отчёте."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (auditHistory.size >= 2) {
-                                val changed = ShieldAuditPolicy.diff(auditHistory[auditHistory.lastIndex - 1], auditHistory.last())
-                                Text(I18n.tr(if (changed.isEmpty()) "С прошлой проверки категории результатов не изменились."
-                                    else "Изменения с прошлой проверки: {0}".replace("{0}", changed.joinToString("; "))),
-                                    style = MaterialTheme.typography.bodySmall)
-                            }
-                            val fmtAudit = remember { java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.getDefault()) }
-                            auditHistory.asReversed().take(6).forEach { entry ->
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f))
-                                Text(fmtAudit.format(java.util.Date(entry.atMs)), style = MaterialTheme.typography.labelMedium)
-                                Text(I18n.tr("Порты: {0} · IPv4: {1} · IPv6: {2}".replace("{0}", I18n.tr(entry.ports.label)).replace("{1}", I18n.tr(entry.ipv4.label)).replace("{2}", I18n.tr(entry.ipv6.label))),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton({ copy(ShieldAuditPolicy.report(auditHistory), sensitive = false) },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Скопировать отчёт")) }
-                                TextButton({ confirmHistoryClear = true },
-                                    modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
-                            }
-                        }
-                    }
-                }
-                val fixes = Shield.fixable(checks)
-                if (fixes.isNotEmpty()) FilledTonalButton({ strengthen = fixes }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Усилить защиту")) }
-                val groups = listOf(
-                    "Требует внимания" to checks.filter { it.st == St.BAD || it.st == St.WARN },
-                    "Не проверено" to checks.filter { it.st == St.UNKNOWN },
-                    "В порядке" to checks.filter { it.st == St.OK },
-                    "К сведению" to checks.filter { it.st == St.INFO })
-                groups.forEach { (name, list) ->
-                    if (list.isNotEmpty()) {
-                        GroupTitle(I18n.tr(name))
-                        list.forEach { ch ->
-                            Column {
-                                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                                    val (sym, c) = when (ch.st) { St.OK -> RayIcons.Check to Pal.Green; St.WARN -> RayIcons.Alert to Pal.Amber; St.BAD -> RayIcons.Close to Pal.Red; St.UNKNOWN -> RayIcons.Help to Pal.Gray; St.INFO -> RayIcons.Info to Pal.Gray }
-                                    Icon(sym, null, Modifier.size(20.dp), tint = c)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                            if (ch.weight > 0) Text(I18n.tr("${ch.points}/${ch.weight}"), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = if (ch.st == St.OK) Pal.Green else c)
-                                        }
-                                        Text(I18n.tr(ch.detail), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if (ch.act != Act.NONE) TextButton({ if (ch.act == Act.DOH) confirm = ch.act else if (ch.act == Act.VPN_SETTINGS) doAct(ch.act) else model.strengthen(listOf(ch.act)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
-                                    }
-                                }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            }
-                        }
-                    }
-                }
                 if (ui.ports) {
                     GroupTitle(I18n.tr("Чьи это порты (root)"))
                     Text(I18n.tr(if (ui.rootOn) "Нужен root: без него Android не даёт приложению узнать, кому принадлежит порт. Кнопка один раз запросит root-доступ, прочитает список сокетов и пакетов и ничего не изменит. Порты берутся из последней проверки сети."
@@ -259,7 +245,7 @@ internal fun MainActivity.ShieldDialog() {
                 ui.trace?.let { tr ->
                     val (seen, measured) = VpnTraces.summary(tr.items)
                     Text(I18n.tr("Признак VPN виден в {0} из {1} измеренных проверок.".replace("{0}", seen.toString()).replace("{1}", measured.toString())), Modifier.padding(top = 10.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall,
-                        color = if (seen > 0) Pal.Amber else Pal.Green)
+                        color = if (measured == 0) Pal.Gray else if (seen > 0) Pal.Amber else Pal.Green)
                     if (tr.session != ui.since || !ui.connected) Notice(I18n.tr("Результат относится к прошлому подключению. Проверьте снова."), Pal.Amber)
                     if (seen > 0) Text(I18n.tr("Это не ошибка: система показывает приложениям, что VPN есть. {0} эти признаки не скрывает. Скрывают их внешние модули на телефоне с root. Исключение приложения из туннеля (например банка) направляет его трафик мимо VPN, но признаки VPN остаются.".replace("{0}", BRAND)),
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -281,6 +267,40 @@ internal fun MainActivity.ShieldDialog() {
                             tt.notes.forEach { n -> TraceRow(n.title, n.detail, n.state, n.word) }
                         }
                     }
+                }
+                } else {
+                val auditHistory = ui.history
+                if (auditHistory.isEmpty()) RayEmptyState("История диагностик", "Пока пусто", Modifier.padding(top = 12.dp), actionLabel = "Проверки", onAction = { section = 1 })
+                else {
+                    Panel(Modifier.padding(top = 10.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(I18n.tr("История диагностик"), style = MaterialTheme.typography.titleSmall)
+                            Text(I18n.tr("До 12 проверок только в памяти процесса. Не сохраняются IP, порты, серверы и ключи. Время проверок остаётся в отчёте."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (auditHistory.size >= 2) {
+                                val changed = ShieldAuditPolicy.diff(auditHistory[auditHistory.lastIndex - 1], auditHistory.last())
+                                Text(I18n.tr(if (changed.isEmpty()) "С прошлой проверки категории результатов не изменились."
+                                    else "Изменения с прошлой проверки: {0}".replace("{0}", changed.joinToString("; "))),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            val fmtAudit = remember { java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.getDefault()) }
+                            auditHistory.asReversed().take(6).forEach { entry ->
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f))
+                                Text(fmtAudit.format(java.util.Date(entry.atMs)), style = MaterialTheme.typography.labelMedium)
+                                Text(I18n.tr("Порты: {0} · IPv4: {1} · IPv6: {2}".replace("{0}", I18n.tr(entry.ports.label)).replace("{1}", I18n.tr(entry.ipv4.label)).replace("{2}", I18n.tr(entry.ipv6.label))),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton({ copy(ShieldAuditPolicy.report(auditHistory), sensitive = false) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Скопировать отчёт")) }
+                                TextButton({ confirmHistoryClear = true },
+                                    modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
+                            }
+                        }
+                    }
+                }
                 }
                 Spacer(Modifier.height(24.dp))
             }

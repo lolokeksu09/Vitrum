@@ -38,9 +38,9 @@ private fun GameMetric(modifier: Modifier, label: String, value: String, valueCo
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(I18n.tr(value), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold, color = valueColor, maxLines = 1, softWrap = false)
+                overflow = TextOverflow.Ellipsis)
+            Text(I18n.tr(value), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold, color = valueColor)
         }
     }
 }
@@ -61,6 +61,9 @@ internal fun MainActivity.GameDialog() {
     val ui by model.state.collectAsStateWithLifecycle()
     val live = ui.live
     val res = ui.results
+    var targetDraft by remember(ui.target) { mutableStateOf(ui.target) }
+    val targetValid = DiagnosticPresentation.validGameTarget(targetDraft)
+    val targetChanged = targetDraft.trim() != ui.target
     fun col(ms: Int) = if (ms < 0) Pal.Red else if (ms < 80) Pal.Green else if (ms < 160) Pal.Amber else Pal.Red
     Dialog({ AppState.showGame = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -76,25 +79,21 @@ internal fun MainActivity.GameDialog() {
                             if (!ui.connected) Text(I18n.tr("Подключитесь к серверу: пинг считается по рабочему туннелю."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                             else if (live == null) Text(I18n.tr("Замеряю…"), style = MaterialTheme.typography.bodySmall)
                             else {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    GameMetric(
-                                        Modifier.weight(1f),
-                                        "Пинг",
-                                        if (live.last >= 0) "${live.last} мс" else "—",
-                                        col(live.last)
-                                    )
-                                    GameMetric(
-                                        Modifier.weight(1f),
-                                        "Джиттер",
-                                        "${live.jitter} мс",
-                                        MaterialTheme.colorScheme.onSurface
-                                    )
-                                    GameMetric(
-                                        Modifier.weight(1f),
-                                        "Потери",
-                                        "${live.loss}%",
-                                        if (live.loss == 0) Pal.Green else Pal.Amber
-                                    )
+                                Text(I18n.tr("HTTP через Xray"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val enoughJitter = DiagnosticPresentation.hasJitter(live.samples)
+                                val metrics: @Composable (Modifier) -> Unit = { modifier ->
+                                    GameMetric(modifier, "Пинг", if (live.last >= 0) "${live.last} мс" else "—", if (live.last >= 0) col(live.last) else Pal.Gray)
+                                }
+                                if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+                                    metrics(Modifier.fillMaxWidth())
+                                    GameMetric(Modifier.fillMaxWidth(), "Джиттер", if (enoughJitter) "${live.jitter} мс" else "—", MaterialTheme.colorScheme.onSurface)
+                                    GameMetric(Modifier.fillMaxWidth(), "Потери", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
+                                } else {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        metrics(Modifier.weight(1f))
+                                        GameMetric(Modifier.weight(1f), "Джиттер", if (enoughJitter) "${live.jitter} мс" else "—", MaterialTheme.colorScheme.onSurface)
+                                        GameMetric(Modifier.weight(1f), "Потери", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
+                                    }
                                 }
                                 Text(
                                     I18n.tr(if (live.avg >= 0) "Среднее: ${live.avg} мс" else "Нет ответов"),
@@ -105,6 +104,7 @@ internal fun MainActivity.GameDialog() {
                                 val sm = live.samples; val ok = sm.filter { it >= 0 }; val top = maxOf(100, (ok.maxOrNull() ?: 100)).toFloat()
                                 val lineCol = col(live.avg)
                                 val gridColor = MaterialTheme.colorScheme.outlineVariant
+                                Text(I18n.tr("История HTTP-замеров") + " · " + I18n.tr("{0} мс".replace("{0}", top.toInt().toString())), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Canvas(Modifier.fillMaxWidth().height(84.dp)) {
                                     for (k in 1..3) drawLine(gridColor, Offset(0f, size.height * k / 4), Offset(size.width, size.height * k / 4), 1f)
                                     if (sm.size >= 2) {
@@ -122,16 +122,24 @@ internal fun MainActivity.GameDialog() {
                                     }
                                 }
                             }
-                            OutlinedTextField(ui.target, { model.setTarget(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Цель замера")) },
-                                supportingText = { Text(I18n.tr("http://адрес или хост[:порт] веб-сервера: замеряется задержка HTTP-запросов по открытому туннелю. Игровые UDP-порты так измерить нельзя.")) })
+
                         }
+                    }
+                }
+                GroupTitle("Цель замера")
+                Panel {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(targetDraft, { targetDraft = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !ui.busy,
+                            isError = !targetValid, label = { Text(I18n.tr("Цель замера")) },
+                            supportingText = { Text(I18n.tr(if (!targetValid) "Некорректный адрес или порт." else "http://адрес или хост[:порт] веб-сервера: замеряется задержка HTTP-запросов по открытому туннелю. Игровые UDP-порты так измерить нельзя.")) })
+                        FilledTonalButton({ model.setTarget(targetDraft.trim()) }, enabled = targetChanged && targetValid && !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Сохранить")) }
                     }
                 }
                 GroupTitle(I18n.tr("Тест серверов для игр"))
                 Panel {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(I18n.tr("Для каждого из 10 лучших серверов (сначала избранные) делает 12 замеров по уже открытому туннелю: задержка, джиттер, потери. Подключаться к VPN не нужно."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button({ model.test() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.busy && ui.hasServers, shape = RoundedCornerShape(14.dp)) {
+                        Button({ model.test() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.busy && ui.hasServers && !targetChanged && targetValid, shape = RoundedCornerShape(14.dp)) {
                                 if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                                 Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Запустить тест")) }
                         res.forEachIndexed { i, r ->
@@ -139,13 +147,13 @@ internal fun MainActivity.GameDialog() {
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .semantics { selected = isSelected }
-                                    .clickable(role = Role.Button) { choose(r) }
+                                    .clickable(enabled = !ui.busy, role = Role.Button) { choose(r) }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (i == 0 && r.avg >= 0) { Icon(RayIcons.StarFilled, null, Modifier.size(14.dp), tint = Pal.Amber); Spacer(Modifier.width(5.dp)) }
+                                        if (!ui.busy && i == 0 && r.avg >= 0) { Icon(RayIcons.StarFilled, null, Modifier.size(14.dp), tint = Pal.Amber); Spacer(Modifier.width(5.dp)) }
                                         Text(splitFlag(r.name).second, style = MaterialTheme.typography.titleSmall,
                                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -159,7 +167,7 @@ internal fun MainActivity.GameDialog() {
                                 Text(if (r.avg >= 0) I18n.tr("${r.avg} мс") else "—", color = col(r.avg), fontWeight = FontWeight.Bold)
                             }
                         }
-                        res.firstOrNull()?.takeIf { it.avg >= 0 && it.id != ui.selectedId }?.let { best ->
+                        res.firstOrNull()?.takeIf { !ui.busy && it.avg >= 0 && it.id != ui.selectedId }?.let { best ->
                             TextButton({ choose(best) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text(I18n.tr(if (ui.connected) "Переключиться на лучший сервер" else "Выбрать лучший сервер"))
                             }

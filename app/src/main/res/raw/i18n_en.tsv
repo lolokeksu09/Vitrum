@@ -1319,3 +1319,12 @@ S	Действия с профилем	Profile actions
 S	Действия с правилом	Rule actions
 S	Приложения не исключаются из Android VPN. Маршрут определяется правилами.	Apps are not excluded from Android VPN. Routing follows the rules.
 S	Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняется в меню правила. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми.	Tap a rule to edit it. Disabled rules stay in the list but do not apply. Rules are checked from top to bottom; the first matching rule wins. Change order in the rule menu. Domains: example.com, geosite:xx. IP: address, subnet, geoip:ru, geoip:private. Ports: 443, 6881-6889. Separate values with commas.
+S	Обзор	Overview
+S	Проверки	Checks
+S	История	History
+S	Оценка настроек и проверок	Settings and checks score
+S	HTTP через Xray	HTTP through Xray
+S	История HTTP-замеров	HTTP measurement history
+S	Некорректный адрес или порт.	Invalid address or port.
+S	Будет удалена локальная история трафика. Настройки VPN не изменятся.	Local traffic history will be deleted. VPN settings will not change.
+S	Будет удалён текущий журнал Xray. Новые записи могут появиться снова.	The current Xray log will be deleted. New entries may appear again.

@@ -723,6 +723,8 @@ internal fun MainActivity.SettingsService() {
     val speedBusy by diagnostic.speedBusy.collectAsStateWithLifecycle()
     var directCheck by remember { mutableStateOf<DiagnosticKind?>(null) }
     var showLog by remember { mutableStateOf(false) }
+    var confirmTrafficClear by remember { mutableStateOf(false) }
+    var confirmLogClear by remember { mutableStateOf(false) }
     var showChoiceBlocked by remember { mutableStateOf(false) }
         GroupTitle("Root", "Необязательные функции, которым нужен root-доступ. Они помечены словом root. Пока переключатель выключен, приложение вообще не обращается к su. Сам переключатель root не запрашивает: запрос покажет менеджер root при первом нажатии на кнопку такой функции или на «Проверить root». Сейчас такая функция одна: «Щит → Чьи это порты». Переключатель не переносится через резервную копию: после восстановления он выключен.")
         Panel {
@@ -809,7 +811,7 @@ internal fun MainActivity.SettingsService() {
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 val rows = TrafficLog.byDay(7)
-                val peak = rows.maxOf { it.second + it.third }.coerceAtLeast(1L)
+                val peak = (rows.maxOfOrNull { it.second + it.third } ?: 0L).coerceAtLeast(1L)
                 rows.forEach { (d, rx, tx) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(d.substring(5), Modifier.width(52.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -826,7 +828,7 @@ internal fun MainActivity.SettingsService() {
                     val used = TrafficLimit.used(TrafficLog.month().let { it.first + it.second }, TrafficLog.mobileMonth(), ui.trafficLimitMobileOnly); val limit = ui.trafficLimitGb.toLong() * 1024 * 1024 * 1024
                     UsageBar(used.toFloat() / limit, Modifier.fillMaxWidth(), color = if (used >= limit) Pal.Red else if (used * 10 >= limit * 8) Pal.Amber else Pal.Green, height = 6.dp)
                 }
-                TextButton({ diagnostic.clearTraffic() }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }
+                TextButton({ confirmTrafficClear = true }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }
             }
         }
         GroupTitle("Трафик по приложениям", "Какие приложения расходуют трафик по Wi-Fi и по мобильной сети. Нужен «Доступ к истории использования» (особое разрешение, выдаётся в системных настройках). Приложение читает только счётчики трафика на этом телефоне и никуда их не отправляет.")
@@ -875,7 +877,7 @@ internal fun MainActivity.SettingsService() {
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Segmented(listOf("error", "warning", "info", "debug"), XrayLog.LEVELS.indexOf(ui.xrayLog).coerceAtLeast(1)) { model.setXrayLog(XrayLog.LEVELS[it]) }
-                TextButton({ diagnostic.clearLog() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить журнал Xray")) }
+                TextButton({ confirmLogClear = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить журнал Xray")) }
                 if (ui.xrayLog == "info" || ui.xrayLog == "debug")
                     Text(I18n.tr("В журнале будут адреса и домены ваших соединений. Включайте на время поиска сбоя. Журнал можно посмотреть ниже в «Диагностике»."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                 Text(I18n.tr("Если VPN включён, туннель перезапустится."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -898,6 +900,14 @@ internal fun MainActivity.SettingsService() {
                 if (showLog) Text(diagnostics.logTail.ifBlank { I18n.tr("Пока пусто") }, style = MaterialTheme.typography.bodySmall)
             }
         }
+    if (confirmTrafficClear) RayConfirmDialog(
+        title = I18n.tr("Сбросить статистику"), message = I18n.tr("Будет удалена локальная история трафика. Настройки VPN не изменятся."),
+        confirmLabel = I18n.tr("Очистить"), destructive = true,
+        onConfirm = { confirmTrafficClear = false; diagnostic.clearTraffic() }, onDismiss = { confirmTrafficClear = false })
+    if (confirmLogClear) RayConfirmDialog(
+        title = I18n.tr("Очистить журнал Xray"), message = I18n.tr("Будет удалён текущий журнал Xray. Новые записи могут появиться снова."),
+        confirmLabel = I18n.tr("Очистить"), destructive = true,
+        onConfirm = { confirmLogClear = false; diagnostic.clearLog() }, onDismiss = { confirmLogClear = false })
     directCheck?.let { kind ->
         RayConfirmDialog(
             title = I18n.tr("Сравнить IP вне VPN?"),
