@@ -41,7 +41,7 @@ android {
     }
     // Candidate libraries are opt-in and never included in the official Release.
     if (providers.gradleProperty("vitrumRustCandidate").orNull == "true") {
-        sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs"))
+        sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = true } }
