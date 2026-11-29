@@ -119,6 +119,12 @@ def step(name, fn, dependency=None):
         record(name,"NOT RUN","prerequisite failed")
         return
     try:
+        # Every post-onboarding scenario starts from the same clean Activity state.
+        # Preserve persisted test data; never clear app data between cases.
+        if name != "onboarding":
+            shell("am", "force-stop", PKG)
+            launch()
+            wait("Home", bottom=True)
         fn()
         capture(name)
         record(name,"PASS")
@@ -183,7 +189,7 @@ def routing():
     tap("Routes",bottom=True)
     wait("Rules")
     tap("Apps")
-    wait("Apps")
+    wait("Check app route")
     capture("routing-apps")
     tap("Advanced")
     wait("Advanced")
@@ -193,10 +199,17 @@ def routing():
 step("routing-sections",routing,"onboarding")
 
 def profile():
-    tap("New profile")
-    tap("Name",exact=False,edit=True)
+    tap("Routes",bottom=True)
+    tap("Rules")
+    scroll_tap("New profile")
+    # Compose exposes the floating Name label as a TextView child of an
+    # otherwise empty EditText. The label itself is inside the field bounds.
+    tap("Name")
     enter("QA-Profile")
-    back()
+    wait("QA-Profile",edit=True)
+    # The IME may cover the dialog footer. Hide it only when it is visible.
+    if re.search(r"mInputShown=true|mIsInputViewShown=true", shell("dumpsys", "input_method")):
+        back()
     tap("Done",bottom=True)
     wait("QA-Profile",exact=False)
 step("profile-create",profile,"routing-sections")
@@ -232,23 +245,26 @@ step("shield-tabs",shield,"onboarding")
 def game():
     home()
     scroll_tap("Game mode",exact=False)
-    wait("Measurement target",exact=False)
+    scroll_find("Measurement target",exact=False)
+    capture("game-content")
     back()
     wait("Home")
 step("game-screen",game,"onboarding")
 
 def large_font():
-    shell("settings","put","system","font_scale","1.5")
-    time.sleep(2)
-    launch()
-    tap("Settings",bottom=True)
-    wait("Search settings")
-    capture("settings-150")
-    tap("Routes",bottom=True)
-    wait("Rules")
-    capture("routing-150")
-    shell("settings","put","system","font_scale","1.0")
-    time.sleep(2)
+    try:
+        shell("settings","put","system","font_scale","1.5")
+        time.sleep(2)
+        launch()
+        tap("Settings",bottom=True)
+        wait("Search settings")
+        capture("settings-150")
+        tap("Routes",bottom=True)
+        wait("Rules")
+        capture("routing-150")
+    finally:
+        shell("settings","put","system","font_scale","1.0")
+        time.sleep(2)
 step("large-font",large_font,"onboarding")
 shell("settings","put","system","font_scale","1.0",check=False)
 
