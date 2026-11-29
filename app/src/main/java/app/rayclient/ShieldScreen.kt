@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,30 +27,27 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun MainActivity.ShieldDialog() {
     if (!AppState.showShield) return
-    val checks = Shield.evaluate(this)
-    val sc = Shield.score(checks)
+    val model = shieldViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val dns by model.dns.collectAsStateWithLifecycle()
+    val checks = ui.checks
+    val sc = ui.score
+    val close = { model.reset(); AppState.showShield = false }
     val col = if (sc.value >= 8) Pal.Green else if (sc.value >= 5) Pal.Amber else Pal.Red
     var confirm by remember { mutableStateOf<Act?>(null) }
     var strengthen by remember { mutableStateOf<List<Act>?>(null) }   // «Усилить защиту»: ждёт подтверждения
     var confirmDirect by remember { mutableStateOf(false) }
     var confirmHistoryClear by remember { mutableStateOf(false) }
-    var dnsRouteSnapshot by remember { mutableStateOf<DnsAuditResult?>(null) }
-    var encryptedDnsSnapshot by remember { mutableStateOf<EncryptedDnsRouteResult?>(null) }
-    var privateDnsSnapshot by remember { mutableStateOf<AndroidPrivateDnsMode?>(null) }
-    var probeClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(10_000)
-            probeClock = System.currentTimeMillis()
-        }
-    }
-    val familyProof = FamilyHttpProbe.current(probeClock)
+    val dnsRouteSnapshot = dns?.plain
+    val encryptedDnsSnapshot = dns?.encrypted
+    val privateDnsSnapshot = dns?.privateDns
+    val familyProof = ui.family
 
-    Dialog({ AppState.showShield = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             EdgeToEdgeDialog()
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                PageHeader(I18n.tr("Щит приватности"), { AppState.showShield = false })
+                PageHeader(I18n.tr("Щит приватности"), close)
                 val lit = sc.value.coerceIn(0, 10)
                 val unknownCount = checks.count { it.st == St.UNKNOWN }
                 Panel(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
@@ -85,15 +83,15 @@ internal fun MainActivity.ShieldDialog() {
                 }
                 if (sc.preliminary) Notice(I18n.tr("Оценка предварительная: часть пунктов не проверена или устарела."), Pal.Amber)
                 sc.capReason?.let { Notice(I18n.tr(it), Pal.Red) }
-                Button({ Shield.runFull() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !AppState.shieldBusy && familyProof?.running != true, shape = RoundedCornerShape(16.dp)) {
-                    if (AppState.shieldBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                    Text(I18n.tr(if (AppState.shieldBusy || familyProof?.running == true) "Проверяю…" else "Проверить порты и IPv4/IPv6"))
+                Button({ model.full() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !ui.busy && familyProof?.running != true, shape = RoundedCornerShape(16.dp)) {
+                    if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                    Text(I18n.tr(if (ui.busy || familyProof?.running == true) "Проверяю…" else "Проверить порты и IPv4/IPv6"))
                 }
                 Text(I18n.tr("Проверка: типичные TCP-порты телефона, затем IPv4/IPv6 через Xray. Прямой IP без вашего отдельного согласия не запрашивается."),
                     Modifier.padding(top = 6.dp, bottom = 4.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (RayVpnService.connected && !RayVpnService.busy && !RayVpnService.blocked) {
-                    TextButton({ confirmDirect = true }, enabled = !AppState.shieldBusy,
+                if (ui.ready) {
+                    TextButton({ confirmDirect = true }, enabled = !ui.busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(I18n.tr("Отдельно сравнить IP вне VPN"))
                     }
@@ -104,9 +102,8 @@ internal fun MainActivity.ShieldDialog() {
                         Text(I18n.tr("Только по нажатию: два запроса к api4.ipify.org и api6.ipify.org через приватный Unix-сокет Xray. HTTP без TLS после выхода с сервера. Публичный IP не сохраняется и не показывается."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val ready = RayVpnService.connected && !RayVpnService.busy && !RayVpnService.blocked &&
-                            RayVpnService.since > 0L && Pinger.probePath.isNotBlank()
-                        FilledTonalButton({ FamilyHttpProbe.check() }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        val ready = ui.ready
+                        FilledTonalButton({ model.family() }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             enabled = ready && familyProof?.running != true) {
                             Text(I18n.tr(if (familyProof?.running == true) "Проверяю IPv4 и IPv6…"
                                 else if (familyProof != null) "Повторить IPv4 / IPv6" else "Проверить IPv4 / IPv6"))
@@ -127,24 +124,14 @@ internal fun MainActivity.ShieldDialog() {
                             v6?.issue != null -> "UNKNOWN · " + I18n.tr(v6.issue.label)
                             else -> "UNKNOWN · не проверено или результат устарел"
                         })), style = MaterialTheme.typography.bodyMedium)
-                        if (AppState.blockV6) Text(
+                        if (ui.blockV6) Text(
                             I18n.tr("Настройка «Не использовать IPv6» включена. Тест через служебный Xray-сокет не проверяет IPv6-трафик других приложений."),
                             style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                         Text(I18n.tr("Политика маршрутов DNS 53 (по настройкам)"), style = MaterialTheme.typography.titleSmall)
-                        Text(I18n.tr(DnsRoutePolicy.describe(RoutingOptions(
-                            rules = AppState.rules.toList(), doh = AppState.dnsDoh,
-                            blockV6 = AppState.blockV6, fakeDns = AppState.fakeDns,
-                            defaultAction = AppState.defaultAction
-                        ))), style = MaterialTheme.typography.bodySmall,
+                        Text(I18n.tr(ui.routeDescription), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FilledTonalButton({
-                            // Snapshot is taken only on explicit action; no network requests
-                            // for route predictions or hidden Private DNS hostname storage.
-                            val options = runCatching { AppState.routingOptions() }.getOrNull()
-                            val resolvers = AppState.dnsIps()
-                            dnsRouteSnapshot = options?.let { DnsRouteAudit.inspect(it, resolvers) }
-                            encryptedDnsSnapshot = options?.let { EncryptedDnsRouteAudit.inspect(it, resolvers) }
-                            privateDnsSnapshot = AndroidPrivateDnsObservation.read(this@ShieldDialog)
+                            model.inspectDns()
                         }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(I18n.tr("Проверить DNS 53/853 и Private DNS"))
                         }
@@ -182,7 +169,7 @@ internal fun MainActivity.ShieldDialog() {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                val auditHistory = ShieldAuditHistory.entries
+                val auditHistory = ui.history
                 if (auditHistory.isNotEmpty()) {
                     Panel(Modifier.padding(top = 10.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,7 +222,7 @@ internal fun MainActivity.ShieldDialog() {
                                             if (ch.weight > 0) Text(I18n.tr("${ch.points}/${ch.weight}"), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = if (ch.st == St.OK) Pal.Green else c)
                                         }
                                         Text(I18n.tr(ch.detail), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        if (ch.act != Act.NONE) TextButton({ if (ch.act == Act.DOH) confirm = ch.act else doAct(ch.act) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
+                                        if (ch.act != Act.NONE) TextButton({ if (ch.act == Act.DOH) confirm = ch.act else if (ch.act == Act.VPN_SETTINGS) doAct(ch.act) else model.strengthen(listOf(ch.act)) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
                                     }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -243,16 +230,16 @@ internal fun MainActivity.ShieldDialog() {
                         }
                     }
                 }
-                if (AppState.shieldNet?.ports?.isNotEmpty() == true) {
+                if (ui.ports) {
                     GroupTitle(I18n.tr("Чьи это порты (root)"))
-                    Text(I18n.tr(if (AppState.rootOn) "Нужен root: без него Android не даёт приложению узнать, кому принадлежит порт. Кнопка один раз запросит root-доступ, прочитает список сокетов и пакетов и ничего не изменит. Порты берутся из последней проверки сети."
+                    Text(I18n.tr(if (ui.rootOn) "Нужен root: без него Android не даёт приложению узнать, кому принадлежит порт. Кнопка один раз запросит root-доступ, прочитает список сокетов и пакетов и ничего не изменит. Порты берутся из последней проверки сети."
                         else "Нужен root. Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."),
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (AppState.rootOn) FilledTonalButton({ PortOwners.run(this@ShieldDialog) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !AppState.ownersBusy, shape = RoundedCornerShape(16.dp)) {
-                        if (AppState.ownersBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                        Text(I18n.tr(if (AppState.ownersBusy) "Проверяю…" else "Узнать, чьи порты (root)"))
+                    if (ui.rootOn) FilledTonalButton({ model.owners() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.ownersBusy, shape = RoundedCornerShape(16.dp)) {
+                        if (ui.ownersBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                        Text(I18n.tr(if (ui.ownersBusy) "Проверяю…" else "Узнать, чьи порты (root)"))
                     }
-                    if (AppState.rootOn) AppState.portOwners?.items?.forEach { o ->
+                    if (ui.rootOn) ui.owners?.items?.forEach { o ->
                         Panel(Modifier.padding(top = 8.dp)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(I18n.tr("Порт {0}".replace("{0}", o.port.toString())), style = MaterialTheme.typography.titleSmall)
@@ -265,30 +252,30 @@ internal fun MainActivity.ShieldDialog() {
                 GroupTitle(I18n.tr("Что видят другие приложения"))
                 Text(I18n.tr("Проверка без root: что о VPN может узнать любое приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.".replace("{0}", BRAND)),
                     Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton({ VpnTraces.run(this@ShieldDialog) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !AppState.traceBusy, shape = RoundedCornerShape(16.dp)) {
-                    if (AppState.traceBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                    Text(I18n.tr(if (AppState.traceBusy) "Проверяю…" else if (AppState.traceResult == null) "Проверить, что видят другие приложения" else "Проверить снова"))
+                FilledTonalButton({ model.traces() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.traceBusy, shape = RoundedCornerShape(16.dp)) {
+                    if (ui.traceBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                    Text(I18n.tr(if (ui.traceBusy) "Проверяю…" else if (ui.trace == null) "Проверить, что видят другие приложения" else "Проверить снова"))
                 }
-                AppState.traceResult?.let { tr ->
+                ui.trace?.let { tr ->
                     val (seen, measured) = VpnTraces.summary(tr.items)
                     Text(I18n.tr("Признак VPN виден в {0} из {1} измеренных проверок.".replace("{0}", seen.toString()).replace("{1}", measured.toString())), Modifier.padding(top = 10.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall,
                         color = if (seen > 0) Pal.Amber else Pal.Green)
-                    if (tr.session != RayVpnService.since || !RayVpnService.connected) Notice(I18n.tr("Результат относится к прошлому подключению. Проверьте снова."), Pal.Amber)
+                    if (tr.session != ui.since || !ui.connected) Notice(I18n.tr("Результат относится к прошлому подключению. Проверьте снова."), Pal.Amber)
                     if (seen > 0) Text(I18n.tr("Это не ошибка: система показывает приложениям, что VPN есть. {0} эти признаки не скрывает. Скрывают их внешние модули на телефоне с root. Исключение приложения из туннеля (например банка) направляет его трафик мимо VPN, но признаки VPN остаются.".replace("{0}", BRAND)),
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     tr.items.forEach { t ->
                         TraceRow(t.title, t.detail, t.state, when (t.state) { TraceState.SEEN -> "Виден"; TraceState.CLEAN -> "Не виден"; TraceState.UNKNOWN -> "Не удалось измерить" })
                     }
                     GroupTitle(I18n.tr("Сравнение с эталоном (root)"))
-                    Text(I18n.tr(if (AppState.rootOn) "Root покажет, что в системе на самом деле: какие VPN-интерфейсы есть, и входит ли {0} в правила VPN. Так видно разницу между «признака нет» и «признак есть, но приложению закрыт». Только чтение.".replace("{0}", BRAND)
+                    Text(I18n.tr(if (ui.rootOn) "Root покажет, что в системе на самом деле: какие VPN-интерфейсы есть, и входит ли {0} в правила VPN. Так видно разницу между «признака нет» и «признак есть, но приложению закрыт». Только чтение.".replace("{0}", BRAND)
                         else "Нужен root. Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."),
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (AppState.rootOn) {
-                        FilledTonalButton({ VpnTruth.run() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !AppState.truthBusy, shape = RoundedCornerShape(16.dp)) {
-                            if (AppState.truthBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                            Text(I18n.tr(if (AppState.truthBusy) "Проверяю…" else "Сравнить с эталоном (root)"))
+                    if (ui.rootOn) {
+                        FilledTonalButton({ model.truth() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.truthBusy, shape = RoundedCornerShape(16.dp)) {
+                            if (ui.truthBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                            Text(I18n.tr(if (ui.truthBusy) "Проверяю…" else "Сравнить с эталоном (root)"))
                         }
-                        AppState.truthResult?.let { tt ->
+                        ui.truth?.let { tt ->
                             if (tt.traceAt != tr.at) Notice(I18n.tr("Сравнение относится к прошлой проверке. Запустите его снова."), Pal.Amber)
                             Spacer(Modifier.height(8.dp))
                             tt.notes.forEach { n -> TraceRow(n.title, n.detail, n.state, n.word) }
@@ -309,7 +296,7 @@ internal fun MainActivity.ShieldDialog() {
                 if (Act.DOH in acts) Text(I18n.tr("Функция новая. Запросы приложений будут разбираться внутри Xray по HTTPS. Если после включения пропадёт интернет, выключите её в «Настройки → Сеть и DNS»."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
-            confirmButton = { TextButton({ acts.forEach { doAct(it) }; AppState.message = "Защита усилена. Часть настроек применится при следующем подключении."; strengthen = null }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Включить")) } },
+            confirmButton = { TextButton({ model.strengthen(acts); AppState.message = "Защита усилена. Часть настроек применится при следующем подключении."; strengthen = null }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Включить")) } },
             dismissButton = { TextButton({ strengthen = null }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
         )
     }
@@ -320,7 +307,7 @@ internal fun MainActivity.ShieldDialog() {
             confirmLabel = I18n.tr("Очистить"),
             destructive = true,
             onConfirm = {
-                ShieldAuditHistory.clear()
+                model.clearHistory()
                 confirmHistoryClear = false
             },
             onDismiss = { confirmHistoryClear = false }
@@ -331,7 +318,7 @@ internal fun MainActivity.ShieldDialog() {
             title = I18n.tr("Сравнить IP вне VPN?"),
             message = I18n.tr("VITRUM выполнит HTTPS-запрос к внешней службе из собственного процесса, исключённого из Android VPN. Служба увидит ваш прямой IP. Затем приложение сравнит его с IP через Xray. Равенство или различие адресов не доказывает отсутствие утечек других приложений."),
             confirmLabel = I18n.tr("Запросить прямой IP"),
-            onConfirm = { Shield.runNet(compareDirectIp = true); confirmDirect = false },
+            onConfirm = { model.compareDirect(); confirmDirect = false },
             onDismiss = { confirmDirect = false }
         )
     }
@@ -340,7 +327,7 @@ internal fun MainActivity.ShieldDialog() {
             title = I18n.tr("Включить шифрованный DNS?"),
             message = I18n.tr("Функция новая. Запросы приложений будут разбираться внутри Xray по HTTPS. Если после включения пропадёт интернет, выключите её в «Настройки → Сеть и DNS»."),
             confirmLabel = I18n.tr("Включить"),
-            onConfirm = { doAct(a); confirm = null },
+            onConfirm = { model.strengthen(listOf(a)); confirm = null },
             onDismiss = { confirm = null }
         )
     }

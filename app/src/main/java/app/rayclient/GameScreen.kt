@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -56,8 +57,10 @@ internal fun MainActivity.GameDialog() {
             else -> Unit
         }
     }
-    val live = AppState.gameLive
-    val res = AppState.gameResults
+    val model = gameViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val live = ui.live
+    val res = ui.results
     fun col(ms: Int) = if (ms < 0) Pal.Red else if (ms < 80) Pal.Green else if (ms < 160) Pal.Amber else Pal.Red
     Dialog({ AppState.showGame = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -65,12 +68,12 @@ internal fun MainActivity.GameDialog() {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 PageHeader(I18n.tr("Игровой режим"), { AppState.showGame = false })
                 Panel(Modifier.padding(top = 4.dp)) {
-                    SwitchRow(I18n.tr("Включить"), I18n.tr("Живой пинг, джиттер и потери через туннель (идут и в уведомление). UDP разрешён даже при «Только TCP», на соединении с сервером включён TCP NoDelay (небольшой выигрыш)."), AppState.gameMode) { on ->
-                        AppState.gameMode = on; AppState.save(); if (RayVpnService.connected) RayVpnService.requestReload() }
-                    if (AppState.gameMode) {
+                    SwitchRow(I18n.tr("Включить"), I18n.tr("Живой пинг, джиттер и потери через туннель (идут и в уведомление). UDP разрешён даже при «Только TCP», на соединении с сервером включён TCP NoDelay (небольшой выигрыш)."), ui.mode) { on ->
+                        model.setMode(on) }
+                    if (ui.mode) {
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!RayVpnService.connected) Text(I18n.tr("Подключитесь к серверу: пинг считается по рабочему туннелю."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                            if (!ui.connected) Text(I18n.tr("Подключитесь к серверу: пинг считается по рабочему туннелю."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                             else if (live == null) Text(I18n.tr("Замеряю…"), style = MaterialTheme.typography.bodySmall)
                             else {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,7 +122,7 @@ internal fun MainActivity.GameDialog() {
                                     }
                                 }
                             }
-                            OutlinedTextField(AppState.gameTarget, { AppState.gameTarget = it.trim(); AppState.save() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Цель замера")) },
+                            OutlinedTextField(ui.target, { model.setTarget(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Цель замера")) },
                                 supportingText = { Text(I18n.tr("http://адрес или хост[:порт] веб-сервера: замеряется задержка HTTP-запросов по открытому туннелю. Игровые UDP-порты так измерить нельзя.")) })
                         }
                     }
@@ -128,11 +131,11 @@ internal fun MainActivity.GameDialog() {
                 Panel {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(I18n.tr("Для каждого из 10 лучших серверов (сначала избранные) делает 12 замеров по уже открытому туннелю: задержка, джиттер, потери. Подключаться к VPN не нужно."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button({ Pinger.gameTest() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !AppState.gameBusy && AppState.servers.isNotEmpty(), shape = RoundedCornerShape(14.dp)) {
-                                if (AppState.gameBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                                Text(I18n.tr(if (AppState.gameBusy) "Идёт тест…" else "Запустить тест")) }
+                        Button({ model.test() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.busy && ui.hasServers, shape = RoundedCornerShape(14.dp)) {
+                                if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                                Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Запустить тест")) }
                         res.forEachIndexed { i, r ->
-                            val isSelected = AppState.selectedId == r.id
+                            val isSelected = ui.selectedId == r.id
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .semantics { selected = isSelected }
@@ -156,9 +159,9 @@ internal fun MainActivity.GameDialog() {
                                 Text(if (r.avg >= 0) I18n.tr("${r.avg} мс") else "—", color = col(r.avg), fontWeight = FontWeight.Bold)
                             }
                         }
-                        res.firstOrNull()?.takeIf { it.avg >= 0 && it.id != AppState.selectedId }?.let { best ->
+                        res.firstOrNull()?.takeIf { it.avg >= 0 && it.id != ui.selectedId }?.let { best ->
                             TextButton({ choose(best) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Text(I18n.tr(if (RayVpnService.connected) "Переключиться на лучший сервер" else "Выбрать лучший сервер"))
+                                Text(I18n.tr(if (ui.connected) "Переключиться на лучший сервер" else "Выбрать лучший сервер"))
                             }
                         }
                     }
@@ -166,12 +169,12 @@ internal fun MainActivity.GameDialog() {
                 GroupTitle(I18n.tr("Игры на телефоне"))
                 Panel {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(I18n.tr("Выберите игры и пустите через VPN только их или, наоборот, мимо VPN. Выбрано программ: ${AppState.apps.size}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(I18n.tr("Выберите игры и пустите через VPN только их или, наоборот, мимо VPN. Выбрано программ: ${ui.apps.size}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton({ val g = installedGames(); g.forEach { if (it !in AppState.apps) AppState.apps += it }; AppState.save(); AppState.message = I18n.tr(if (g.isEmpty()) "Игры с категорией «Игры» не найдены, выберите вручную" else "Добавлено игр: ${g.size}") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Найти игры")) }
+                            FilledTonalButton({ model.addGames(installedGames()) }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Найти игры")) }
                             FilledTonalButton({ pickApps = true }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать вручную")) }
                         }
-                        Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), AppState.appMode) { AppState.appMode = it; AppState.save() }
+                        Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.setAppMode(it) }
                         Text(I18n.tr("«Только выбранные» значит, что через VPN идут лишь отмеченные программы, остальное напрямую. Применяется при следующем подключении."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
