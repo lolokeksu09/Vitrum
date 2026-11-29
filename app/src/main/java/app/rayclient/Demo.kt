@@ -43,9 +43,14 @@ object Demo {
         AppState.onlyFav = false
         when (intent.getStringExtra("vitrum_theme")) { "dark" -> AppState.theme = 1; "light" -> AppState.theme = 2 }
         val screen = intent.getStringExtra("vitrum_screen") ?: "home"
-        tab = if (screen.startsWith("settings") || screen == "routing") 1 else 0
-        servers = screen == "servers"
-        settingsPage = if (screen == "routing") "routes" else screen.substringAfter("settings:", "").ifEmpty { null }
+        tab = when {
+            screen == "servers" -> RootTabs.SERVERS
+            screen == "routing" -> RootTabs.ROUTING
+            screen.startsWith("settings") -> RootTabs.SETTINGS
+            else -> RootTabs.HOME
+        }
+        servers = screen == "servers-sheet"
+        settingsPage = screen.substringAfter("settings:", "").ifEmpty { null }
         when (screen) {
             "routing" -> {
                 AppState.activeProfile = AppState.profiles.firstOrNull()?.id ?: "default"

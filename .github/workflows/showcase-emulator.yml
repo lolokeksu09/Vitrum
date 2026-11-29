@@ -1,9 +1,13 @@
 name: Vitrum UI screenshot capture (Android 13 emulator)
 
-# Explicit/manual only. Saves real emulator UI pixels as an artifact for review.
-# No write access and no automatic screenshot publication.
+# Manual capture or release-acceptance changes. No repository write access.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/capture-emulator-showcase.sh'
+      - 'tools/showcase-ui-assert.py'
+      - '.github/workflows/showcase-emulator.yml'
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Install Vitrum debug build and capture six real UI screens
+      - name: Install Vitrum debug build and capture real UI screens and verify navigation
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -46,4 +50,6 @@ jobs:
             emulator-showcase/verification.txt
             emulator-showcase/*-crash.txt
             emulator-showcase/*-launch.txt
-          if-no-files-found: warn
+            emulator-showcase/*.xml
+            emulator-showcase/navigation.txt
+          if-no-files-found: error

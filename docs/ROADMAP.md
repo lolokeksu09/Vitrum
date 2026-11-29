@@ -25,3 +25,6 @@ Approved 2026-11-29. Scope: main Android app `:app` (app.rayclient) and shared r
 
 ## Evidence
 Prior audit: PR #167 head a363a86db0805870bcda488e472b547f563eb286 passed run 46257813306 in 5m20s; merge b4b436a has no separate checks. 2.1.1 stable, 2.1.2 signed pre-release; no physical acceptance of 2.1.2. This roadmap is the single active plan; historical plans are reference only.
+
+## Integration checkpoint
+PRs #168–#187 are merged. Last pre-release-preparation integration commit: `69137330fa2fb1fd6351899f5ec69adaabe807da`. 494 tests / 489 passed / 5 skipped / 0 failures or errors from exact PR #187 head `856b9b7`; emulator startup/relaunch also passed. All six modernization areas have implementation changes, but the remaining acceptance items in the table are not closed by this evidence. Release preparation is 2.1.3, not a published APK. Physical ARM64 VPN/data acceptance and comparable performance measurements, repository admin controls, provenance and remaining architecture debt stay open.
