@@ -16,7 +16,7 @@ Approved 2026-11-29. Scope: main Android app `:app` (app.rayclient) and shared r
 | 3. VPN Engine Refactoring | In progress | Single session state machine, cancellation, Xray process lifecycle, native ownership; evaluate Rust JNI and Core Manager with real device compatibility gates | Existing route semantics preserved, generation/rollback tests, real ARM64 checks before dynamic core rollout |
 | 4. Kotlin MVVM Architecture | In progress | Screen ViewModels, StateFlow, repositories, use cases, structured concurrency; gradual replacement of AppState | Lifecycle/cancellation/recreation tests and no regressions |
 | 5. Functional & Performance Upgrade | In progress | Bounded network input, diagnostics evidence, deduplicated probes, storage/log limits, actual CPU/RAM/battery profiling | Measured comparable scenarios, bounded operations, regression tests |
-| 6. Premium UI/UX & Release | Pending | Existing design system, accessibility, localization debt, real screen states and release preparation | Real screenshots and UI checks; physical device acceptance, author-signed APK and digest |
+| 6. Premium UI/UX & Release | In progress | Existing design system, accessibility, localization debt, real screen states and release preparation | Real screenshots and UI checks; physical device acceptance, author-signed APK and digest |
 
 ## Stage 1 known residual work
 - Repository settings: protect main and release tags, require checks, enable immutable releases where available; admin permissions may be needed. No destructive changes to existing releases.

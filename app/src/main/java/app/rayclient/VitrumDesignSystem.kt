@@ -1,0 +1,37 @@
+package app.rayclient
+
+/** One palette for the main application. Colors use opaque ARGB. */
+internal object VitrumPalette {
+    const val DARK_BG = 0xFF08090BL
+    const val DARK_SURFACE = 0xFF141619L
+    const val DARK_TEXT = 0xFFF2F4F5L
+    const val DARK_MUTED = 0xFFA8B0B6L
+    const val DARK_ACCENT = 0xFF56D6A0L
+    const val DARK_ACTION = 0xFF146346L
+    const val DARK_ON_ACCENT = 0xFF08291CL
+    const val DARK_SELECTED = 0xFF16352AL
+    const val LIGHT_BG = 0xFFF5F6F5L
+    const val LIGHT_SURFACE = 0xFFFFFFFFL
+    const val LIGHT_TEXT = 0xFF17211DL
+    const val LIGHT_MUTED = 0xFF4F6058L
+    const val LIGHT_ACCENT = 0xFF146346L
+    const val LIGHT_ON_ACCENT = 0xFFFFFFFFL
+    const val LIGHT_SELECTED = 0xFFDCEFE4L
+}
+
+/** Stable legacy indices keep demo and existing state compatible. */
+internal object RootTabs {
+    const val HOME = 0
+    const val SETTINGS = 1
+    const val SERVERS = 2
+    const val ROUTING = 3
+    val order = listOf(HOME, SERVERS, ROUTING, SETTINGS)
+    fun valid(tab: Int) = tab in order
+    fun select(state: RootNavigationState, tab: Int): RootNavigationState {
+        require(valid(tab))
+        return state.copy(tab = tab, servers = false)
+    }
+    fun back(state: RootNavigationState): RootNavigationState =
+        if (state.servers) state.copy(servers = false)
+        else state.copy(tab = HOME)
+}

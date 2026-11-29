@@ -7,6 +7,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -58,24 +59,22 @@ fun androidx.compose.ui.hapticfeedback.HapticFeedback.tap(type: androidx.compose
 
 /** Поверхности: слои вместо рамок. fill — вложенные элементы на карточке, selected — выбранное, accentFill — главное действие. */
 object Tone {
-    val fill get() = if (Pal.dark) Color.White.copy(alpha = 0.06f) else Color(0xFF17151F).copy(alpha = 0.05f)
-    val fillStrong get() = if (Pal.dark) Color.White.copy(alpha = 0.10f) else Color(0xFF17151F).copy(alpha = 0.075f)
-    val selected get() = if (Pal.dark) Color(0xFFA78BFA).copy(alpha = 0.22f) else Color(0xFF5B3FD6).copy(alpha = 0.12f)
+    val fill get() = if (Pal.dark) Color.White.copy(alpha = 0.06f) else Color(VitrumPalette.LIGHT_TEXT).copy(alpha = 0.05f)
+    val fillStrong get() = if (Pal.dark) Color.White.copy(alpha = 0.10f) else Color(VitrumPalette.LIGHT_TEXT).copy(alpha = 0.075f)
+    val selected get() = if (Pal.dark) Color(VitrumPalette.DARK_SELECTED) else Color(VitrumPalette.LIGHT_SELECTED)
     val divider get() = if (Pal.dark) Color.White.copy(alpha = 0.07f) else Color(0xFF17151F).copy(alpha = 0.07f)
-    val accentFill get() = if (Pal.dark) Color(0xFF7C5CF5) else Color(0xFF5B3FD6)
+    val accentFill get() = if (Pal.dark) Color(VitrumPalette.DARK_ACTION) else Color(VitrumPalette.LIGHT_ACCENT)
 }
 
 /** Кнопка: главная (заливка акцентом) или обычная (полупрозрачная заливка без рамки). Нажатие слегка утапливает её. */
 @Composable
-fun RayButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, content: @Composable RowScope.() -> Unit) {
+fun RayButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, shape: Shape = MaterialTheme.shapes.medium, content: @Composable RowScope.() -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "btn")
-    val shape = RoundedCornerShape(16.dp)
     val fg = if (primary) Color.White else MaterialTheme.colorScheme.onSurface
     Row(modifier.heightIn(min = 48.dp).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
         .clip(shape).background(if (primary) Tone.accentFill else Tone.fillStrong)
-        .then(if (primary) Modifier.border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent)), shape) else Modifier)
         .clickable(interactionSource = src, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -86,22 +85,23 @@ fun RayButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boole
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape? = null, content: @Composable RowScope.() -> Unit) =
-    RayButton(onClick, modifier, enabled, primary = true, content = content)
+    RayButton(onClick, modifier, enabled, primary = true, shape = shape ?: MaterialTheme.shapes.medium, content = content)
 
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, shape: Shape? = null, content: @Composable RowScope.() -> Unit) =
-    RayButton(onClick, modifier, enabled, primary = false, content = content)
+    RayButton(onClick, modifier, enabled, primary = false, shape = shape ?: MaterialTheme.shapes.medium, content = content)
 
 /** Чип-фильтр: капсула 36 dp без рамки, зона нажатия 48 dp. */
 @Composable
 fun RayChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-            leadingIcon: (@Composable () -> Unit)? = null) {
+            leadingIcon: (@Composable () -> Unit)? = null, filter: Boolean = true) {
     val bg by animateColorAsState(if (selected) Tone.selected else Tone.fill, label = "chipBg")
     val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val shape = RoundedCornerShape(18.dp)
     Row(modifier.minimumInteractiveComponentSize().height(36.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }.clip(shape).background(bg)
-        .clickable(enabled = enabled, role = Role.Checkbox, onClick = onClick).padding(start = if (leadingIcon != null) 10.dp else 14.dp, end = 14.dp),
+        .then(if (filter) Modifier.selectable(selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)).padding(start = if (leadingIcon != null) 10.dp else 14.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         CompositionLocalProvider(LocalContentColor provides fg, LocalTextStyle provides MaterialTheme.typography.labelLarge) {
             if (leadingIcon != null) { Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { leadingIcon() }; Spacer(Modifier.width(6.dp)) }
@@ -116,7 +116,7 @@ fun FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> 
 
 @Composable
 fun AssistChip(onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-               leadingIcon: (@Composable () -> Unit)? = null) = RayChip(false, onClick, label, modifier, enabled, leadingIcon)
+               leadingIcon: (@Composable () -> Unit)? = null) = RayChip(false, onClick, label, modifier, enabled, leadingIcon, filter = false)
 
 /** Полоса расхода (трафик подписки): дорожка и заполнение без точки на конце. */
 @Composable
