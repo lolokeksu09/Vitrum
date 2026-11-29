@@ -34,6 +34,45 @@ class VpnSessionGateTest {
         assertFalse(gate.commit(old) { fail("old monitor published") })
     }
 
+    @Test fun staleStopCannotClearNewSessionResources() {
+        val gate = VpnSessionGate()
+        val stop = gate.advance()
+        val next = gate.advance()
+        var config = "new"
+        assertFalse(gate.commit(stop) { config = "" })
+        assertTrue(gate.commit(next) { config = "current" })
+        assertEquals("current", config)
+    }
+
+    @Test fun retirementCompletesBeforeNextGenerationCanCommit() {
+        val gate = VpnSessionGate()
+        val first = gate.advance()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val retiring = Thread {
+            gate.commit(first) {
+                entered.countDown()
+                release.await(3, TimeUnit.SECONDS)
+                order += "retired"
+            }
+        }
+        val starting = Thread {
+            val next = gate.advance()
+            gate.commit(next) { order += "started" }
+        }
+        retiring.start()
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            starting.start()
+        } finally {
+            release.countDown()
+            retiring.join(3000)
+            starting.join(3000)
+        }
+        assertEquals(listOf("retired", "started"), order)
+    }
+
     @Test fun sessionWorkersAreInterruptedAndCanStartNewWork() {
         val group = VpnSessionWorkers()
         val entered = CountDownLatch(1)

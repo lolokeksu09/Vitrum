@@ -39,6 +39,20 @@ class ProcessOwnershipTest {
         assertTrue(r.isRunning(current))
     }
 
+    @Test fun earlierRetirementCannotReapLaterRetirementOfSamePid() {
+        val tasks = mutableListOf<() -> Boolean>()
+        var checks = 0
+        val registry = ProcessOwnership({ checks++; true }, {}, { tasks += it })
+        val first = registry.start { 42 }
+        registry.stop(first)
+        val second = registry.start { 42 }
+        registry.stop(second)
+        val before = checks
+        assertFalse(tasks[0]())
+        assertEquals(before, checks)
+        assertTrue(tasks[1]())
+    }
+
     @Test fun failedSpawnDoesNotRegisterProcess() {
         val r = ProcessOwnership({ fail("unknown process checked"); false }, { fail("unknown process killed") }, {})
         assertEquals(-1, r.start { -1 })
