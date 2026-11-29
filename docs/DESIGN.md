@@ -14,3 +14,6 @@ Approved direction: professional network console, AMOLED/Graphite/Emerald, Manro
 6.5 Settings and accessibility/localization.
 6.6 Screen capture, interaction checks, physical ARM64 acceptance and signed release.
 No screenshot evidence for this revision yet. Real device layout and screen-reader acceptance remain open. No TV/Lite changes.
+
+## 6.2 Home and server console
+Home prioritizes connection state and timer, selected server, explicit HTTP evidence, traffic, then secondary actions. Two readable traffic columns stack at font scale >=1.3; values are real existing counters, not simulated graphs. Keep a wide labelled native power button rather than a purely icon-only circular target. Kill switch moves from an ambiguous header icon to a labelled switch. IPv6 text is no longer truncated inside a narrow button. Retain all original actions and route/proof wording. Server list uses compact selected rows, single overflow menu for favorite/copy/QR/delete, and collapsible subscription groups; search automatically reveals matching rows without overwriting collapse state. Favorites stay first. Import credentials are no longer saved in Activity instance state (draft is lost on recreation). Two group policy tests. No visual/device evidence yet; no VPN config changes, TV/Lite excluded.

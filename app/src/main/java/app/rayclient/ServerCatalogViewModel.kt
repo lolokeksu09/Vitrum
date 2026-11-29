@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -42,6 +43,13 @@ internal data class CatalogUiState(
     val routeBusy: Boolean,
     val internetAvailable: Boolean
 )
+
+internal object CatalogGroupPolicy {
+    fun filtered(filters: CatalogFilters): Boolean = filters.query.isNotBlank() || filters.country.isNotBlank() || filters.favoritesOnly
+    fun expanded(id: String, collapsed: Set<String>, filters: CatalogFilters): Boolean = filtered(filters) || id !in collapsed
+    fun toggle(id: String, collapsed: Set<String>, filters: CatalogFilters): Set<String> =
+        if (filtered(filters)) collapsed else if (id in collapsed) collapsed - id else collapsed + id
+}
 
 internal object CatalogProjection {
     fun build(source: CatalogSource, filters: CatalogFilters, internet: Boolean,
@@ -89,6 +97,9 @@ internal class ServerCatalogViewModel(
     testScope: CoroutineScope? = null
 ) : ViewModel() {
     private val filters = MutableStateFlow(repository.initialFilters())
+    private val collapsed = MutableStateFlow<Set<String>>(emptySet())
+    val collapsedGroups = collapsed.asStateFlow()
+    fun toggleGroup(id: String, filters: CatalogFilters) { collapsed.update { CatalogGroupPolicy.toggle(id, it, filters) } }
     private fun project(source: CatalogSource, filters: CatalogFilters, internet: Boolean) =
         CatalogProjection.build(source, filters, internet, repository::stats, repository::rank)
     val state = combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
