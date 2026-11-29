@@ -41,7 +41,7 @@ internal fun RayScreenHeader(
             Text(
                 text = I18n.tr(title),
                 modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
             actions()

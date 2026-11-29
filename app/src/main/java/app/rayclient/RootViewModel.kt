@@ -12,8 +12,8 @@ internal class RootViewModel(initial: RootNavigationState = RootNavigationState(
     private val navigation = MutableStateFlow(initial)
     val state = navigation.asStateFlow()
     fun selectTab(tab: Int) {
-        require(tab in 0..1)
-        navigation.update { it.copy(tab = tab) }
+        navigation.update { RootTabs.select(it, tab) }
     }
+    fun back() { navigation.update(RootTabs::back) }
     fun showServers(show: Boolean) { navigation.update { it.copy(servers = show) } }
 }

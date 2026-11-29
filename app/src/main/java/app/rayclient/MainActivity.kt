@@ -203,6 +203,8 @@ class MainActivity : ComponentActivity() {
         val navigation by rootViewModel.state.collectAsStateWithLifecycle()
         val tab = navigation.tab
         val servers = navigation.servers
+        val tabState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        androidx.activity.compose.BackHandler(enabled = tab != RootTabs.HOME && !servers) { rootViewModel.back() }
         val ctx = this
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == Activity.RESULT_OK) ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
@@ -280,10 +282,14 @@ class MainActivity : ComponentActivity() {
             }) { pad ->
                 CompositionLocalProvider(LocalTabBottom provides pad.calculateBottomPadding()) {
                 Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
-                    // Tabs change quickly without gratuitous sliding or zoom.
-                    AnimatedContent(tab, transitionSpec = {
-                        fadeIn(tween(120)) togetherWith fadeOut(tween(100))
-                    }, label = "tab") { t -> when (t) { 0 -> HomeTab(toggle, quick, still = servers) { rootViewModel.showServers(true) }; else -> SettingsTab() } }
+                    tabState.SaveableStateProvider(tab) {
+                        when (tab) {
+                            RootTabs.HOME -> HomeTab(toggle, quick, still = servers) { rootViewModel.selectTab(RootTabs.SERVERS) }
+                            RootTabs.SERVERS -> ServersTab()
+                            RootTabs.ROUTING -> RoutingTab()
+                            RootTabs.SETTINGS -> SettingsTab()
+                        }
+                    }
                 }
                 }
             }

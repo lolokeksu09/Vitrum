@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 object Pal {
     @Volatile var dark = true     // выставляется в RayTheme
     val Violet get() = if (dark) Color(0xFFA78BFA) else Color(0xFF5B3FD6)
-    val Green get() = if (dark) Color(0xFF3DDBB4) else Color(0xFF0A7A62)     // «подключено» и «хорошо»: мятный, бирюзовый край логотипа
+    val Green get() = if (dark) Color(VitrumPalette.DARK_ACCENT) else Color(VitrumPalette.LIGHT_ACCENT)     // «подключено» и «хорошо»: мятный, бирюзовый край логотипа
     val Amber get() = if (dark) Color(0xFFFFC857) else Color(0xFF8A5700)
     val Red get() = if (dark) Color(0xFFFF6B6B) else Color(0xFFB3261E)
     val Blue get() = if (dark) Color(0xFF6CB6FF) else Color(0xFF1F5FC4)
@@ -56,7 +56,7 @@ private fun rayTypography(): Typography {
     return Typography(
         displayLarge = t.displayLarge.copy(fontFamily = f), displayMedium = t.displayMedium.copy(fontFamily = f), displaySmall = t.displaySmall.copy(fontFamily = f),
         // корни вкладок 32, страницы и окна 24, строки 16/15, пояснения 13: одна шкала на всё приложение
-        headlineLarge = t.headlineLarge.copy(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp),
+        headlineLarge = t.headlineLarge.copy(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp),
         headlineMedium = t.headlineMedium.copy(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 28.sp),
         headlineSmall = t.headlineSmall.copy(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp),
         titleLarge = t.titleLarge.copy(fontFamily = f, fontWeight = FontWeight.Bold, fontSize = 20.sp),
@@ -69,20 +69,28 @@ private fun rayTypography(): Typography {
 }
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFA78BFA), onPrimary = Color(0xFF1A1033), background = Color(0xFF000000), onBackground = Color(0xFFF3F1F9),
-    surface = Color(0xFF111218), onSurface = Color(0xFFF3F1F9), surfaceVariant = Color(0xFF1B1C24), onSurfaceVariant = Color(0xFFA9A5B8),
-    outline = Color(0xFF373840), error = Color(0xFFFF6B6B), secondaryContainer = Color(0xFF292337), onSecondaryContainer = Color(0xFFEDE6FF),
-    surfaceContainerLowest = Color(0xFF000000), surfaceContainerLow = Color(0xFF111218), surfaceContainer = Color(0xFF171820),
-    surfaceContainerHigh = Color(0xFF1B1C24), surfaceContainerHighest = Color(0xFF262730))
+    primary = Color(VitrumPalette.DARK_ACCENT), onPrimary = Color(VitrumPalette.DARK_ON_ACCENT),
+    background = Color(VitrumPalette.DARK_BG), onBackground = Color(VitrumPalette.DARK_TEXT),
+    surface = Color(VitrumPalette.DARK_SURFACE), onSurface = Color(VitrumPalette.DARK_TEXT),
+    surfaceVariant = Color(0xFF202429), onSurfaceVariant = Color(VitrumPalette.DARK_MUTED),
+    outline = Color(0xFF656D72), outlineVariant = Color(0xFF30363A), error = Color(0xFFFF8585),
+    primaryContainer = Color(VitrumPalette.DARK_SELECTED), onPrimaryContainer = Color(VitrumPalette.DARK_ACCENT),
+    secondary = Color(0xFF9FB5B0), secondaryContainer = Color(VitrumPalette.DARK_SELECTED), onSecondaryContainer = Color(VitrumPalette.DARK_ACCENT),
+    surfaceContainerLowest = Color(VitrumPalette.DARK_BG), surfaceContainerLow = Color(VitrumPalette.DARK_SURFACE),
+    surfaceContainer = Color(0xFF191C20), surfaceContainerHigh = Color(0xFF202429), surfaceContainerHighest = Color(0xFF292E32))
 private val Light = lightColorScheme(
-    primary = Color(0xFF5B3FD6), onPrimary = Color.White, background = Color(0xFFF4F3F8), onBackground = Color(0xFF17151F),
-    surface = Color.White, onSurface = Color(0xFF17151F), surfaceVariant = Color(0xFFEAE8F0), onSurfaceVariant = Color(0xFF5E5A6B),
-    outline = Color(0xFFD9D6E2), secondaryContainer = Color(0x1F5B3FD6), onSecondaryContainer = Color(0xFF2A1C66),
-    surfaceContainerLow = Color(0xFFF8F7FB), surfaceContainer = Color(0xFFF3F2F8), surfaceContainerHigh = Color(0xFFFFFFFF), surfaceContainerHighest = Color(0xFFEAE8F0))
+    primary = Color(VitrumPalette.LIGHT_ACCENT), onPrimary = Color(VitrumPalette.LIGHT_ON_ACCENT),
+    background = Color(VitrumPalette.LIGHT_BG), onBackground = Color(VitrumPalette.LIGHT_TEXT),
+    surface = Color(VitrumPalette.LIGHT_SURFACE), onSurface = Color(VitrumPalette.LIGHT_TEXT),
+    surfaceVariant = Color(0xFFE7ECE9), onSurfaceVariant = Color(VitrumPalette.LIGHT_MUTED),
+    outline = Color(0xFF68786F), outlineVariant = Color(0xFFD3DDD6),
+    primaryContainer = Color(VitrumPalette.LIGHT_SELECTED), onPrimaryContainer = Color(VitrumPalette.LIGHT_ACCENT),
+    secondary = Color(0xFF476459), secondaryContainer = Color(VitrumPalette.LIGHT_SELECTED), onSecondaryContainer = Color(VitrumPalette.LIGHT_ACCENT),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFEFF3F0),
+    surfaceContainerHigh = Color(0xFFE7ECE9), surfaceContainerHighest = Color(0xFFDDE5DF))
 
-/** Скругления: поля 12, меню 16, карточки 24, диалоги 30. */
-private val RayShapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp))
+private val RayShapes = Shapes(extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(20.dp))
 
 @Composable
 fun RayTheme(dark: Boolean, content: @Composable () -> Unit) {
@@ -121,10 +129,9 @@ fun GroupTitle(text: String, help: String? = null) {
 /** Quiet, opaque Android surface. No glass/gradient under scroll content. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.large
     Column(modifier.fillMaxWidth().clip(shape)
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), shape), content = content)
+        .background(MaterialTheme.colorScheme.surfaceContainerLow), content = content)
 }
 
 /** Переключатель с понятным выключенным состоянием (раньше серый на сером почти не был виден). */
@@ -194,18 +201,20 @@ fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
         modifier = Modifier.fillMaxWidth() // Material NavigationBar owns navigation bar insets
     ) {
         listOf(
-            Triple("Главная", RayIcons.Home, 0),
-            Triple("Настройки", RayIcons.Sliders, 1)
+            Triple("Главная", RayIcons.Home, RootTabs.HOME),
+            Triple("Серверы", RayIcons.Globe, RootTabs.SERVERS),
+            Triple("Маршруты", RayIcons.Route, RootTabs.ROUTING),
+            Triple("Настройки", RayIcons.Sliders, RootTabs.SETTINGS)
         ).forEach { (label, image, index) ->
             NavigationBarItem(
                 selected = tab == index,
                 onClick = { if (tab != index) onTab(index) },
                 icon = { Icon(image, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                label = { Text(I18n.tr(label), maxLines = 1) },
+                label = { Text(I18n.tr(label), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
                     indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
