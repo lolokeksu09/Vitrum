@@ -1,6 +1,9 @@
 package app.rayclient
 
 import java.net.InetAddress
+import java.io.File
+import java.io.RandomAccessFile
+import java.io.IOException
 
 /**
  * Проверка содержимого скачанного geoip.dat до того, как он заменит рабочую базу. Контрольная сумма из того же релиза доказывает
@@ -25,46 +28,133 @@ object GeoSanity {
         "::/127", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8", "2001:db8::/32", "100::/64",
     ).map { s -> Cidr(InetAddress.getByName(s.substringBefore('/')).address, s.substringAfter('/').toInt()) }
 
-    private class Reader(val b: ByteArray) {
-        var p = 0
-        fun more() = p < b.size
+    private interface Source {
+        val size: Long
+        fun byte(at: Long): Int
+        fun bytes(at: Long, length: Int): ByteArray
+    }
+    private class ArraySource(private val data: ByteArray) : Source {
+        override val size = data.size.toLong()
+        override fun byte(at: Long) = data[at.toInt()].toInt() and 255
+        override fun bytes(at: Long, length: Int) = data.copyOfRange(at.toInt(), at.toInt() + length)
+    }
+    /** A small page cache avoids a disk seek per protobuf byte. */
+    private class FileSource(private val file: RandomAccessFile) : Source {
+        override val size = file.length()
+        private val page = ByteArray(65536)
+        private var start = -1L
+        private var count = 0
+        override fun byte(at: Long): Int {
+            if (at < start || at >= start + count) {
+                start = at
+                file.seek(at)
+                count = file.read(page)
+                if (count <= 0) throw IOException("truncated")
+            }
+            return page[(at - start).toInt()].toInt() and 255
+        }
+        override fun bytes(at: Long, length: Int): ByteArray {
+            if (length == 0) return ByteArray(0)
+            if (at >= start && at + length <= start + count)
+                return page.copyOfRange((at - start).toInt(), (at - start).toInt() + length)
+            return ByteArray(length).also { file.seek(at); file.readFully(it) }
+        }
+    }
+    private class Reader(private val source: Source, private val begin: Long = 0, private val end: Long = source.size) {
+        private var p = begin
+        fun more() = p < end
         fun varint(): Long {
-            var r = 0L; var s = 0
-            while (true) {
-                if (p >= b.size || s > 63) throw IllegalStateException("truncated")
-                val c = b[p++].toInt() and 0xff
-                r = r or ((c and 0x7f).toLong() shl s); s += 7
-                if (c and 0x80 == 0) return r
+            var value = 0L
+            for (shift in 0..63 step 7) {
+                if (p >= end) throw IOException("truncated")
+                val c = source.byte(p++)
+                if (shift == 63 && c > 1) throw IOException("varint overflow")
+                value = value or ((c and 127).toLong() shl shift)
+                if (c and 128 == 0) return value
+            }
+            throw IOException("varint overflow")
+        }
+        private fun advance(n: Long): Long {
+            if (n < 0 || n > end - p) throw IOException("truncated")
+            val at = p
+            p += n
+            return at
+        }
+        fun slice(): Reader {
+            val n = varint()
+            val at = advance(n)
+            return Reader(source, at, at + n)
+        }
+        fun bytes(max: Int): ByteArray {
+            val n = varint()
+            if (n < 0 || n > max) throw IOException("field too large")
+            return source.bytes(advance(n), n.toInt())
+        }
+        fun skip(wire: Int) {
+            when (wire) {
+                0 -> varint()
+                1 -> advance(8)
+                2 -> advance(varint())
+                5 -> advance(4)
+                else -> throw IOException("wire type")
             }
         }
-        fun bytes(): ByteArray { val n = varint(); if (n < 0 || p + n > b.size) throw IllegalStateException("truncated"); return b.copyOfRange(p, p + n.toInt()).also { p += n.toInt() } }
-        fun skip(wire: Int) { when (wire) { 0 -> varint(); 1 -> p += 8; 2 -> bytes(); 5 -> p += 4; else -> throw IllegalStateException("wire type") } }
+        fun again() = Reader(source, begin, end)
     }
 
-    /** Нужные метки файла: код в нижнем регистре -> диапазоны. Бросает исключение, если файл оборван или разобран неверно. */
-    fun parse(data: ByteArray, wanted: Set<String> = WANTED): Map<String, List<Cidr>> {
-        val out = HashMap<String, MutableList<Cidr>>(); val all = Reader(data); var tags = 0
+    fun parse(data: ByteArray, wanted: Set<String> = WANTED): Map<String, List<Cidr>> =
+        parseSource(ArraySource(data), wanted)
+
+    fun parse(file: File, wanted: Set<String> = WANTED): Map<String, List<Cidr>> =
+        RandomAccessFile(file, "r").use { parseSource(FileSource(it), wanted) }
+
+    private fun parseSource(source: Source, wanted: Set<String>): Map<String, List<Cidr>> {
+        require(source.size in 1..120_000_000L)
+        val out = HashMap<String, MutableList<Cidr>>()
+        val all = Reader(source)
+        var tags = 0
+        var retained = 0
         while (all.more()) {
-            val key = all.varint(); val f = (key shr 3).toInt(); val wire = (key and 7).toInt()
+            val key = all.varint()
+            val f = (key shr 3).toInt()
+            val wire = (key and 7).toInt()
             if (f != 1 || wire != 2) { all.skip(wire); continue }
-            val e = Reader(all.bytes()); var code: String? = null; val cidrs = ArrayList<ByteArray>()
-            while (e.more()) {
-                val k = e.varint(); val g = (k shr 3).toInt(); val w = (k and 7).toInt()
-                if (g == 1 && w == 2) code = String(e.bytes(), Charsets.UTF_8).lowercase()
-                else if (g == 2 && w == 2) { if (code == null || code in wanted) cidrs += e.bytes() else e.bytes() }
-                else e.skip(w)
+            val entry = all.slice()
+            val header = entry.again()
+            var code: String? = null
+            while (header.more()) {
+                val k = header.varint()
+                val g = (k shr 3).toInt()
+                val w = (k and 7).toInt()
+                if (g == 1 && w == 2) code = String(header.bytes(256), Charsets.UTF_8).lowercase()
+                else header.skip(w)
             }
             tags++
-            val c = code ?: continue
-            if (c !in wanted) continue
-            val list = out.getOrPut(c) { ArrayList() }
-            for (raw in cidrs) {
-                val r = Reader(raw); var ip: ByteArray? = null; var pre = 0
-                while (r.more()) { val k = r.varint(); val g = (k shr 3).toInt(); val w = (k and 7).toInt(); if (g == 1 && w == 2) ip = r.bytes() else if (g == 2 && w == 0) pre = r.varint().toInt() else r.skip(w) }
-                if (ip != null && (ip.size == 4 || ip.size == 16) && pre in 0..ip.size * 8) list += Cidr(ip, pre)
+            if (code == null || code !in wanted) continue
+            val list = out.getOrPut(code) { ArrayList() }
+            while (entry.more()) {
+                val k = entry.varint()
+                val g = (k shr 3).toInt()
+                val w = (k and 7).toInt()
+                if (g != 2 || w != 2) { entry.skip(w); continue }
+                val cidr = entry.slice()
+                var ip: ByteArray? = null
+                var prefix = 0L
+                while (cidr.more()) {
+                    val ck = cidr.varint()
+                    val cf = (ck shr 3).toInt()
+                    val cw = (ck and 7).toInt()
+                    if (cf == 1 && cw == 2) ip = cidr.bytes(16)
+                    else if (cf == 2 && cw == 0) prefix = cidr.varint()
+                    else cidr.skip(cw)
+                }
+                if (ip == null || (ip.size != 4 && ip.size != 16) || prefix !in 0L..(ip.size * 8L))
+                    throw IOException("invalid CIDR")
+                if (++retained > 300_000) throw IOException("too many guarded CIDRs")
+                list += Cidr(ip, prefix.toInt())
             }
         }
-        if (tags < 50) throw IllegalStateException("too few tags")
+        if (tags < 50) throw IOException("too few tags")
         return out
     }
 
@@ -76,8 +166,11 @@ object GeoSanity {
     }
 
     /** null — база годится; иначе причина отказа по-русски. */
-    fun check(data: ByteArray): String? {
-        val m = try { parse(data) } catch (_: Exception) { return "файл не разобрался" }
+    fun check(data: ByteArray): String? = checkParsed { parse(data) }
+    fun check(file: File): String? = checkParsed { parse(file) }
+
+    private fun checkParsed(parse: () -> Map<String, List<Cidr>>): String? {
+        val m = try { parse() } catch (_: Exception) { return "файл не разобрался" }
         val priv = m["private"]; if (priv.isNullOrEmpty() || m["ru"].isNullOrEmpty()) return "нет меток private или ru"
         if (priv.any { c -> RESERVED.none { inside(c, it) } }) return "метка private выходит за зарезервированные диапазоны"
         for (t in GUARDED) {
