@@ -93,7 +93,9 @@ internal fun MainActivity.BackupPanel() {
             AppState.message = try {
                 val values = Backup.collect(act) ?: throw IllegalStateException("Не удалось прочитать серверы: копия не создана")
                 val file = Backup.seal(values, pw)
-                act.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(file.toByteArray(Charsets.UTF_8)) }
+                val bytes = file.toByteArray(Charsets.UTF_8)
+                require(bytes.size <= Backup.MAX_FILE_BYTES)
+                act.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                 I18n.tr("Копия сохранена")
             } catch (e: IllegalStateException) { I18n.tr(e.message ?: "Копия не создана") } catch (e: Exception) { I18n.tr("Не удалось сохранить копию") }
             busy = false
@@ -149,8 +151,19 @@ internal fun MainActivity.BackupPanel() {
             destructive = true,
             onConfirm = {
                 opened = null
-                if (Backup.restore(act, values)) { AppState.frozen = true; done = true }
-                else AppState.message = I18n.tr("Не удалось восстановить: прежние данные не тронуты")
+                if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching) {
+                    AppState.message = I18n.tr("Сначала отключите VPN")
+                } else {
+                    busy = true
+                    Thread {
+                        val restored = Backup.restore(act, values)
+                        act.runOnUiThread {
+                            busy = false
+                            if (restored) done = true
+                            else AppState.message = I18n.tr("Не удалось восстановить копию")
+                        }
+                    }.start()
+                }
             },
             onDismiss = { opened = null }
         )

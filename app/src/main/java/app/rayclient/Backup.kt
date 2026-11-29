@@ -19,15 +19,16 @@ class BackupFormatException(message: String) : Exception(message)
 /**
  * Зашифрованная резервная копия настроек и серверов. Файл: JSON-конверт {magic, v, kdf, it, salt, iv, ct}; ключ из пароля через PBKDF2-HMAC-SHA256,
  * шифрование AES-256-GCM (подмена файла ломает расшифровку), AAD привязывает данные к формату. Внутри: все значения хранилища «ray» (настройки и
- * списки), причём зашифрованные ключом Keystore поля (servers, subs, favs) положены открытыми и защищены уже паролем: Keystore-ключ с телефона не уходит.
- * Не входят: история стабильности, кэш баз, журнал, JSON-режим подписки (восстановится обновлением подписки).
+ * списки), включая JSON-конфигурации авто-серверов. Чувствительные поля защищаются паролем, ключ Keystore не экспортируется.
+ * Не входят: история стабильности, кэш баз и журнал. Версия 1 читается для совместимости.
  */
 object Backup {
     private const val MAGIC = "vitrum-backup"
-    private const val AAD = "vitrum-backup-v1"
+    private const val VERSION = 2
+    private fun aad(version: Int) = "vitrum-backup-v$version".toByteArray(Charsets.UTF_8)
     const val ITER = 210_000
     const val MIN_PASSWORD = 8
-    private val SEALED = setOf("servers", "subs", "favs", "ssids")
+    private val SEALED = setOf("servers", "subs", "favs", "ssids", "networkServerPolicy", AutoStore.PREF_KEY)
     private val enc = Base64.getEncoder(); private val dec = Base64.getDecoder()
 
     private fun key(pw: String, salt: ByteArray, iter: Int): SecretKeySpec {
@@ -36,7 +37,7 @@ object Backup {
     }
 
     /** Значения хранилища в JSON с типами: s строка, b флаг, i число, l длинное, f дробное. Прочие типы пропускаются. */
-    internal fun toPayload(values: Map<String, Any?>): String {
+    internal fun toPayload(values: Map<String, Any?>, version: Int = VERSION): String {
         val o = JSONObject()
         for ((k, v) in values) {
             val e = when (v) {
@@ -49,12 +50,12 @@ object Backup {
             }
             if (e != null) o.put(k, e)
         }
-        return JSONObject().put("app", "vitrum").put("fmt", 1).put("prefs", o).toString()
+        return JSONObject().put("app", "vitrum").put("fmt", version).put("prefs", o).toString()
     }
 
-    internal fun fromPayload(json: String): Map<String, Any> {
+    internal fun fromPayload(json: String, version: Int = VERSION): Map<String, Any> {
         val root = runCatching { JSONObject(json) }.getOrNull()
-        if (root == null || root.optString("app") != "vitrum" || root.optInt("fmt") != 1) throw BackupFormatException("Это не резервная копия Vitrum или версия формата неизвестна")
+        if (root == null || root.optString("app") != "vitrum" || root.optInt("fmt") != version) throw BackupFormatException("Это не резервная копия Vitrum или версия формата неизвестна")
         val p = root.optJSONObject("prefs") ?: throw BackupFormatException("В копии нет данных")
         val out = LinkedHashMap<String, Any>()
         for (k in p.keys()) {
@@ -72,11 +73,14 @@ object Backup {
     }
 
     /** Файл копии из значений. Медленно (PBKDF2): вызывать не на главном потоке. */
-    fun seal(values: Map<String, Any?>, password: String, iter: Int = ITER): String {
+    fun seal(values: Map<String, Any?>, password: String, iter: Int = ITER): String = sealVersion(values, password, iter, VERSION)
+
+    internal fun sealVersion(values: Map<String, Any?>, password: String, iter: Int, version: Int): String {
+        require(version in 1..VERSION && iter in 100_000..2_000_000)
         val rnd = SecureRandom(); val salt = ByteArray(16).also { rnd.nextBytes(it) }
-        val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key(password, salt, iter)); c.updateAAD(AAD.toByteArray())
-        val ct = c.doFinal(toPayload(values).toByteArray(Charsets.UTF_8))
-        return JSONObject().put("magic", MAGIC).put("v", 1).put("kdf", "pbkdf2-sha256").put("it", iter)
+        val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key(password, salt, iter)); c.updateAAD(aad(version))
+        val ct = c.doFinal(toPayload(values, version).toByteArray(Charsets.UTF_8))
+        return JSONObject().put("magic", MAGIC).put("v", version).put("kdf", "pbkdf2-sha256").put("it", iter)
             .put("salt", enc.encodeToString(salt)).put("iv", enc.encodeToString(c.iv)).put("ct", enc.encodeToString(ct)).toString()
     }
 
@@ -84,14 +88,15 @@ object Backup {
     fun open(file: String, password: String): Map<String, Any>? {
         val o = runCatching { JSONObject(file) }.getOrNull()
         if (o == null || o.optString("magic") != MAGIC) throw BackupFormatException("Это не резервная копия Vitrum")
-        if (o.optInt("v") != 1 || o.optString("kdf") != "pbkdf2-sha256") throw BackupFormatException("Версия копии не поддерживается этим приложением")
+        val version = o.optInt("v")
+        if (version !in 1..VERSION || o.optString("kdf") != "pbkdf2-sha256") throw BackupFormatException("Версия копии не поддерживается этим приложением")
         val iter = o.optInt("it"); if (iter !in 100_000..2_000_000) throw BackupFormatException("Копия повреждена")
         val plain = runCatching {
             val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, key(password, dec.decode(o.getString("salt")), iter), GCMParameterSpec(128, dec.decode(o.getString("iv")))); c.updateAAD(AAD.toByteArray())
+            c.init(Cipher.DECRYPT_MODE, key(password, dec.decode(o.getString("salt")), iter), GCMParameterSpec(128, dec.decode(o.getString("iv")))); c.updateAAD(aad(version))
             String(c.doFinal(dec.decode(o.getString("ct"))), Charsets.UTF_8)
         }.getOrNull() ?: return null
-        return fromPayload(plain)
+        return try { fromPayload(plain, version) } catch (e: BackupFormatException) { throw e } catch (_: Exception) { throw BackupFormatException("Копия повреждена") }
     }
 
     const val MAX_FILE_BYTES = 8_000_000
@@ -120,24 +125,102 @@ object Backup {
 
     fun restorable(key: String): Boolean = key !in NEVER_RESTORED
 
-    /** Текущие значения хранилища; зашифрованные Keystore поля расшифрованы. null — не удалось расшифровать, копию не делаем. */
+    /** Snapshot of persisted preferences and matching auto-server plans. */
     fun collect(ctx: Context): Map<String, Any?>? {
+        return synchronized(AppState) {
         val out = LinkedHashMap<String, Any?>()
         for ((k, v) in prefs(ctx).all) {
+            if (k == AutoStore.PREF_KEY) continue
+            if (k in SEALED && v !is String) return null
             out[k] = if (k in SEALED && v is String) Vault.open(v) ?: return null else v
         }
-        return out
+        out[AutoStore.PREF_KEY] = AutoStore.export(ctx) ?: return null
+        runCatching { normalizeRestore(out.filterValues { it != null }.mapValues { it.value!! }) }.getOrNull()
     }
 
-    /** Заменяет хранилище значениями из копии (поля servers, subs, favs шифруются Keystore этого телефона). false — не записалось, старое не тронуто. */
-    fun restore(ctx: Context, values: Map<String, Any>): Boolean {
-        val e = prefs(ctx).edit().clear()
-        for ((k, v) in values) {
-            if (!restorable(k)) continue
-            val x = if (k in SEALED && v is String) Vault.seal(v) ?: return false else v
-            when (x) { is String -> e.putString(k, x); is Boolean -> e.putBoolean(k, x); is Int -> e.putInt(k, x); is Long -> e.putLong(k, x); is Float -> e.putFloat(k, x) }
+    }
+
+    /** Legacy v1 copies did not carry auto plans and copied the old Keystore policy ciphertext.
+     * Keep ordinary servers; remove dangling auto references and invalidate unportable policy.
+     * For new copies, reject inconsistent references before any storage mutation.
+     */
+    internal fun normalizeRestore(values: Map<String, Any>, openLegacyPolicy: (String) -> String? = { null }): Map<String, Any> {
+        val out = LinkedHashMap(values)
+        for (k in SEALED) require(out[k] == null || out[k] is String)
+        val legacy = AutoStore.PREF_KEY !in out
+        val servers = JSONArray(out["servers"] as? String ?: "[]")
+        val subs = JSONArray(out["subs"] as? String ?: "[]")
+        val subIds = (0 until subs.length()).map { subs.getJSONObject(it).getString("id") }.toSet()
+        require(subIds.size == subs.length())
+        val auto = out[AutoStore.PREF_KEY] as? String ?: "{}"
+        val (plans, owners) = AutoStore.decode(auto)
+        val retained = JSONArray()
+        val ids = HashSet<String>()
+        val links = HashSet<String>()
+        val autoKeys = HashSet<String>()
+        for (i in 0 until servers.length()) {
+            val server = servers.getJSONObject(i)
+            val id = server.getString("id")
+            val link = server.getString("link")
+            val owner = server.optString("subId")
+            require(id.isNotBlank() && server.getString("name").isNotEmpty() && link.isNotBlank())
+            if (AutoSub.isAuto(link) && legacy) continue
+            require(owner.isEmpty() || owner in subIds)
+            if (AutoSub.isAuto(link)) {
+                require(owner.isNotBlank() && owners[link] == owner && link in plans)
+                autoKeys += link
+            }
+            require(ids.add(id))
+            links += link
+            retained.put(server)
         }
-        return e.commit()
+        out["servers"] = retained.toString()
+        out["subs"] = subs.toString()
+        out[AutoStore.PREF_KEY] = AutoStore.encode(plans.filterKeys { it in autoKeys }, owners.filterKeys { it in autoKeys })
+        if ((out["selected"] as? String) !in ids) out.remove("selected")
+        val favs = JSONArray(out["favs"] as? String ?: "[]")
+        out["favs"] = JSONArray((0 until favs.length()).map { favs.getString(it) }.filter { !AutoSub.isAuto(it) || it in links }).toString()
+        JSONArray(out["ssids"] as? String ?: "[]").let { arr -> for (i in 0 until arr.length()) arr.getString(i) }
+        val rawPolicy = out["networkServerPolicy"] as? String
+        val plainPolicy = if (legacy && rawPolicy?.startsWith("v1:") == true) openLegacyPolicy(rawPolicy) else rawPolicy
+        if (plainPolicy == null) out.remove("networkServerPolicy")
+        else out["networkServerPolicy"] = NetworkServerPolicy.fromJson(JSONObject(plainPolicy)).removeMissingServers { it in ids }.toJson().toString()
+        return out.filterKeys(::restorable)
+    }
+
+    /** Freeze saves before replacing the one preference snapshot. Caller must restart after success. */
+    fun restore(ctx: Context, values: Map<String, Any>): Boolean {
+        return synchronized(AppState) {
+        if (AppState.frozen || RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching) return false
+        val normalized = runCatching { normalizeRestore(values, Vault::open) }.getOrNull() ?: return false
+        val prepared = LinkedHashMap<String, Any>()
+        for ((k, v) in normalized) {
+            prepared[k] = if (k in SEALED) Vault.seal(v as String) ?: return false else v
+        }
+        val p = prefs(ctx)
+        val previous = p.all
+        fun write(snapshot: Map<String, *>): Boolean {
+            val e = p.edit().clear()
+            for ((k, v) in snapshot) when (v) {
+                is String -> e.putString(k, v)
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is Float -> e.putFloat(k, v)
+                is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+            }
+            return e.commit()
+        }
+        AppState.frozen = true
+        if (write(prepared)) true
+        else {
+            // SharedPreferences can update memory even if its disk commit fails.
+            // Reinstall the previous snapshot; leave frozen if rollback itself fails.
+            if (write(previous)) AppState.frozen = false
+            false
+        }
+    }
+
     }
 
     /** Сколько серверов и подписок в копии (для окна подтверждения). */

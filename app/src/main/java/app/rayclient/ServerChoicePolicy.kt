@@ -56,3 +56,11 @@ internal object SubscriptionRefreshPolicy {
         return !removesSelectedRoute || !routeProtected
     }
 }
+
+/** Invalidates queued/in-flight work when its subscription changes, even if a toggle is reverted. Caller holds the state monitor. */
+internal class SubscriptionEpoch {
+    private val versions = HashMap<String, Long>()
+    fun token(id: String): Long = versions[id] ?: 0L
+    fun invalidate(id: String) { versions[id] = token(id) + 1L }
+    fun isCurrent(id: String, expected: Long): Boolean = token(id) == expected
+}

@@ -38,12 +38,54 @@ class BackupTest {
         }
         val o = org.json.JSONObject(Backup.seal(values, "correct horse")).put("it", 5)
         try { Backup.open(o.toString(), "correct horse"); fail("число итераций вне границ") } catch (e: BackupFormatException) { }
-        val v2 = org.json.JSONObject(Backup.seal(values, "correct horse")).put("v", 2)
+        val v2 = org.json.JSONObject(Backup.seal(values, "correct horse")).put("v", 3)
         try { Backup.open(v2.toString(), "correct horse"); fail("версия 2") } catch (e: BackupFormatException) { }
     }
 
     @Test fun countsServersAndSubs() {
         assertEquals(1 to 0, Backup.counts(Backup.open(Backup.seal(values, "correct horse"), "correct horse")!!))
         assertEquals(0 to 0, Backup.counts(emptyMap()))
+    }
+
+    @Test fun legacyEnvelopeRemainsReadable() {
+        val old = Backup.sealVersion(values, "correct horse", 100_000, 1)
+        assertEquals(values["servers"], Backup.open(old, "correct horse")!!["servers"])
+    }
+
+    @Test fun legacyRestoreDropsUnportablePolicyAndDanglingAutoReferences() {
+        val legacy = mapOf<String, Any>(
+            "servers" to """[{"id":"a","name":"Auto","link":"vitrum-auto://s/a","subId":"s"},{"id":"b","name":"Normal","link":"vless://x@example.com:443","subId":""}]""",
+            "subs" to """[{"id":"s"}]""", "selected" to "a", "networkServerPolicy" to "v1:old:key",
+            "favs" to """["vitrum-auto://s/a"]""")
+        val restored = Backup.normalizeRestore(legacy)
+        assertEquals(1, org.json.JSONArray(restored["servers"] as String).length())
+        assertFalse(restored.containsKey("selected"))
+        assertFalse(restored.containsKey("networkServerPolicy"))
+        assertEquals("{}", restored[AutoStore.PREF_KEY])
+        assertEquals("[]", restored["favs"])
+    }
+
+    @Test fun newBackupRejectsMissingAutoPlan() {
+        val bad = mapOf<String, Any>("servers" to """[{"id":"a","name":"Auto","link":"vitrum-auto://s/a","subId":"s"}]""",
+            "subs" to """[{"id":"s"}]""", AutoStore.PREF_KEY to "{}")
+        assertTrue(runCatching { Backup.normalizeRestore(bad) }.isFailure)
+    }
+
+    @Test fun backupKeepsAutoPlanAndReencryptsPortablePolicy() {
+        val key = "vitrum-auto://s/a"
+        val plan = AutoPlan("Auto", listOf(org.json.JSONObject().put("tag", "proxy")), listOf(org.json.JSONObject().put("tag", "bal")), null)
+        val data = mapOf<String, Any>("servers" to """[{"id":"a","name":"Auto","link":"vitrum-auto://s/a","subId":"s"}]""",
+            "subs" to """[{"id":"s"}]""", AutoStore.PREF_KEY to AutoStore.encode(mapOf(key to plan), mapOf(key to "s")),
+            "networkServerPolicy" to NetworkServerPolicy().toJson().toString(), "selected" to "a")
+        val portable = Backup.open(Backup.seal(data, "correct horse"), "correct horse")!!
+        val restored = Backup.normalizeRestore(portable)
+        assertEquals(setOf(key), AutoStore.decode(restored[AutoStore.PREF_KEY] as String).first.keys)
+        assertEquals("a", restored["selected"])
+        val k1 = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val k2 = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val original = Crypt.encrypt(k1, restored["networkServerPolicy"] as String)
+        val resealed = Crypt.encrypt(k2, Crypt.decrypt(k1, original)!!)
+        assertEquals(restored["networkServerPolicy"], Crypt.decrypt(k2, resealed))
+        assertNull(Crypt.decrypt(k1, resealed))
     }
 }

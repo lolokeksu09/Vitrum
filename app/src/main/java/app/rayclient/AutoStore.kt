@@ -35,25 +35,53 @@ object AutoStore {
     private var loaded = false
     private var unreadable = false
 
+    internal const val PREF_KEY = "autoPlans"
+    private fun prefs(c: Context) = c.getSharedPreferences("ray", Context.MODE_PRIVATE)
     private fun file(c: Context) = File(c.filesDir, "autosub.dat")
+
+    internal fun encode(plans: Map<String, AutoPlan>, owners: Map<String, String>): String {
+        val root = JSONObject()
+        plans.forEach { (k, p) -> root.put(k, JSONObject().put("sub", owners.getValue(k)).put("plan", AutoSub.toJson(p))) }
+        return root.toString()
+    }
+
+    internal fun decode(plain: String): Pair<Map<String, AutoPlan>, Map<String, String>> {
+        val root = JSONObject(plain)
+        val plans = HashMap<String, AutoPlan>()
+        val owners = HashMap<String, String>()
+        for (k in root.keys()) {
+            val o = root.getJSONObject(k)
+            val owner = o.getString("sub")
+            require(AutoSub.isAuto(k) && owner.isNotBlank() && k.startsWith(AutoSub.SCHEME + owner + "/"))
+            val plan = AutoSub.fromJson(o.getJSONObject("plan"))
+            require(plan.outbounds.isNotEmpty() && plan.balancers.isNotEmpty())
+            plans[k] = plan
+            owners[k] = owner
+        }
+        return plans to owners
+    }
+
+    @Synchronized internal fun export(c: Context): String? {
+        load(c)
+        return if (unreadable) null else encode(state.plans, state.subOf)
+    }
 
     @Synchronized fun load(c: Context) {
         if (loaded) return
         loaded = true
         val f = file(c)
-        if (!f.exists() && !File(f.path + ".bak").exists()) return
         try {
-            val raw = AtomicFile(f).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val plain = Vault.open(raw) ?: error("Keystore недоступен")
-            val root = JSONObject(plain)
-            val loadedPlans = HashMap<String, AutoPlan>()
-            val owners = HashMap<String, String>()
-            for (k in root.keys()) {
-                val o = root.getJSONObject(k)
-                loadedPlans[k] = AutoSub.fromJson(o.getJSONObject("plan"))
-                owners[k] = o.getString("sub")
+            // New storage is authoritative even when empty. Never revive the legacy file
+            // after a restore/deletion; the old encrypted file remains as a migration fallback.
+            val raw = if (prefs(c).contains(PREF_KEY)) {
+                prefs(c).getString(PREF_KEY, null) ?: error("Keystore недоступен")
+            } else {
+                if (!f.exists() && !File(f.path + ".bak").exists()) return
+                AtomicFile(f).openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }
             }
-            state.plans.putAll(loadedPlans)
+            val plain = Vault.open(raw) ?: error("Keystore недоступен")
+            val (plans, owners) = decode(plain)
+            state.plans.putAll(plans)
             state.subOf.putAll(owners)
         } catch (_: Exception) {
             // A corrupt or undecryptable file must never be overwritten.
@@ -75,25 +103,10 @@ object AutoStore {
 
     @Synchronized fun removeSub(c: Context, subId: String): Boolean = replace(c, subId, emptyList())
 
-    private fun persist(c: Context, plans: Map<String, AutoPlan>, owners: Map<String, String>): Boolean { return try {
-        val root = JSONObject()
-        plans.forEach { (k, p) ->
-            root.put(k, JSONObject().put("sub", owners[k]).put("plan", AutoSub.toJson(p)))
-        }
-        // An encrypted empty snapshot is safer than deleting the old file non-atomically.
-        val sealed = Vault.seal(root.toString()) ?: return false
-        val file = AtomicFile(file(c))
-        val stream = file.startWrite()
-        try {
-            stream.write(sealed.toByteArray(Charsets.UTF_8))
-            file.finishWrite(stream)
-            true
-        } catch (_: Exception) {
-            file.failWrite(stream)
-            false
-        }
+    private fun persist(c: Context, plans: Map<String, AutoPlan>, owners: Map<String, String>): Boolean = try {
+        val sealed = Vault.seal(encode(plans, owners))
+        if (sealed == null) false else prefs(c).edit().putString(PREF_KEY, sealed).commit()
     } catch (_: Exception) {
         false
-    }
     }
 }
