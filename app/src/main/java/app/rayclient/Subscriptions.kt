@@ -7,7 +7,8 @@ import java.net.URL
 import java.util.UUID
 
 // ---------- добавление / подписки ----------
-internal fun AppState.addInput(text: String, name: String = "") = synchronized(AppState) {
+internal fun AppState.addInput(text: String, name: String = "") {
+    synchronized(AppState) {
     if (frozen) return
     val t = text.trim()
     if (t.isEmpty()) return
@@ -26,10 +27,12 @@ internal fun AppState.addInput(text: String, name: String = "") = synchronized(A
         if (selectedId == null) servers.firstOrNull()?.let { selectedId = it.id }
         save(); if (ok > 0 && bad == 0) message = "Добавлено: $ok"
     }
+    }
 }
 
 internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
-    Thread { synchronized(AppState) { subBusy++ }; try { fetchSub(s) } finally { synchronized(AppState) { subBusy-- } }; onDone() }.start()
+    val epoch = synchronized(AppState) { refreshEpoch.token(s.id) }
+    Thread { synchronized(AppState) { subBusy++ }; try { fetchSub(s, expectedEpoch = epoch) } finally { synchronized(AppState) { subBusy-- } }; onDone() }.start()
 }
 
 /** User-Agent запросов к панели: по нему администратор заводит отдельное правило для Vitrum. Идентификатор устройства панели не передаётся. */
@@ -46,11 +49,11 @@ private fun AppState.current(s: Sub, epoch: Long, requireJson: Boolean = false):
 /** Общий срок на чтение ответа: таймаут чтения действует на каждый кусок, и медленная отдача по байту держала бы замок почти бесконечно. */
 private const val RESPONSE_MS = 60_000L
 
-internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null) {
+internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }) {
     synchronized(subLock) {
         val epoch = synchronized(AppState) {
-            if (frozen || subs.none { it.id == s.id && it.url == s.url }) return
-            refreshEpoch.token(s.id)
+            if (!current(s, expectedEpoch)) return
+            expectedEpoch
         }
         var connection: HttpURLConnection? = null
         try {
@@ -75,7 +78,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null) {
             // адреса поддержки и запасной берём только из заголовков ответа: комментарий в тексте подписки может написать любой автор текста
             val meta = SubMetaParser.parse({ n -> if (n == "fallback-url") headers(n) else hdr(n) }, s.url)
             val title = decB64(hdr("profile-title")); val announce = decB64(hdr("announce")); val support = SubMetaParser.httpsUrl(headers("support-url")) ?: ""; val routingHdr = headers("routing")
-            synchronized(AppState) {
+            val freshCount = synchronized(AppState) {
             if (!current(s, epoch)) return
             // сервер с той же ссылкой сохраняет id: по нему лежат замеры, а выбранный сервер не теряется
             val known = servers.filter { it.subId == s.id && !it.isAuto }.associate { it.link to it.id }
@@ -105,13 +108,16 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null) {
             selectedId = fresh.firstOrNull { it.link == keepSel }?.id ?: selectedId?.takeIf { id -> servers.any { it.id == id } } ?: servers.firstOrNull()?.id
             save(); message = "Подписка обновлена: ${fresh.size}"
             HappRouting.parse(routingHdr)?.dropped?.size?.takeIf { it > 0 }?.let { n -> message = "Подписка обновлена: ${fresh.size}. Пропущено слишком широких правил «напрямую»: $n" }
+            fresh.size
             }
-            if (s.json) fetchAuto(s, urlOverride ?: s.url, epoch)
+            if (s.json) fetchAuto(s, urlOverride ?: s.url, epoch)?.let { n ->
+                synchronized(AppState) { if (current(s, epoch, requireJson = true)) message = "Подписка обновлена: ${freshCount}, авто-серверов: $n" }
+            }
 
         } catch (e: Exception) {
             if (!synchronized(AppState) { current(s, epoch) }) return
             val fb = s.fallback
-            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb) } else message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
+            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch) } else message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
         } finally { connection?.disconnect() }
     }
 }
@@ -155,16 +161,19 @@ private fun AppState.mayDeleteServers(affectedServerIds: Set<String>): Boolean {
     return allowed
 }
 
-internal fun AppState.delete(s: Server) = synchronized(AppState) {
+internal fun AppState.delete(s: Server) {
+    synchronized(AppState) {
     if (frozen) return
     if (!mayDeleteServers(setOf(s.id))) return
     servers.remove(s)
     if (selectedId == s.id) selectedId = servers.firstOrNull()?.id
     networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
     save()
+    }
 }
 
-internal fun AppState.deleteSub(s: Sub) = synchronized(AppState) {
+internal fun AppState.deleteSub(s: Sub) {
+    synchronized(AppState) {
     if (frozen) return
     val affectedServerIds = servers.filter { it.subId == s.id }.mapTo(mutableSetOf()) { it.id }
     if (!mayDeleteServers(affectedServerIds)) return
@@ -177,24 +186,29 @@ internal fun AppState.deleteSub(s: Sub) = synchronized(AppState) {
     networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
     if (servers.none { it.id == selectedId }) selectedId = servers.firstOrNull()?.id
     save()
+    }
 }
 
 
 /** Пользователь согласился на переезд подписки: меняем адрес и сразу обновляем. */
-internal fun AppState.acceptMove(subId: String, newUrl: String) = synchronized(AppState) {
+internal fun AppState.acceptMove(subId: String, newUrl: String) {
+    synchronized(AppState) {
     if (frozen) return
     refreshEpoch.invalidate(subId)
     val i = subs.indexOfFirst { it.id == subId }
-    if (i >= 0) { subs[i] = subs[i].copy(url = newUrl, declinedUrl = ""); save(); val s = subs[i]; Thread { fetchSub(s) }.start() }
+    if (i >= 0) { subs[i] = subs[i].copy(url = newUrl, declinedUrl = ""); save(); val s = subs[i]; refreshSub(s) }
     pendingMove = null
+    }
 }
 
 /** Отказ запоминается, чтобы не спрашивать про тот же адрес при каждом обновлении. */
-internal fun AppState.declineMove(subId: String, newUrl: String) = synchronized(AppState) {
+internal fun AppState.declineMove(subId: String, newUrl: String) {
+    synchronized(AppState) {
     if (frozen) return
     val i = subs.indexOfFirst { it.id == subId }
     if (i >= 0) { subs[i] = subs[i].copy(declinedUrl = newUrl); save() }
     pendingMove = null
+    }
 }
 
 // ---------- JSON-подписка (авто-серверы) ----------
@@ -249,7 +263,8 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
 }
 
 /** Включает или выключает JSON-режим подписки. При выключении авто-серверы удаляются вместе с конфигурациями. */
-internal fun AppState.setJson(s: Sub, on: Boolean) = synchronized(AppState) {
+internal fun AppState.setJson(s: Sub, on: Boolean) {
+    synchronized(AppState) {
     if (frozen) return
     val i = subs.indexOfFirst { it.id == s.id }; if (i < 0) return
     if (!on) {
@@ -273,5 +288,6 @@ internal fun AppState.setJson(s: Sub, on: Boolean) = synchronized(AppState) {
     }
     save()
     if (on) refreshSub(subs[i])
+    }
 }
 

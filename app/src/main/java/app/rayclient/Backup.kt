@@ -126,7 +126,8 @@ object Backup {
     fun restorable(key: String): Boolean = key !in NEVER_RESTORED
 
     /** Snapshot of persisted preferences and matching auto-server plans. */
-    fun collect(ctx: Context): Map<String, Any?>? = synchronized(AppState) {
+    fun collect(ctx: Context): Map<String, Any?>? {
+        return synchronized(AppState) {
         val out = LinkedHashMap<String, Any?>()
         for ((k, v) in prefs(ctx).all) {
             if (k == AutoStore.PREF_KEY) continue
@@ -135,6 +136,8 @@ object Backup {
         }
         out[AutoStore.PREF_KEY] = AutoStore.export(ctx) ?: return null
         runCatching { normalizeRestore(out.filterValues { it != null }.mapValues { it.value!! }) }.getOrNull()
+    }
+
     }
 
     /** Legacy v1 copies did not carry auto plans and copied the old Keystore policy ciphertext.
@@ -186,7 +189,8 @@ object Backup {
     }
 
     /** Freeze saves before replacing the one preference snapshot. Caller must restart after success. */
-    fun restore(ctx: Context, values: Map<String, Any>): Boolean = synchronized(AppState) {
+    fun restore(ctx: Context, values: Map<String, Any>): Boolean {
+        return synchronized(AppState) {
         if (AppState.frozen || RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching) return false
         val normalized = runCatching { normalizeRestore(values, Vault::open) }.getOrNull() ?: return false
         val prepared = LinkedHashMap<String, Any>()
@@ -215,6 +219,8 @@ object Backup {
             if (write(previous)) AppState.frozen = false
             false
         }
+    }
+
     }
 
     /** Сколько серверов и подписок в копии (для окна подтверждения). */
