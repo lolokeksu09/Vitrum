@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -45,7 +46,7 @@ class JournalMvvmTest {
         assertFalse(ConnLog.mayPublish(7, 7, 3, 4))
     }
 
-    @Test fun viewModelReactsToRepositoryAndDelegatesActions() = runBlocking {
+    @Test fun viewModelReactsToRepositoryAndDelegatesActions() = runBlocking<Unit> {
         val source = object : JournalRepository {
             override val traffic = MutableStateFlow(listOf(entry("api.example.com", 0), entry("other.net", 1)))
             override val events = MutableStateFlow(emptyList<VpnEvent>())
