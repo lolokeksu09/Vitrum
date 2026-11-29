@@ -138,7 +138,7 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
         }
     }
     override fun setDomainStrategy(strategy: Int) { require(strategy in 0..2); change(profileOnly = true) { AppState.domainStrategy = strategy } }
-    override fun setBalancerStrategy(strategy: Int) { require(strategy in 0..3); change { AppState.balancerStrategy = strategy } }
+    override fun setBalancerStrategy(strategy: Int) { require(strategy in 0..3); change(profileOnly = true) { AppState.balancerStrategy = strategy } }
     private fun mutateRule(target: RuleTarget, block: () -> Unit): RuleCommit = synchronized(AppState) {
         if (AppState.frozen || !RoutingEditPolicy.matches(AppState.activeProfile, AppState.rules, target)) {
             stale()

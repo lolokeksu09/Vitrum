@@ -40,9 +40,9 @@ internal class RoutingViewModel(private val repository: RoutingRepository) : Vie
             catch (_: Exception) { if (editor.value?.target === current.target) editor.value = current.copy(error = "Профиль недоступен") }
         }
     }
-    fun activate(id: String) = repository.activate(id)
-    fun profileAction(profile: String, mode: String, name: String) = repository.profileAction(profile, mode, name)
-    fun deleteProfile(id: String) = repository.deleteProfile(id)
+    fun activate(id: String) { closeRule(); repository.activate(id) }
+    fun profileAction(profile: String, mode: String, name: String) { closeRule(); repository.profileAction(profile, mode, name) }
+    fun deleteProfile(id: String) { closeRule(); repository.deleteProfile(id) }
     fun flag(flag: RoutingFlag, on: Boolean) = repository.setFlag(flag, on)
     fun appMode(mode: Int) = repository.setAppMode(mode)
     fun toggleApp(pkg: String, on: Boolean) = repository.toggleApp(pkg, on)
