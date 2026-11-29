@@ -55,3 +55,6 @@ Architecture, verification limits, and release procedure: `docs/ARCHITECTURE.md`
 
 ## Code map
 Under `app/src/main/java/app/rayclient/`: `Links` parses links; `ConfigBuilder` builds Xray configs; `RayVpnService` is the VPN service; `Failover` and `Scenarios` implement switching logic; `Shield` handles diagnostics; `AppState`, `Subscriptions`, `Profiles`, `Dns`, and `Updates` manage state; `Vault` handles encryption; `I18n` and `Texts` handle translations; `Integrity` verifies signatures; `*Screen` files implement screens. See `docs/HANDOFF.md` for current context.
+
+## CI efficiency baseline
+Follow the [Ventry CI efficiency standard](https://github.com/lolokeksu09/ventry-engineering-architecture/blob/main/docs/QUALITY-GATES.md#cicd-efficiency-standard-mandatory-for-architecture-audits). Use a single Gradle cache provider per job; enable compatible task-output caching for Debug/Clone compilation only. Keep both focused and full JVM tests fresh, verified Xray assets, translation coverage, R8 and APK checks, all existing emulator API/profile variants and signed release rules. Measure actual cold/warm runs; do not infer physical device validation or claim speed gains before verification.

@@ -26,13 +26,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name != 'pull_request' && github.ref != 'refs/heads/main' }}
       - name: Run focused route preview JVM tests
-        run: ./gradlew :app:testCloneUnitTest --tests app.rayclient.RouteExplainTest --tests app.rayclient.RuleCheckTest --no-daemon --console=plain
+        run: ./gradlew :app:testCloneUnitTest --tests app.rayclient.RouteExplainTest --tests app.rayclient.RuleCheckTest --no-daemon --no-build-cache --console=plain
       - name: Fetch verified Xray runtime assets
         run: tools/FETCH_BINARIES.sh --linux
       - name: Run full JVM unit test suite
-        run: ./gradlew :app:testCloneUnitTest --no-daemon --console=plain
+        run: ./gradlew :app:testCloneUnitTest --no-daemon --no-build-cache --console=plain
       - name: Upload JVM unit test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -45,9 +47,9 @@ jobs:
       - name: Validate Android 16 UI matrix shell syntax
         run: bash -n tools/clone-android16-ui.sh
       - name: Compile Debug and Clone APKs
-        run: ./gradlew assembleDebug assembleClone --no-daemon --console=plain
+        run: ./gradlew assembleDebug assembleClone --no-daemon --build-cache --console=plain
       - name: Compile release (unsigned) and Clone instrumentation tests
-        run: ./gradlew :app:assembleRelease :app:assembleCloneAndroidTest --no-daemon --console=plain
+        run: ./gradlew :app:assembleRelease :app:assembleCloneAndroidTest --no-daemon --no-build-cache --console=plain
       - name: Check that R8 retains WorkManager's database constructor
         run: |
           set -euo pipefail
