@@ -87,6 +87,21 @@ class MainActivity : ComponentActivity() {
             initializer { SettingsViewModel(LegacySettingsRepository(applicationContext)) }
         })[SettingsViewModel::class.java]
     }
+    internal val diagnosticViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { DiagnosticViewModel(LegacyDiagnosticRepository(applicationContext)) }
+        })[DiagnosticViewModel::class.java]
+    }
+    internal val shieldViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { ShieldViewModel(LegacyShieldRepository(applicationContext)) }
+        })[ShieldViewModel::class.java]
+    }
+    internal val gameViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { GameViewModel(LegacyGameRepository) }
+        })[GameViewModel::class.java]
+    }
     private var locked by mutableStateOf(false)
 
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.leftAt = android.os.SystemClock.elapsedRealtime() }

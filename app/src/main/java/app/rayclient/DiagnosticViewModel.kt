@@ -1,0 +1,99 @@
+package app.rayclient
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+internal class DiagnosticViewModel(private val repository: DiagnosticRepository) : ViewModel() {
+    val state = repository.snapshots.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
+    private val speedRunning = MutableStateFlow(false)
+    val speedBusy = speedRunning.asStateFlow()
+    private var speedJob: Job? = null
+    private var diagnosticJob: Job? = null
+    private var trafficJob: Job? = null
+    private var trafficRequest = 0L
+
+    fun diagnose(kind: DiagnosticKind, directConsent: Boolean = false) {
+        if (AppState.frozen || Demo.active || !DiagnosticRequestPolicy.allow(kind, directConsent) ||
+            diagnosticJob?.isActive == true || repository.current().diagnosticBusy) return
+        val selected = repository.current().selected
+        if (kind == DiagnosticKind.SERVER && selected == null) return
+        diagnosticJob = viewModelScope.launch {
+            repository.setDiagnosticBusy(true)
+            try { repository.setReport(repository.run(kind, selected)) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { repository.setReport("Ошибка") }
+            finally { repository.setDiagnosticBusy(false) }
+        }
+    }
+    fun dismissReport() = repository.setReport(null)
+    fun measureSpeed(url: String) {
+        if (AppState.frozen || Demo.active || speedJob?.isActive == true) return
+        val original = repository.current().session
+        if (!original.ready) return
+        speedJob = viewModelScope.launch {
+            speedRunning.value = true
+            repository.setSpeed(null)
+            try {
+                val result = repository.speed(original, url)
+                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(result)
+            } finally { speedRunning.value = false }
+        }
+    }
+    fun loadTraffic(period: AppTraffic.Period) {
+        if (AppState.frozen || Demo.active) return
+        val request = ++trafficRequest
+        trafficJob?.cancel()
+        trafficJob = viewModelScope.launch {
+            repository.setTrafficBusy(true)
+            try {
+                val result = repository.traffic(period)
+                if (request == trafficRequest) repository.setTraffic(result)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (request == trafficRequest) repository.setTraffic(null) }
+            finally { if (request == trafficRequest) repository.setTrafficBusy(false) }
+        }
+    }
+    fun speedAll(url: String, candidates: List<Server>) = repository.speedAll(url, candidates)
+    fun clearLog() = repository.clearLog()
+    fun clearTraffic() = repository.clearTraffic()
+}
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal class ShieldViewModel(private val repository: ShieldRepository) : ViewModel() {
+    val state = flow {
+        emit(Unit)
+        while (true) { delay(10_000); emit(Unit) }
+    }.flatMapLatest { snapshotFlow { repository.current() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
+    private val inspection = MutableStateFlow<DnsInspection?>(null)
+    val dns = inspection.asStateFlow()
+    fun inspectDns() { inspection.value = repository.inspectDns() }
+    fun reset() { inspection.value = null }
+    fun full() = repository.full()
+    fun family() = repository.family()
+    fun compareDirect() = repository.compareDirect()
+    fun clearHistory() = repository.clearHistory()
+    fun owners() = repository.owners()
+    fun traces() = repository.traces()
+    fun truth() = repository.truth()
+    fun strengthen(acts: List<Act>) = repository.strengthen(acts)
+}
+
+internal class GameViewModel(private val repository: GameRepository) : ViewModel() {
+    val state = repository.snapshots.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
+    fun setMode(enabled: Boolean) = repository.setMode(enabled)
+    fun setTarget(target: String) = repository.setTarget(target)
+    fun test() = repository.test()
+    fun addGames(packages: List<String>) = repository.addGames(packages)
+    fun setAppMode(mode: Int) = repository.setAppMode(mode)
+}
