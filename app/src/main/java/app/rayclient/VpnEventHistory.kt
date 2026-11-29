@@ -1,8 +1,7 @@
 package app.rayclient
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,12 +70,13 @@ internal object VpnEventPolicy {
 
 /** Process-lifetime ring buffer. No permissions, files, telemetry or network calls. */
 internal object VpnEventHistory {
-    var entries by mutableStateOf<List<VpnEvent>>(emptyList())
-        private set
+    private val published = MutableStateFlow<List<VpnEvent>>(emptyList())
+    val snapshots = published.asStateFlow()
+    val entries: List<VpnEvent> get() = snapshots.value
 
     @Synchronized fun record(type: VpnEventType, atMs: Long = System.currentTimeMillis()) {
-        entries = VpnEventPolicy.append(entries, type, atMs)
+        published.value = VpnEventPolicy.append(published.value, type, atMs)
     }
 
-    @Synchronized fun clear() { entries = emptyList() }
+    @Synchronized fun clear() { published.value = emptyList() }
 }
