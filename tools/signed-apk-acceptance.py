@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the published APK unchanged on a fresh isolated emulator. No real credentials."""
 import os
+import json
 import re
 import shlex
 import subprocess
@@ -85,7 +86,7 @@ def enter(text):
     time.sleep(0.5)
 
 def scroll_find(label, exact=True):
-    for _ in range(5):
+    for _ in range(14):
         root = tree()
         p = find(root,label,exact)
         if p:
@@ -276,9 +277,166 @@ def vpn_cancel():
     wait("Connect")
 step("vpn-permission-cancel",vpn_cancel,"server-import")
 
-record("vpn-data-plane","NOT RUN","no controlled reachable Xray server; permission cancellation is not a tunnel test")
-record("real-subscription-and-backup","NOT RUN","no isolated test subscription or cross-device backup fixture")
-record("physical-arm64-and-performance","NOT RUN","x86_64 translated emulator is not physical ARM64")
+# Extended scenarios run against the same immutable official APK.
+def external_import(value):
+    shell("am","start","-W","-a","android.intent.action.VIEW","-d",shlex.quote(value),"-n",ACT)
+    tap("Add",bottom=True)
+
+def subscription():
+    url = os.environ["QA_SUBSCRIPTION_URL"]
+    external_import(url)
+    tap("Servers",bottom=True)
+    wait("QA-Proxy",exact=False,timeout=45)
+    # Persistence is checked after force-stop without clearing application data.
+    shell("am","force-stop",PKG)
+    launch()
+    tap("Servers",bottom=True)
+    wait("QA-Proxy",exact=False,timeout=35)
+step("https-subscription",subscription,"server-import")
+
+def backup_page():
+    tap("Settings",bottom=True)
+    scroll_tap("Protection")
+    scroll_tap("Save backup")
+
+def backup_export():
+    backup_page()
+    tap("Password")
+    enter("QaBackupOnly123")
+    tap("Password again")
+    enter("QaBackupOnly123")
+    if re.search(r"mInputShown=true|mIsInputViewShown=true", shell("dumpsys","input_method")):
+        back()
+    tap("Next",bottom=True)
+    # The system DocumentsUI selects the destination. Force Downloads only
+    # when its drawer item is visible; a fresh emulator has no real user files.
+    if find(tree(),"Downloads"):
+        tap("Downloads")
+    else:
+        p=find(tree(),"Show roots")
+        if p:
+            shell("input","tap",str(p[0]),str(p[1]))
+            tap("Downloads")
+    tap("Save",bottom=True)
+    end=time.monotonic()+25
+    while time.monotonic()<end:
+        files=shell("ls","/sdcard/Download",check=False)
+        if "vitrum-backup.vitrumbak" in files.splitlines():
+            raw=adb("exec-out","cat","/sdcard/Download/vitrum-backup.vitrumbak",binary=True)
+            try:
+                payload=json.loads(raw)
+                if payload.get("magic")=="vitrum-backup":
+                    assert b"QA-Local" not in raw and b"QA-Proxy" not in raw
+                    (OUT/"backup-format.txt").write_text("Encrypted envelope verified; version="+str(payload.get("v",payload.get("version","unknown")))+"; bytes="+str(len(raw))+"\n")
+                    return
+            except json.JSONDecodeError:
+                pass
+        time.sleep(1)
+    raise AssertionError("Backup file not found or encrypted envelope invalid")
+step("backup-export",backup_export,"server-import")
+
+def restore_page():
+    tap("Settings",bottom=True)
+    scroll_tap("Protection")
+    scroll_tap("Restore")
+    if not find(tree(),"vitrum-backup.vitrumbak"):
+        p=find(tree(),"Show roots")
+        if p:
+            shell("input","tap",str(p[0]),str(p[1]))
+            tap("Downloads")
+    tap("vitrum-backup.vitrumbak")
+
+def backup_restore():
+    external_import("vless://11111111-2222-4333-8444-555555555555@10.0.2.2:9?encryption=none&security=none&type=tcp#QA-AfterBackup")
+    tap("Servers",bottom=True)
+    wait("QA-AfterBackup",exact=False)
+    restore_page()
+    tap("Password")
+    enter("WrongBackupOnly123")
+    if re.search(r"mInputShown=true|mIsInputViewShown=true",shell("dumpsys","input_method")):
+        back()
+    tap("Next",bottom=True)
+    # Wrong password must not reach the destructive confirmation.
+    wait("Password",timeout=20)
+    if find(tree(),"Replace data from the backup?"):
+        raise AssertionError("Wrong password reached restore confirmation")
+    tap("Password")
+    shell("input","keyevent","KEYCODE_MOVE_END")
+    for _ in range(len("WrongBackupOnly123")):
+        shell("input","keyevent","KEYCODE_DEL")
+    enter("QaBackupOnly123")
+    if re.search(r"mInputShown=true|mIsInputViewShown=true",shell("dumpsys","input_method")):
+        back()
+    tap("Next",bottom=True)
+    wait("Replace data from the backup?",timeout=25)
+    tap("Replace",bottom=True)
+    wait("Backup restored",timeout=30)
+    tap("Close the app")
+    launch()
+    tap("Servers",bottom=True)
+    wait("QA-Local",exact=False)
+    if find(tree(),"QA-AfterBackup",exact=False):
+        raise AssertionError("Restore did not remove the added post-backup server")
+step("backup-restore",backup_restore,"backup-export")
+
+def probe(nonce, expect):
+    shell("am","force-stop","qa.vitrum.probe")
+    shell("am","start","-W","-n","qa.vitrum.probe/.ProbeActivity","--es","nonce",nonce)
+    target=("PASS " if expect else "FAIL ")+nonce
+    wait(target,exact=False,timeout=25)
+    capture("probe-"+nonce)
+    log=Path("signed-qa/http-events.txt")
+    received=log.exists() and ("/qa/"+nonce) in log.read_text()
+    if received != expect:
+        raise AssertionError("Unexpected host HTTP observation: "+nonce)
+    # Test APK is separate; back from it to Vitrum.
+    shell("am","force-stop","qa.vitrum.probe")
+    launch()
+
+def vpn_data():
+    # The probe uses TEST-NET-3 and has no access to public IP destinations.
+    # An explicit VPN rule precedes private-address bypass.
+    tap("Routes",bottom=True)
+    tap("Rules")
+    scroll_tap("Add rule")
+    tap("IP")
+    tap("Via VPN")
+    fields=[n for n in tree().iter("node") if n.get("class")=="android.widget.EditText" and n.get("enabled")!="false"]
+    if len(fields)!=1:
+        raise AssertionError("Expected one rule value field")
+    bounds=list(map(int,re.findall(r"\d+",fields[0].get("bounds",""))))
+    shell("input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
+    enter("203.0.113.77/32")
+    if re.search(r"mInputShown=true|mIsInputViewShown=true",shell("dumpsys","input_method")):
+        back()
+    tap("Add",bottom=True)
+    scroll_find("203.0.113.77/32",exact=False)
+    tap("Servers",bottom=True)
+    scroll_tap("QA-Proxy",exact=False)
+    home()
+    wait("Connect")
+    probe("before",False)
+    home()
+    tap("Connect")
+    tap("OK",bottom=True)
+    try:
+        wait("Disconnect",timeout=45)
+        capture("vpn-connected")
+        (OUT/"connected-meminfo.txt").write_text(shell("dumpsys","meminfo",PKG))
+        probe("connected",True)
+    finally:
+        launch()
+        home()
+        if find(tree(),"Disconnect"):
+            tap("Disconnect")
+            wait("Connect",timeout=30)
+    probe("after",False)
+    home()
+    wait("Connect")
+    (OUT/"disconnected-meminfo.txt").write_text(shell("dumpsys","meminfo",PKG))
+step("vpn-tun-data-plane",vpn_data,"https-subscription")
+record("physical-arm64-and-performance","NOT RUN","x86_64 native bridge; snapshots are emulator-only and not a physical battery/CPU benchmark")
+record("cross-device-backup","NOT RUN","same-installation restore only; separate device/Keystore not tested")
 crashes=adb("logcat","-d","-b","crash","-v","threadtime")
 (OUT/"crash.txt").write_text(crashes)
 if re.search(r"Process: app\.rayclient(?:,|\s)|Fatal signal.*app\.rayclient",crashes):
