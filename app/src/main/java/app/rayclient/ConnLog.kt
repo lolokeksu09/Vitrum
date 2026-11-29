@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.io.RandomAccessFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Счётчик для перерисовки журнала. */
 object ConnLogUi { var version by mutableIntStateOf(0) }
@@ -12,7 +14,7 @@ object ConnLogUi { var version by mutableIntStateOf(0) }
 class ParsedConn(val host: String, val port: Int, val proto: String, val out: Int, val viaRule: Boolean)
 
 /** Запись журнала. out: 0 через VPN, 1 напрямую, 2 заблокировано. */
-class ConnEntry(val host: String, val isIp: Boolean, val port: Int, val proto: String, val out: Int, var count: Int, var last: Long, var viaRule: Boolean) {
+data class ConnEntry(val host: String, val isIp: Boolean, val port: Int, val proto: String, val out: Int, val count: Int, val last: Long, val viaRule: Boolean) {
     val key: String get() = "$host|$out"
 }
 
@@ -24,6 +26,10 @@ object ConnLog {
     private const val MAX = 400
     private val entries = LinkedHashMap<String, ConnEntry>()
     private var reader: Thread? = null
+    private var readerEpoch = 0L
+    private var clearEpoch = 0L
+    private val published = MutableStateFlow<List<ConnEntry>>(emptyList())
+    val snapshots = published.asStateFlow()
     private val re = Regex("""accepted\s+(\S+)\s+\[([^\]\s]+)\s+(->|>>)\s+([^\]\s]+)\]""")
     private val ipv4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
 
@@ -47,11 +53,22 @@ object ConnLog {
     fun isIp(host: String) = host.contains(':') || ipv4.matches(host)
 
     @Synchronized fun add(p: ParsedConn, now: Long = System.currentTimeMillis()) {
+        append(p, now)
+        publish()
+    }
+
+    private fun append(p: ParsedConn, now: Long) {
         val key = "${p.host}|${p.out}"
-        val e = entries.remove(key)?.also { it.count++; it.last = now; it.viaRule = p.viaRule }
+        val previous = entries.remove(key)
+        val e = previous?.copy(count = previous.count + 1, last = now, viaRule = p.viaRule)
             ?: ConnEntry(p.host, isIp(p.host), p.port, p.proto, p.out, 1, now, p.viaRule)
-        entries[key] = e   // последний по времени — в конце
+        entries[key] = e
         while (entries.size > MAX) entries.remove(entries.keys.first())
+    }
+
+    private fun publish() {
+        published.value = entries.values.toList()
+        ConnLogUi.version++
     }
 
     fun feed(line: String) { parse(line)?.let { add(it) } }
@@ -64,51 +81,93 @@ object ConnLog {
         return if (l.last().length == 2 && l[l.size - 2] in sld && l.size >= 3) l.takeLast(3).joinToString(".") else l.takeLast(2).joinToString(".")
     }
 
-    /** Свежие записи сверху. group = объединить поддомены по основному домену. */
-    @Synchronized fun snapshot(group: Boolean): List<ConnEntry> {
-        val src = entries.values.toList()
+    /** Projection uses one immutable snapshot for rows and totals. */
+    fun snapshot(group: Boolean): List<ConnEntry> = project(snapshots.value, group)
+
+    fun project(src: List<ConnEntry>, group: Boolean): List<ConnEntry> {
         if (!group) return src.sortedByDescending { it.last }
-        val m = LinkedHashMap<String, ConnEntry>()
+        val grouped = LinkedHashMap<String, ConnEntry>()
         for (e in src) {
-            val b = if (e.isIp) e.host else baseDomain(e.host); val k = "$b|${e.out}"
-            val x = m[k]
-            if (x == null) m[k] = ConnEntry(b, e.isIp, e.port, e.proto, e.out, e.count, e.last, e.viaRule)
-            else { x.count += e.count; if (e.last > x.last) { x.last = e.last; x.viaRule = e.viaRule } }
+            val b = if (e.isIp) e.host else baseDomain(e.host)
+            val key = "$b|${e.out}"
+            val old = grouped[key]
+            grouped[key] = if (old == null) e.copy(host = b)
+            else old.copy(count = old.count + e.count, last = maxOf(old.last, e.last),
+                viaRule = if (e.last > old.last) e.viaRule else old.viaRule)
         }
-        return m.values.sortedByDescending { it.last }
+        return grouped.values.sortedByDescending { it.last }
     }
 
-    @Synchronized fun totals(): IntArray { val t = IntArray(3); entries.values.forEach { t[it.out] += it.count }; return t }
-    @Synchronized fun clear() { entries.clear(); ConnLogUi.version++ }
+    fun totals(): IntArray = totals(snapshots.value)
+    fun totals(src: List<ConnEntry>): IntArray =
+        IntArray(3).also { t -> src.forEach { t[it.out] += it.count } }
 
-    /** Читает новые строки access-лога (раз в 0,8 с) и обрезает файл, когда он вырастет. */
-    fun startReader(file: File) {
+    @Synchronized fun clear() {
+        clearEpoch++
+        entries.clear()
+        publish()
+    }
+
+    /** An old reader cannot publish after STOP or clear, even if a read was already in progress. */
+    internal fun mayPublish(reader: Long, currentReader: Long, cleared: Long, currentClear: Long): Boolean =
+        reader == currentReader && cleared == currentClear
+
+    @Synchronized fun startReader(file: File) {
         stopReader()
-        val t = Thread {
+        val epoch = readerEpoch
+        val t = Thread({
             var pos = 0L
             try {
                 while (!Thread.currentThread().isInterrupted) {
+                    val revision = synchronized(this) {
+                        if (epoch != readerEpoch) return@Thread
+                        clearEpoch
+                    }
                     if (file.exists()) {
-                        var got = false
+                        val batch = mutableListOf<ParsedConn>()
                         RandomAccessFile(file, "r").use { raf ->
                             val len = raf.length()
                             if (len < pos) pos = 0
                             if (len > pos) {
                                 val buf = ByteArray((len - pos).coerceAtMost(1_000_000L).toInt())
                                 raf.seek(pos); raf.readFully(buf)
-                                val text = String(buf, Charsets.ISO_8859_1); val nl = text.lastIndexOf('\n')
-                                if (nl >= 0) { text.substring(0, nl).lineSequence().forEach { feed(it) }; pos += nl + 1; got = true }
+                                val text = String(buf, Charsets.ISO_8859_1)
+                                val nl = text.lastIndexOf('\n')
+                                if (nl >= 0) {
+                                    text.substring(0, nl).lineSequence().mapNotNull(::parse).forEach { batch += it }
+                                    pos += nl + 1
+                                }
                             }
                         }
-                        if (got) ConnLogUi.version++
-                        if (file.length() > 2_000_000L) { runCatching { RandomAccessFile(file, "rw").use { it.setLength(0) } }; pos = 0 }
+                        synchronized(this) {
+                            if (epoch != readerEpoch) return@Thread
+                            if (mayPublish(epoch, readerEpoch, revision, clearEpoch) && batch.isNotEmpty()) {
+                                val now = System.currentTimeMillis()
+                                batch.forEach { append(it, now) }
+                                publish()
+                            }
+                            if (file.length() > 2_000_000L) {
+                                runCatching { RandomAccessFile(file, "rw").use { it.setLength(0) } }
+                                pos = 0
+                            }
+                        }
                     }
                     Thread.sleep(800)
                 }
-            } catch (_: InterruptedException) {}
-        }
-        t.isDaemon = true; reader = t; t.start()
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (_: java.io.IOException) {
+                // File may be replaced during Xray restart; next reader belongs to the new session.
+            }
+        }, "VitrumConnLog")
+        t.isDaemon = true
+        reader = t
+        t.start()
     }
 
-    fun stopReader() { reader?.interrupt(); reader = null }
+    @Synchronized fun stopReader() {
+        readerEpoch++
+        reader?.interrupt()
+        reader = null
+    }
 }

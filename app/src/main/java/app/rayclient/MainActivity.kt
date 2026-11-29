@@ -17,6 +17,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -55,6 +57,16 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : ComponentActivity() {
+    private val rootViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { RootViewModel(RootNavigationState(Demo.tab, Demo.servers)) }
+        })[RootViewModel::class.java]
+    }
+    internal val journalViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { JournalViewModel(LegacyJournalRepository) }
+        })[JournalViewModel::class.java]
+    }
     private var locked by mutableStateOf(false)
 
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.leftAt = android.os.SystemClock.elapsedRealtime() }
@@ -153,8 +165,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Root() {
-        var tab by remember { mutableIntStateOf(Demo.tab) }
-        var servers by remember { mutableStateOf(Demo.servers) }   // шторка со списком серверов поверх главной
+        val navigation by rootViewModel.state.collectAsStateWithLifecycle()
+        val tab = navigation.tab
+        val servers = navigation.servers
         val ctx = this
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == Activity.RESULT_OK) ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
@@ -228,19 +241,19 @@ class MainActivity : ComponentActivity() {
         // not encoded in a decorative animation behind every settings screen.
         Box(Modifier.fillMaxSize()) {
             Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
-                FloatingNav(tab) { tab = it }
+                FloatingNav(tab) { rootViewModel.selectTab(it) }
             }) { pad ->
                 CompositionLocalProvider(LocalTabBottom provides pad.calculateBottomPadding()) {
                 Box(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
                     // Tabs change quickly without gratuitous sliding or zoom.
                     AnimatedContent(tab, transitionSpec = {
                         fadeIn(tween(120)) togetherWith fadeOut(tween(100))
-                    }, label = "tab") { t -> when (t) { 0 -> HomeTab(toggle, quick, still = servers) { servers = true }; else -> SettingsTab() } }
+                    }, label = "tab") { t -> when (t) { 0 -> HomeTab(toggle, quick, still = servers) { rootViewModel.showServers(true) }; else -> SettingsTab() } }
                 }
                 }
             }
         }
-        ServersSheet(servers) { servers = false }
+        ServersSheet(servers) { rootViewModel.showServers(false) }
         // Diagnostics are global: a result must remain visible even if the user
         // leaves Settings before a background check completes.
         DiagDialog()
