@@ -321,10 +321,13 @@ object AppState {
     fun pingWorkers(auto: Int): Int = if (pingThreads in 1..16) pingThreads else auto
 
     fun pingAll() {
-        when (pingMode) {
-            2 -> Pinger.viaServers()
+        val list = servers.toList()
+        val mode = CatalogPingPolicy.effectiveMode(pingMode, list.any { it.isAuto })
+        if (mode != pingMode) message = "Авто-серверы: замер HEAD для всего списка"
+        when (mode) {
+            2 -> Pinger.viaServers(list)
             3 -> Pinger.viaVpn()
-            else -> Pinger.directBatch(servers.toList(), pingMode, pingWorkers(16), rootOn)
+            else -> Pinger.directBatch(list, mode, pingWorkers(16), rootOn)
         }
     }
 }

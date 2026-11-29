@@ -43,45 +43,116 @@ object Pinger {
     }
 
     private fun runBatchAcquired(list0: List<Server>, fast: Boolean, onDone: ((String?) -> Unit)?) {
-        val list = list0.filter { !AutoSub.isAuto(it.link) && current(it) }
+        val list = list0.filter { current(it) }
         val ctx = AppState.context()
-        var pid = 0
-        val dir = File(ctx.filesDir, "probe-ping")
+        val url = AppState.pingUrl
+        val strategy = AppState.balancerStrategy
         try {
-            dir.deleteRecursively(); dir.mkdirs()
             list.forEach { AppState.pings[it.id] = -2; AppState.pingNotes.remove(it.id) }
-            val items = list.mapNotNull { sv ->
-                runCatching { val p = Links.parse(sv.link); Triple(sv.id, p, resolve(p.host)) }
-                    .getOrNull().also { if (it == null) { AppState.pingNotes[sv.id] = "адрес не найден"; AppState.pings[sv.id] = -1 } }
-            }
-            if (items.isEmpty()) return
-            val cfg = File(ctx.filesDir, "ping-config.json").apply { writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath)) }
-            val log = File(ctx.filesDir, "ping.log").apply { writeText("") }
-            pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
-            val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
-            var up = false
-            repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
-            if (!up) { items.forEach { AppState.pingNotes[it.first] = "проверка не запустилась"; AppState.pings[it.first] = -1 }; AppState.message = "Не удалось запустить проверку"; return }
-            val byId = list.associateBy { it.id }
-            HeadProbe.runAll(items.map { it.third }, paths.map { connector(it) }, AppState.pingUrl, AppState.pingWorkers(6), if (fast) 3500 else 8000, !fast) { i, r ->
-                val measured = byId[items[i].first] ?: return@runAll
-                if (!current(measured)) return@runAll
-                AppState.pingNotes[items[i].first] = if (items[i].second.proto == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
-                AppState.pings[items[i].first] = r.ms
-                // сбой самого служебного сокета не считается сбоем сервера
-                if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(measured.link, r.ms >= 0, r.ms)
+            val (auto, ordinary) = list.partition { AutoSub.isAuto(it.link) }
+            runOrdinaryBatch(ctx, ordinary, fast, url)
+            // Bound native processes independently of the ordinary request pool.
+            ProbeWorkers.forEach(auto, minOf(AppState.pingWorkers(2), 2)) { sv ->
+                measureAuto(ctx, sv, fast, url, strategy)
             }
         } catch (_: Exception) {
             AppState.message = "Не удалось запустить проверку"
         } finally {
-            runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
-            runCatching { dir.deleteRecursively() }
-            runCatching { File(ctx.filesDir, "ping-config.json").delete(); File(ctx.filesDir, "ping.log").delete() }
             runCatching { Health.save(ctx) }
-            val best = list.filter { current(it) && (AppState.pings[it.id] ?: -1) > 0 }.maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
+            val best = list.filter { current(it) && (AppState.pings[it.id] ?: -1) > 0 }
+                .maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
             list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach { AppState.pings[it.id] = -1 }
             AppState.pingBusy = false; release()
             onDone?.invoke(best)
+        }
+    }
+
+    private fun runOrdinaryBatch(ctx: Context, list: List<Server>, fast: Boolean, url: String) {
+        if (list.isEmpty()) return
+        var pid = 0
+        val dir = File(ctx.filesDir, "probe-ping")
+        val cfg = File(ctx.filesDir, "ping-config.json")
+        val log = File(ctx.filesDir, "ping.log")
+        try {
+            dir.deleteRecursively(); dir.mkdirs()
+            val items = list.mapNotNull { sv ->
+                runCatching { val p = Links.parse(sv.link); Triple(sv.id, p, resolve(p.host)) }
+                    .getOrNull().also { if (it == null && current(sv)) { AppState.pingNotes[sv.id] = "адрес не найден"; AppState.pings[sv.id] = -1 } }
+            }
+            if (items.isEmpty()) return
+            cfg.writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath))
+            log.writeText("")
+            pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+            val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
+            if (!awaitProbeSocket(pid, File(paths[0]))) {
+                list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach {
+                    AppState.pingNotes[it.id] = "проверка не запустилась"; AppState.pings[it.id] = -1
+                }
+                AppState.message = "Не удалось запустить проверку"; return
+            }
+            val byId = list.associateBy { it.id }
+            HeadProbe.runAll(items.map { it.third }, paths.map { connector(it) }, url, AppState.pingWorkers(6), if (fast) 3500 else 8000, !fast) { i, r ->
+                val measured = byId[items[i].first] ?: return@runAll
+                if (!current(measured)) return@runAll
+                AppState.pingNotes[items[i].first] = if (items[i].second.proto == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
+                AppState.pings[items[i].first] = r.ms
+                if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(measured.link, r.ms >= 0, r.ms)
+            }
+        } catch (_: Exception) {
+            list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach {
+                AppState.pingNotes[it.id] = "проверка не запустилась"; AppState.pings[it.id] = -1
+            }
+        } finally {
+            runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
+            runCatching { dir.deleteRecursively(); cfg.delete(); log.delete() }
+        }
+    }
+
+    private fun awaitProbeSocket(handle: Int, socket: File): Boolean {
+        if (handle <= 0) return false
+        repeat(40) {
+            if (!Native.isRunning(handle)) return false
+            if (socket.exists()) return true
+            Thread.sleep(150)
+        }
+        return false
+    }
+
+    private fun measureAuto(ctx: Context, sv: Server, fast: Boolean, url: String, strategy: Int) {
+        if (!current(sv)) return
+        val plan = AutoStore.get(ctx, sv.link)
+        fun stillCurrent() = current(sv) && AutoStore.get(ctx, sv.link) === plan
+        fun publish(r: HeadResult, measured: Boolean = false) {
+            if (!stillCurrent()) return
+            AppState.pingNotes[sv.id] = r.note
+            AppState.pings[sv.id] = r.ms
+            if (measured && r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms)
+        }
+        if (plan == null) { publish(HeadResult(-1, "конфигурация авто-сервера не найдена")); return }
+        var dir: File? = null
+        var pid = 0
+        try {
+            val ips = AutoSub.resolveAll(AutoSub.domains(plan), 8000) { host -> resolve(host) }
+            val pinned = AutoSub.pinAddresses(plan) { ips[it] }
+            if (pinned == null) { publish(HeadResult(-1, "адрес не найден")); return }
+            if (!stillCurrent()) return
+            val work = java.nio.file.Files.createTempDirectory(ctx.filesDir.toPath(), "pa-").toFile()
+            dir = work
+            val socket = File(work, "p.sock")
+            val cfg = File(work, "config.json").apply {
+                writeText(ConfigBuilder.buildAutoProbe(pinned, socket.absolutePath, strategy))
+            }
+            val log = File(work, "xray.log").apply { writeText("") }
+            pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+            if (!awaitProbeSocket(pid, socket)) {
+                publish(HeadResult(-1, "проверка не запустилась")); return
+            }
+            publish(HeadProbe.head(url, connector(socket.absolutePath), if (fast) 3500 else 8000, !fast), measured = true)
+        } catch (_: Exception) {
+            publish(HeadResult(-1, "проверка не запустилась"))
+        } finally {
+            runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
+            runCatching { dir?.deleteRecursively() }
         }
     }
 

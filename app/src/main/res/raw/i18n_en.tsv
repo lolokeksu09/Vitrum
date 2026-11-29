@@ -1333,3 +1333,6 @@ S	Расход данных, приложения и лимиты	Data usage, ap
 S	Тест скорости, проверка сервера, журнал Xray	Speed test, server checks, Xray log
 S	Очистить историю замеров?	Clear measurement history?
 S	Рейтинг серверов будет рассчитываться заново. Серверы и подписки останутся.	Server ratings will be calculated again. Servers and subscriptions will remain.
+S	Авто-серверы: замер HEAD для всего списка	Auto servers: HEAD measurement for the entire list
+S	Если в списке есть авто-серверы, для сопоставимости используется HEAD для всего списка.	When auto servers are present, HEAD is used for the entire list to keep results comparable.
+S	конфигурация авто-сервера не найдена	Auto server configuration not found

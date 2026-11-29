@@ -27,6 +27,12 @@ internal object ProbeWorkers {
     }
 }
 
+/** Auto plans have no single host/port; use one comparable HTTP method for a mixed catalog. */
+internal object CatalogPingPolicy {
+    fun effectiveMode(requested: Int, hasAuto: Boolean): Int =
+        if (hasAuto && requested in 0..1) 2 else requested
+}
+
 /** Exclusive reservation shared by foreground and background server measurements. */
 internal class ProbeLease {
     private val active = AtomicBoolean(false)

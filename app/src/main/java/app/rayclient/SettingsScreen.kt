@@ -655,6 +655,8 @@ internal fun MainActivity.SettingsNetwork() {
                 Text(listOf(I18n.tr("Соединение с портом сервера. Быстро, но не доказывает, что прокси работает."), I18n.tr("Классический ICMP-ping: часть серверов на него молчит."),
                     I18n.tr("Реальный запрос через каждый сервер. Подключаться к VPN не нужно."), I18n.tr("Запрос через уже работающий туннель, только для подключённого сервера."))[ui.pingMode],
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (ui.pingMode in 0..1) Text(I18n.tr("Если в списке есть авто-серверы, для сопоставимости используется HEAD для всего списка."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ui.pingMode >= 2) OutlinedTextField(ui.pingUrl, { model.setPingUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес проверки (только http://)")) })
                 if (ui.pingMode == 1) Text(I18n.tr("Время берётся из системной команды ping. Если прошивка не даёт приложению её запустить, она выполнится через root (нужны «Root-функции»); иначе останется проверка попроще."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
