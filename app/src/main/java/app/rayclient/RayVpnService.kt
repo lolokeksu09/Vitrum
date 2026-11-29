@@ -81,22 +81,31 @@ class RayVpnService : VpnService() {
     private lateinit var exe: String
     private lateinit var cfgPath: String
     private lateinit var logFile: File
+    @Volatile private var lastStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AppState.init(this)
+        synchronized(pidLock) { lastStartId = startId }
         when (intent?.action) {
             // «android.net.VpnService» приходит, когда систему просят поднять «Постоянный VPN» (Always-on)
             ACTION_START, "android.net.VpnService" -> {
-                if (AppState.frozen) { stopSelf(startId); return START_NOT_STICKY }
+                if (AppState.frozen) {
+                    synchronized(pidLock) { if (pfd == null && pid <= 0 && !busy) stopSelf(startId) }
+                    return START_NOT_STICKY
+                }
                 val g = advanceSession()
-                pendingSwitchId = null; pendingSwitchManual = true; switching = false
-                ConnectionEvidence.invalidate()
-                VpnEventHistory.record(VpnEventType.START_REQUEST)
+                sessions.commit(g) {
+                    pendingSwitchId = null; pendingSwitchManual = true; switching = false
+                    netChanged = false
+                    ConnectionEvidence.invalidate()
+                    VpnEventHistory.record(VpnEventType.START_REQUEST)
+                }
                 if (goForeground("Подключение…")) Thread({ start(g) }, "VitrumVpnStart-$g").start()
                 else VpnEventHistory.record(VpnEventType.START_FAILED)
             }
             ACTION_SWITCH -> {
                 val target = intent.getStringExtra(EXTRA_SWITCH_SERVER_ID)
+                synchronized(pidLock) {
                 if (ManualSwitchEpoch.mayRequest(connected, busy || switching, blocked,
                         pfd != null, pid, AppState.selectedId, target,
                         AppState.servers.any { it.id == target })) {
@@ -108,10 +117,26 @@ class RayVpnService : VpnService() {
                     state = "Переключение сервера…"
                     updateNotification(state)
                 }
+                }
             }
             // Отключение в фоне: остановка Xray ждёт до 300 мс, раньше это подвешивало интерфейс. Под тем же замком, что и start(),
             // поэтому не пересекается с идущим подключением; если после «Отключить» уже нажали «Подключить», ничего не делаем.
-            ACTION_STOP -> { val g = advanceSession(); pendingSwitchId = null; pendingSwitchManual = true; switching = false; ConnectionEvidence.invalidate(); VpnEventHistory.record(VpnEventType.STOP_REQUEST); Thread { synchronized(this) { if (g == gen) { stop(true); XrayOrphans.kill(xrayPath(this)); stopForegroundAndSelf() } } }.start() }
+            ACTION_STOP -> {
+                val g = advanceSession()
+                sessions.commit(g) {
+                    pendingSwitchId = null; pendingSwitchManual = true; switching = false
+                    ConnectionEvidence.invalidate()
+                    VpnEventHistory.record(VpnEventType.STOP_REQUEST)
+                }
+                Thread({
+                    synchronized(this) {
+                        if (stop(g, true)) sessions.commit(g) {
+                            XrayOrphans.kill(xrayPath(this))
+                            stopForegroundAndSelf()
+                        }
+                    }
+                }, "VitrumVpnStop-$g").start()
+            }
         }
         return START_NOT_STICKY
     }
@@ -152,7 +177,7 @@ class RayVpnService : VpnService() {
 
     private fun stopForegroundAndSelf() {
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
-        stopSelf()
+        stopSelf(lastStartId)
     }
 
     private fun hasNetwork(): Boolean = runCatching {
@@ -182,7 +207,8 @@ class RayVpnService : VpnService() {
             updateNotification("Kill switch: трафик заблокирован"); tileRefresh()
             return
         }
-        stop(false); state = "Ошибка: $text"
+        if (!stop(g, false)) return
+        state = "Ошибка: $text"
         updateNotification("Ошибка: $text")
         stopForegroundAndSelf()
         }
@@ -190,7 +216,7 @@ class RayVpnService : VpnService() {
 
     /** Конфигурация с ключами сервера: файл только для приложения, удаляется при отключении. */
     private fun writeConfig(text: String): String = File(filesDir, "config.json").apply {
-        delete(); createNewFile(); setReadable(false, false); setReadable(true, true); setWritable(false, false); setWritable(true, true); writeText(text)
+        SafeFileReplace.write(this, text.toByteArray(Charsets.UTF_8))
     }.absolutePath
 
     /** Замок на смену pid: `watch` не должен запускать Xray после остановки или нового подключения (иначе два Xray на одном туннеле). */
@@ -211,13 +237,14 @@ class RayVpnService : VpnService() {
     }
 
     /** Detach only the process of the active generation; a stale watcher cannot retire a new PID. */
-    private fun retireProcess(g: Int): Boolean {
-        val old = synchronized(pidLock) {
-            if (g != gen || pfd == null) return false
-            pid.also { pid = 0 }
-        }
+    private fun retireProcess(g: Int): Boolean = synchronized(pidLock) {
+        if (g != gen || pfd == null) return false
+        val old = pid
+        // Do not publish a detached handle until termination has completed.
+        // A newer start must not reuse config/socket/TUN while the old child is being stopped.
         Native.stop(old)
-        return true
+        pid = 0
+        true
     }
 
     private fun clearDeadProcess(g: Int, checked: Int): Boolean {
@@ -316,10 +343,12 @@ class RayVpnService : VpnService() {
     private fun registerNet() {
         runCatching {
             val c = getSystemService(ConnectivityManager::class.java); cm = c
+            val owner = gen
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     // Ignore a queued callback belonging to an unregistered/obsolete listener.
-                    if (netCb !== this) return
+                    synchronized(pidLock) {
+                    if (gen != owner || netCb !== this) return
                     val change = NetworkEvidencePolicy.available(
                         networkEvidence, network, connected, AppState.reconnectNet
                     )
@@ -329,10 +358,12 @@ class RayVpnService : VpnService() {
                         VpnEventHistory.record(VpnEventType.NETWORK_AVAILABLE)
                     }
                     if (change.reconnect) netChanged = true
+                    }
                 }
 
                 override fun onLost(network: Network) {
-                    if (netCb !== this) return
+                    synchronized(pidLock) {
+                    if (gen != owner || netCb !== this) return
                     val change = NetworkEvidencePolicy.lost(networkEvidence, network, connected)
                     networkEvidence = change.state
                     // A successful HTTP probe before network loss does not verify access now.
@@ -340,6 +371,7 @@ class RayVpnService : VpnService() {
                     if (change.invalidateProof) {
                         ConnectionEvidence.invalidate()
                         VpnEventHistory.record(VpnEventType.NETWORK_LOST)
+                    }
                     }
                 }
             }
@@ -360,14 +392,19 @@ class RayVpnService : VpnService() {
         if (!VpnStartEpoch.canProceed(g, gen)) return
         // Kill switch: старый туннель не закрываем, пока не открыт новый, иначе сбой DNS или «не выбран сервер» до establish() выпустил бы трафик мимо VPN
         val oldTun = if (AppState.killSwitchEffective()) pfd else null
-        stop(false, keepTun = oldTun != null); busy = true; state = "Подключение…"; logTail = ""; hint = ""
-        logFile = File(filesDir, "xray.log").apply { writeText("") }
+        if (!sessions.commit(g) {
+            if (!stop(g, false, keepTun = oldTun != null)) throw ObsoleteVpnSession()
+            busy = true; state = "Подключение…"; logTail = ""; hint = ""
+            logFile = File(filesDir, "xray.log").apply { writeText("") }
+        }) return
         try {
             val sv = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return fail(g, "не выбран сервер")
             val parsed = try { prepare(g, sv) } catch (e: java.net.UnknownHostException) { return fail(g, "не удалось найти адрес сервера") }
-            exe = xrayPath(this)
-            // Xray от прошлого запуска приложения (оно было убито системой) не должен остаться рядом с новым
-            XrayOrphans.kill(exe)
+            if (!sessions.commit(g) {
+                exe = xrayPath(this)
+                // Only the current generation may clean up abandoned children.
+                XrayOrphans.kill(exe)
+            }) return
 
             val b = Builder().setSession(parsed.name).setMtu(TunParams.orDefault(AppState.mtu))
                 .addAddress("172.19.0.1", 30).addAddress("fdfe:dcba:9876::1", 126)
@@ -448,11 +485,7 @@ class RayVpnService : VpnService() {
         }
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
 
-        val oldPid = synchronized(pidLock) {
-            if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-            pid.also { pid = 0 }
-        }
-        Native.stop(oldPid)
+        if (!retireProcess(g)) return null
         Thread.sleep(300)
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
         if (!relaunch(g, recoverableFailure = true))
@@ -482,13 +515,13 @@ class RayVpnService : VpnService() {
             since = maxOf(System.currentTimeMillis(), previousSession + 1)
             connected = true; busy = false; blocked = false; switching = false; hint = ""
             state = "Подключено: ${target.name}"
-        }
         if (pendingSwitchManual) NetworkServerAutomation.noteManualSelection(this)
         VpnEventHistory.record(VpnEventType.SWITCHED)
         if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log"))
         else { ConnLog.stopReader(); ConnLog.clear() }
         updateNotification(state); tileRefresh()
         AppState.message = "Переключено на ${target.name}"
+        }
         return target.name
     }
 
@@ -500,11 +533,7 @@ class RayVpnService : VpnService() {
             return null
         }
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        val oldPid = synchronized(pidLock) {
-            if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-            pid.also { pid = 0 }
-        }
-        Native.stop(oldPid)
+        if (!retireProcess(g)) return null
         Thread.sleep(300)
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
         if (!relaunch(g, recoverableFailure = true)) {
@@ -536,12 +565,12 @@ class RayVpnService : VpnService() {
             connected = true; busy = false; blocked = false; switching = false
             state = "Подключено: ${previous.name}"
             hint = "Не удалось переключиться: $why"
-        }
         VpnEventHistory.record(VpnEventType.SWITCH_RESTORED)
         if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log"))
         else { ConnLog.stopReader(); ConnLog.clear() }
         updateNotification(state); tileRefresh()
         AppState.message = "Не удалось переключиться. Восстановлен ${previous.name}"
+        }
         return previous.name
     }
 
@@ -584,9 +613,11 @@ class RayVpnService : VpnService() {
         var restarts = 0; var lastStart = System.currentTimeMillis(); var lastCheck = lastStart
         val wd = Failover.Watch()
         while (g == gen && pid > 0) {
-            val requested = pendingSwitchId
+            val requested = synchronized(pidLock) {
+                if (g != gen) return
+                pendingSwitchId.also { pendingSwitchId = null }
+            }
             if (requested != null) {
-                pendingSwitchId = null
                 if (!switching) continue
                 val nextName = manualSwitch(g, requested)
                 if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null) || nextName == null) return
@@ -595,8 +626,12 @@ class RayVpnService : VpnService() {
                 wd.reset()
                 continue
             }
-            if (reloadRequested) {
-                reloadRequested = false; wd.reset()
+            val reload = synchronized(pidLock) {
+                if (g != gen) return
+                reloadRequested.also { if (it) reloadRequested = false }
+            }
+            if (reload) {
+                wd.reset()
                 val cur = AppState.servers.firstOrNull { it.id == AppState.selectedId }
                 val prepared = cur != null && runCatching { prepare(g, cur) }.isSuccess
                 // prepare() may block in DNS resolution while STOP or a newer START runs.
@@ -605,17 +640,23 @@ class RayVpnService : VpnService() {
                     if (!beginXrayRestart(g) || !retireProcess(g)) return
                     Thread.sleep(300)
                     if (g != gen || pfd == null) return
-                    if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log")) else { ConnLog.stopReader(); ConnLog.clear() }
+                    if (!sessions.commit(g) {
+                        if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log")) else { ConnLog.stopReader(); ConnLog.clear() }
+                    }) return
                     if (!relaunch(g)) return
                     Thread.sleep(1500); lastStart = System.currentTimeMillis()
                     if (!confirmRelaunch(g, cur.name)) return
                 }
                 continue
             }
-            if (netChanged) {
-                netChanged = false; wd.reset()
+            val changed = synchronized(pidLock) {
+                if (g != gen) return
+                netChanged.also { if (it) netChanged = false }
+            }
+            if (changed) {
+                wd.reset()
                 if (!beginXrayRestart(g)) return
-                state = "Смена сети…"; updateNotification(state)
+                if (!sessions.commit(g) { state = "Смена сети…"; updateNotification(state) }) return
                 if (!retireProcess(g)) return
                 Thread.sleep(300)
                 if (g != gen || pfd == null) return
@@ -634,15 +675,17 @@ class RayVpnService : VpnService() {
             if (processDecision == WatchProcessDecision.RUNNING) {
                 val raw = runCatching { LogTail.read(logFile) }.getOrDefault("")
                 if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
-                logTail = raw.takeLast(1500)
-                hint = if (listOf("i/o timeout", "connection refused", "REALITY", "no such host").any { it in raw.takeLast(800) }) friendly(raw.takeLast(800)) else ""
+                if (!sessions.commit(g) {
+                    logTail = raw.takeLast(1500)
+                    hint = if (listOf("i/o timeout", "connection refused", "REALITY", "no such host").any { it in raw.takeLast(800) }) friendly(raw.takeLast(800)) else ""
+                }) return
                 val now = System.currentTimeMillis()
                 if (now - lastStart > 60_000) restarts = 0
                 if (connected && HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, now - lastStart)) {
                     // Hysteria2 по таймеру: Xray перезапускается, туннель остаётся открытым
                     wd.reset()
                     if (!beginXrayRestart(g)) return
-                    state = "Перезапуск Xray (Hysteria2)…"; updateNotification(state)
+                    if (!sessions.commit(g) { state = "Перезапуск Xray (Hysteria2)…"; updateNotification(state) }) return
                     if (!retireProcess(g)) return
                     Thread.sleep(300)
                     if (g != gen || pfd == null) return
@@ -674,8 +717,8 @@ class RayVpnService : VpnService() {
             } else {
                 if (processDecision == WatchProcessDecision.FAILED) { if (clearDeadProcess(g, checkedPid)) fail(g, "xray остановился", withLog = true); return }   // only current watcher can fail its session
                 if (!beginXrayRestart(g)) return
-                restarts++; state = "Переподключение ($restarts/3)…"
-                updateNotification(state)
+                restarts++
+                if (!sessions.commit(g) { state = "Переподключение ($restarts/3)…"; updateNotification(state) }) return
                 Thread.sleep(restarts * 1000L)
                 if (g != gen || pfd == null) return
                 if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return
@@ -733,9 +776,11 @@ class RayVpnService : VpnService() {
         }
         val previousSession = since
         // Also routes unexpected watcher exceptions through the TUN-preserving failure path.
-        switching = true
-        ConnectionEvidence.invalidate()
-        state = "Сервер не отвечает, ищу другой…"; updateNotification(state)
+        if (!sessions.commit(g) {
+            switching = true
+            ConnectionEvidence.invalidate()
+            state = "Сервер не отвечает, ищу другой…"; updateNotification(state)
+        }) return false
         val result = FailoverRecovery.run(previous, cands, current) { attemptFailoverServer(g, it) }
         if (!current() || result.outcome == RecoveryOutcome.CANCELLED) return false
         val chosen = result.server
@@ -756,13 +801,13 @@ class RayVpnService : VpnService() {
             hint = if (result.outcome == RecoveryOutcome.RESTORED) "Автопереключение не удалось: прежний сервер восстановлен" else ""
             VpnEventHistory.record(if (result.outcome == RecoveryOutcome.RESTORED)
                 VpnEventType.AUTO_SWITCH_RESTORED else VpnEventType.AUTO_SWITCHED)
-        }
         if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log"))
         else { ConnLog.stopReader(); ConnLog.clear() }
         updateNotification(state); tileRefresh()
         AppState.message = if (result.outcome == RecoveryOutcome.RESTORED)
             "Автопереключение не удалось: прежний сервер восстановлен"
             else "Сервер не отвечал. Переключился на ${chosen.name}"
+        }
         return true
     }
 
@@ -802,30 +847,36 @@ class RayVpnService : VpnService() {
             val r = TrafficStats.getUidRxBytes(uid); val x = TrafficStats.getUidTxBytes(uid); val now = System.nanoTime()
             val sec = ((now - t) / 1e9).coerceAtLeast(0.2)
             val d = ((r - lr).coerceAtLeast(0) / sec).toLong(); val u = ((x - lt).coerceAtLeast(0) / sec).toLong()
-            if (!sessions.commit(g) { Speed.add(d, u, (r - r0) + (x - t0)) }) return
+            if (!sessions.commit(g) {
+                Speed.add(d, u, (r - r0) + (x - t0))
+                if (lr >= 0 && lt >= 0 && r >= 0 && x >= 0) TrafficLog.add(TrafficLog.today(), (r - lr).coerceAtLeast(0), (x - lt).coerceAtLeast(0), mobile)
+            }) return
             // «Показывать скорость в уведомлении» (по умолчанию выключено): раз в секунду, только пока подключено
-            if (AppState.notifSpeed && connected && state.startsWith("Подключено")) updateNotification("$state · ↓ ${speed(d)} ↑ ${speed(u)}")
-            // трафик по дням: приращения счётчика за этот шаг (на запись на диск раз в минуту и при остановке)
-            if (lr >= 0 && lt >= 0 && r >= 0 && x >= 0) TrafficLog.add(TrafficLog.today(), (r - lr).coerceAtLeast(0), (x - lt).coerceAtLeast(0), mobile)   // -1: система не отдаёт счётчик
+            if (!sessions.commit(g) {
+                if (AppState.notifSpeed && connected && state.startsWith("Подключено")) updateNotification("$state · ↓ ${speed(d)} ↑ ${speed(u)}")
+            }) return
             if (System.currentTimeMillis() - lastSave > 60_000) { lastSave = System.currentTimeMillis(); TrafficLog.save(this); TrafficLimit.check(this) }
             lr = r; lt = x; t = now
         }
-        } finally { TrafficLog.save(this) }
+        } finally { sessions.commit(g) { TrafficLog.save(this) } }
     }
 
     /** [keepTun]: туннель остаётся открытым (kill switch при переподключении); закрыть его должен тот, кто открыл новый или решил отключиться. */
-    private fun stop(user: Boolean, keepTun: Boolean = false) {
+    private fun stop(g: Int, user: Boolean, keepTun: Boolean = false): Boolean = sessions.commit(g) {
         ConnectionEvidence.invalidate()
-        val p = synchronized(pidLock) { pid.also { pid = 0 } }
+        val p = pid
         Native.stop(p)
+        pid = 0
         unregisterNet()
         ConnLog.stopReader(); ConnLog.clear(); runCatching { File(filesDir, "access.log").delete() }
         runCatching { Health.save(this) }
         runCatching { File(filesDir, "config.json").delete() }   // в конфигурации ключи сервера
-        if (!keepTun) synchronized(pidLock) { runCatching { pfd?.close() }; pfd = null }
+        if (!keepTun) { runCatching { pfd?.close() }; pfd = null }
         connected = false; busy = false; blocked = false; switching = false; pendingSwitchId = null; hint = ""; since = 0L; Pinger.probePath = ""; Speed.reset()
         AppState.myIp = ""
         AppState.gameLive = null
+        netChanged = false
+        TrafficLog.save(this)
         if (!keepTun) { alwaysOn = null; lockdown = null }   // системные настройки могли измениться; до следующего подключения Shield не должен считать их проверенными
         if (user) {
             state = "Отключено"
@@ -834,6 +885,14 @@ class RayVpnService : VpnService() {
         tileRefresh()
     }
 
-    override fun onRevoke() { advanceSession(); stop(true); stopForegroundAndSelf(); super.onRevoke() }
-    override fun onDestroy() { advanceSession(); stop(false); super.onDestroy() }
+    override fun onRevoke() {
+        val g = advanceSession()
+        if (stop(g, true)) sessions.commit(g) { stopForegroundAndSelf() }
+        super.onRevoke()
+    }
+    override fun onDestroy() {
+        val g = advanceSession()
+        stop(g, false)
+        super.onDestroy()
+    }
 }

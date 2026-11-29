@@ -11,6 +11,7 @@ internal class ProcessOwnership(
     private val scheduleReap: (() -> Boolean) -> Unit
 ) {
     private val children = HashMap<Int, Int>()
+    private val retired = HashMap<Int, Int>()
     private var next = 1
 
     @Synchronized fun start(spawn: () -> Int): Int {
@@ -18,6 +19,7 @@ internal class ProcessOwnership(
         val pid = spawn()
         if (pid <= 0) return -1
         val handle = next++
+        retired.remove(pid) // A recycled PID now belongs to this new handle.
         children[handle] = pid
         return handle
     }
@@ -34,12 +36,19 @@ internal class ProcessOwnership(
         if (!alive(pid)) return
         kill(pid)
         if (!alive(pid)) return
-        scheduleReap { reap(pid) }
+        retired[pid] = handle
+        var attempts = 0
+        try {
+            scheduleReap { reap(pid, handle, ++attempts >= 40) }
+        } catch (_: Exception) {
+            if (retired[pid] == handle) retired.remove(pid)
+        }
     }
 
-    @Synchronized private fun reap(pid: Int): Boolean {
-        // A previously retired PID may already belong to a newer child.
-        if (pid in children.values) return false
-        return alive(pid)
+    @Synchronized private fun reap(pid: Int, handle: Int, lastAttempt: Boolean): Boolean {
+        if (retired[pid] != handle) return false
+        val stillAlive = alive(pid)
+        if (!stillAlive || lastAttempt) retired.remove(pid)
+        return stillAlive && !lastAttempt
     }
 }
