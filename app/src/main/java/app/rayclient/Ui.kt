@@ -115,8 +115,8 @@ fun Tag(text: String, color: Color) = Box(Modifier.clip(RoundedCornerShape(6.dp)
 fun GroupTitle(text: String, help: String? = null) {
     var show by remember { mutableStateOf(false) }
     // Text-first section header: hierarchy from typography, not all-caps decoration.
-    Row(Modifier.padding(start = 4.dp, top = 18.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(I18n.tr(text), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(I18n.tr(text), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (help != null) IconButton({ show = true }, Modifier.size(48.dp)) { Icon(RayIcons.Info, I18n.tr("Что это?"), Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (show && help != null) RayInfoDialog(
@@ -144,23 +144,24 @@ fun RaySwitch(value: Boolean, onChange: ((Boolean) -> Unit)?) = Switch(value, on
 /** Строка-переключатель. Длинное пояснение свёрнуто до трёх строк, «Подробнее» раскрывает его. Для экранного диктора строка — переключатель. */
 @Composable
 fun SwitchRow(title: String, desc: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    var overflow by remember { mutableStateOf(false) }
+    var expanded by remember(title, desc) { mutableStateOf(false) }
+    var overflow by remember(title, desc) { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    Row(Modifier.fillMaxWidth().toggleable(value, role = Role.Switch, onValueChange = { haptic.tap(HapticFeedbackType.TextHandleMove); onChange(it) }).padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 14.dp)) {
-            Text(I18n.tr(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            if (desc.isNotEmpty()) {
-                Text(I18n.tr(desc), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value, role = Role.Switch, onValueChange = { haptic.tap(HapticFeedbackType.TextHandleMove); onChange(it) }).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(I18n.tr(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                if (desc.isNotEmpty()) Text(I18n.tr(desc), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow })
-                if (overflow || expanded) Text(I18n.tr(if (expanded) "Свернуть" else "Подробнее"),
-                    Modifier.padding(top = 4.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 2.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
+            RaySwitch(value, null)
         }
-        RaySwitch(value, null)
+        // Separate semantic and touch target: expanding text never toggles a setting.
+        if (desc.isNotEmpty() && (overflow || expanded)) TextButton({ expanded = !expanded }, Modifier.padding(start = 8.dp).heightIn(min = 48.dp)) {
+            Text(I18n.tr(if (expanded) "Свернуть" else "Подробнее"))
+        }
     }
 }
 
@@ -170,6 +171,20 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(10.dp)
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f && options.size > 2) {
+        Column(modifier.fillMaxWidth().selectableGroup().clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
+            options.forEachIndexed { index, label ->
+                val checked = index == selected
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(if (checked) scheme.secondaryContainer else Color.Transparent)
+                    .selectable(checked, role = Role.RadioButton) { if (!checked) { haptic.tap(HapticFeedbackType.TextHandleMove); onSelect(index) } }
+                    .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (checked) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
+                    if (checked) Icon(RayIcons.Check, null, Modifier.size(18.dp), tint = scheme.onSecondaryContainer)
+                }
+            }
+        }
+        return
+    }
     Row(modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min)
         .clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
         options.forEachIndexed { i, title ->
