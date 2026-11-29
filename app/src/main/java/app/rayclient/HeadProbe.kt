@@ -69,8 +69,11 @@ object HeadProbe {
     /** Серверы с одним IP (у «мостов» он общий) проверяются по очереди, остальные группы параллельно. */
     fun runAll(ips: List<String>, connectors: List<Connector>, url: String, workers: Int = 6, timeout: Int = 8000, retry: Boolean = true, onResult: (Int, HeadResult) -> Unit) {
         val groups = ips.indices.groupBy { ips[it] }.values.toList()
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(workers)
-        try { pool.invokeAll(groups.map { g -> java.util.concurrent.Callable { g.forEach { i -> onResult(i, head(url, connectors[i], timeout, retry)) } } }) }
-        finally { pool.shutdown() }
+        require(ips.size == connectors.size)
+        ProbeWorkers.forEach(groups, workers) { group ->
+            group.forEach { i ->
+                if (!Thread.currentThread().isInterrupted) onResult(i, head(url, connectors[i], timeout, retry))
+            }
+        }
     }
 }

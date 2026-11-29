@@ -61,6 +61,26 @@ internal interface HomeRepository {
 
 /** One bridge to the existing VPN service, preferences and monitoring stores. */
 internal object LegacyHomeRepository : HomeRepository {
+    private var healthCacheKey: Triple<String?, Int, Long>? = null
+    private var cachedUptime: Double? = null
+    private var trafficCacheKey: Pair<Long, String>? = null
+    private var cachedToday = 0L
+    @Synchronized private fun uptime(link: String?, version: Int): Double? {
+        val key = Triple(link, version, System.currentTimeMillis() / 60_000L)
+        if (key != healthCacheKey) {
+            cachedUptime = link?.let { Health.stats(it)?.takeIf { stat -> stat.n >= 3 }?.uptime }
+            healthCacheKey = key
+        }
+        return cachedUptime
+    }
+    @Synchronized private fun today(tick: Long): Long {
+        val key = tick to TrafficLog.today()
+        if (key != trafficCacheKey) {
+            cachedToday = TrafficLog.lastDays(1).let { it.first + it.second }
+            trafficCacheKey = key
+        }
+        return cachedToday
+    }
     private fun connection() = HomeConnection(RayVpnService.connected, RayVpnService.busy,
         RayVpnService.blocked, RayVpnService.switching, AppState.quickBusy, RayVpnService.since,
         AppState.selectedId, ConnectionEvidence.token, Pinger.probePath)
@@ -68,10 +88,10 @@ internal object LegacyHomeRepository : HomeRepository {
     override fun current(): HomeSource {
         val link = connection()
         val selected = AppState.servers.firstOrNull { it.id == link.selectedId }
-        val health = HealthUi.version.let { selected?.let { s -> Health.stats(s.link) } }
-        val today = TrafficLog.tick.let { TrafficLog.lastDays(1).let { p -> p.first + p.second } }
+        val health = uptime(selected?.link, HealthUi.version)
+        val today = today(TrafficLog.tick)
         return HomeSource(link, RayVpnService.state, RayVpnService.hint, selected, AppState.servers.isNotEmpty(),
-            health?.takeIf { it.n >= 3 }?.uptime, AppState.killSwitchEffective(), AppState.gameMode,
+            health, AppState.killSwitchEffective(), AppState.gameMode,
             AppState.gameLive?.avg, AppState.myIp, Speed.down.toList(), Speed.up.toList(), Speed.total, today,
             ConnectionEvidence.snapshot)
     }

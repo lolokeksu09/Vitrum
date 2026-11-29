@@ -15,7 +15,10 @@ internal fun stopNativeProcessIfStarted(pid: Int, stop: (Int) -> Unit) {
 object Pinger {
     /** Путь сокета служебного входа основного Xray (пусто, пока нет подключения). */
     @Volatile var probePath = ""
-    @Volatile private var running = false
+    private val lease = ProbeLease()
+    private fun acquire(): Boolean = !AppState.frozen && !Demo.active && lease.acquire()
+    private fun release() = lease.release()
+    private fun current(sv: Server): Boolean = !AppState.frozen && AppState.servers.any { it.id == sv.id && it.link == sv.link }
 
     fun connector(path: String) = Connector { t -> LocalConn(path, t) }
 
@@ -23,8 +26,10 @@ object Pinger {
 
     /** «Через сам сервер» в фоновом потоке. */
     fun viaServers(list: List<Server> = AppState.servers.toList(), fast: Boolean = false, onDone: ((String?) -> Unit)? = null) {
-        if (running) { onDone?.invoke(null); return }
-        Thread { runBatch(list, fast, onDone) }.start()
+        if (!acquire()) { onDone?.invoke(null); return }
+        AppState.pingBusy = true
+        try { Thread { runBatchAcquired(list, fast, onDone) }.start() }
+        catch (_: Exception) { AppState.pingBusy = false; release(); onDone?.invoke(null) }
     }
 
     /**
@@ -32,14 +37,19 @@ object Pinger {
      * Каждый результат пишется в историю (рейтинг стабильности). onDone получает id лучшего сервера по рейтингу или null.
      */
     fun runBatch(list0: List<Server>, fast: Boolean, onDone: ((String?) -> Unit)? = null) {
-        val list = list0.filter { !AutoSub.isAuto(it.link) }   // у авто-серверов нет одной ссылки: их выбирает балансировщик
-        synchronized(this) { if (running) { onDone?.invoke(null); return }; running = true }
-        val ctx = AppState.context()
-        list.forEach { AppState.pings[it.id] = -2; AppState.pingNotes.remove(it.id) }
+        if (!acquire()) { onDone?.invoke(null); return }
         AppState.pingBusy = true
+        runBatchAcquired(list0, fast, onDone)
+    }
+
+    private fun runBatchAcquired(list0: List<Server>, fast: Boolean, onDone: ((String?) -> Unit)?) {
+        val list = list0.filter { !AutoSub.isAuto(it.link) && current(it) }
+        val ctx = AppState.context()
         var pid = 0
-        val dir = File(ctx.filesDir, "probe-ping").apply { deleteRecursively(); mkdirs() }
+        val dir = File(ctx.filesDir, "probe-ping")
         try {
+            dir.deleteRecursively(); dir.mkdirs()
+            list.forEach { AppState.pings[it.id] = -2; AppState.pingNotes.remove(it.id) }
             val items = list.mapNotNull { sv ->
                 runCatching { val p = Links.parse(sv.link); Triple(sv.id, p, resolve(p.host)) }
                     .getOrNull().also { if (it == null) { AppState.pingNotes[sv.id] = "адрес не найден"; AppState.pings[sv.id] = -1 } }
@@ -54,23 +64,35 @@ object Pinger {
             if (!up) { items.forEach { AppState.pingNotes[it.first] = "проверка не запустилась"; AppState.pings[it.first] = -1 }; AppState.message = "Не удалось запустить проверку"; return }
             val byId = list.associateBy { it.id }
             HeadProbe.runAll(items.map { it.third }, paths.map { connector(it) }, AppState.pingUrl, AppState.pingWorkers(6), if (fast) 3500 else 8000, !fast) { i, r ->
+                val measured = byId[items[i].first] ?: return@runAll
+                if (!current(measured)) return@runAll
                 AppState.pingNotes[items[i].first] = if (items[i].second.proto == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
                 AppState.pings[items[i].first] = r.ms
                 // сбой самого служебного сокета не считается сбоем сервера
-                if (r.note != HeadProbe.PROXY_UNAVAILABLE) byId[items[i].first]?.let { Health.add(it.link, r.ms >= 0, r.ms) }
+                if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(measured.link, r.ms >= 0, r.ms)
             }
+        } catch (_: Exception) {
+            AppState.message = "Не удалось запустить проверку"
         } finally {
-            stopNativeProcessIfStarted(pid) { Native.stop(it) }
+            runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
             runCatching { dir.deleteRecursively() }
             runCatching { File(ctx.filesDir, "ping-config.json").delete(); File(ctx.filesDir, "ping.log").delete() }
             runCatching { Health.save(ctx) }
-            running = false; AppState.pingBusy = false
-            onDone?.invoke(list.filter { (AppState.pings[it.id] ?: -1) > 0 }.maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id)
+            val best = list.filter { current(it) && (AppState.pings[it.id] ?: -1) > 0 }.maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
+            list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach { AppState.pings[it.id] = -1 }
+            AppState.pingBusy = false; release()
+            onDone?.invoke(best)
         }
     }
 
     /** Серверы-кандидаты для игрового теста: избранные, затем лучшие по рейтингу, не больше 10. */
-    fun gameCandidates(): List<Server> = AppState.servers.filter { !AutoSub.isAuto(it.link) }.sortedWith(compareByDescending<Server> { it.link in AppState.favs }.thenByDescending { Health.rank(it.link, AppState.pings[it.id]?.takeIf { p -> p > 0 }) }).take(10)
+    fun gameCandidates(): List<Server> {
+        val servers = AppState.servers.toList().filter { !AutoSub.isAuto(it.link) }
+        val favorites = AppState.favs.toSet()
+        val pings = AppState.pings.toMap()
+        return ProbeCandidateOrder.choose(servers, { it.link in favorites },
+            { Health.rank(it.link, pings[it.id]?.takeIf { p -> p > 0 }) }, 10)
+    }
 
     /**
      * Игровой тест: по каждому серверу 12 замеров по уже открытому туннелю (задержка, джиттер, потери). Результаты появляются по мере готовности.
@@ -78,8 +100,9 @@ object Pinger {
      */
     fun gameTest(list: List<Server> = gameCandidates()) {
         if (AppState.gameBusy) return
-        synchronized(this) { if (running) { AppState.message = "Подождите: идёт другой замер"; return }; running = true }
+        if (!acquire()) { AppState.message = "Подождите: идёт другой замер"; return }
         AppState.gameBusy = true; AppState.gameResults = emptyList()
+        val target = GameStats.parseTarget(AppState.gameTarget) ?: Target("cp.cloudflare.com", 80, "/generate_204")
         Thread {
             val ctx = AppState.context(); var pid = 0
             val dir = File(ctx.filesDir, "probe-game").apply { deleteRecursively(); mkdirs() }
@@ -93,21 +116,22 @@ object Pinger {
                 var up = false
                 repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
                 if (!up) { AppState.message = "Не удалось запустить тест"; return@Thread }
-                val target = GameStats.parseTarget(AppState.gameTarget) ?: Target("cp.cloudflare.com", 80, "/generate_204")
                 val rows = java.util.Collections.synchronizedList(mutableListOf<GameRow>())
                 val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
                 try {
                     pool.invokeAll(items.mapIndexed { i, it -> java.util.concurrent.Callable {
                         val row = GameStats.row(it.first.id, it.first.name, Series_.run(connector(paths[i]), target, 12, 2500))
-                        rows += row; AppState.gameResults = rows.sortedBy { r -> r.score }
-                        if (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0) Health.add(it.first.link, row.loss < 50, row.avg)
+                        if (current(it.first)) {
+                            synchronized(rows) { rows += row; AppState.gameResults = rows.sortedBy { r -> r.score } }
+                            if (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0) Health.add(it.first.link, row.loss < 50, row.avg)
+                        }
                     } })
                 } finally { pool.shutdown() }
             } finally {
-                stopNativeProcessIfStarted(pid) { Native.stop(it) }
+                runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
                 runCatching { dir.deleteRecursively() }; runCatching { Health.save(ctx) }
                 runCatching { File(ctx.filesDir, "game-config.json").delete(); File(ctx.filesDir, "game.log").delete() }
-                running = false; AppState.gameBusy = false
+                AppState.gameBusy = false; release()
             }
         }.start()
     }
@@ -118,7 +142,7 @@ object Pinger {
      */
     fun speedAll(url: String, list: List<Server> = gameCandidates()) {
         if (AppState.speedAllBusy) return
-        synchronized(this) { if (running) { AppState.message = "Подождите: идёт другой замер"; return }; running = true }
+        if (!acquire()) { AppState.message = "Подождите: идёт другой замер"; return }
         AppState.speedAllBusy = true; AppState.speedResults.clear()
         Thread {
             val ctx = AppState.context(); var pid = 0
@@ -133,33 +157,87 @@ object Pinger {
                 var up = false
                 repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
                 if (!up) { AppState.message = "Не удалось запустить проверку"; return@Thread }
-                items.forEachIndexed { i, it -> AppState.speedResults[it.first.id] = SpeedTest.measure(connector(paths[i]), url, SpeedTest.ALL_SECONDS, SpeedTest.ALL_MAX_BYTES) }
+                items.forEachIndexed { i, it ->
+                    if (current(it.first)) {
+                        val result = SpeedTest.measure(connector(paths[i]), url, SpeedTest.ALL_SECONDS, SpeedTest.ALL_MAX_BYTES)
+                        if (current(it.first)) AppState.speedResults[it.first.id] = result
+                    }
+                }
             } finally {
-                stopNativeProcessIfStarted(pid) { Native.stop(it) }
+                runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
                 runCatching { dir.deleteRecursively() }
                 runCatching { File(ctx.filesDir, "speed-config.json").delete(); File(ctx.filesDir, "speed.log").delete() }
-                running = false; AppState.speedAllBusy = false
+                AppState.speedAllBusy = false; release()
             }
         }.start()
     }
 
     /** «Через VPN»: замер идёт через уже работающий туннель, поэтому только для подключённого сервера. */
     fun viaVpn() {
-        if (!RayVpnService.connected || probePath.isEmpty()) { AppState.message = "Этот способ работает только при подключении к серверу"; return }
+        val path = probePath
+        if (!RayVpnService.connected || path.isEmpty()) { AppState.message = "Этот способ работает только при подключении к серверу"; return }
         val id = AppState.selectedId ?: return
+        val server = AppState.servers.firstOrNull { it.id == id } ?: return
+        val since = RayVpnService.since
+        val token = ConnectionEvidence.token
+        val url = AppState.pingUrl
+        if (!acquire()) return
+        AppState.pingBusy = true
         AppState.servers.forEach { AppState.pings.remove(it.id) }
         AppState.pings[id] = -2
-        Thread {
-            val r = HeadProbe.head(AppState.pingUrl, connector(probePath))
-            AppState.pingNotes[id] = r.note; AppState.pings[id] = r.ms
-        }.start()
+        try {
+            Thread {
+                try {
+                    val r = HeadProbe.head(url, connector(path))
+                    if (current(server) && AppState.selectedId == id && RayVpnService.connected &&
+                        RayVpnService.since == since && ConnectionEvidence.token == token && probePath == path) {
+                        AppState.pingNotes[id] = r.note; AppState.pings[id] = r.ms
+                    }
+                } finally {
+                    if (current(server) && AppState.pings[id] == -2) AppState.pings[id] = -1
+                    AppState.pingBusy = false; release()
+                }
+            }.start()
+        } catch (_: Exception) { AppState.pings[id] = -1; AppState.pingBusy = false; release() }
     }
+
+    fun directBatch(list: List<Server>, mode: Int, workers: Int, root: Boolean) {
+        if (!acquire()) return
+        AppState.pingBusy = true
+        val targets = list.filter { !it.isAuto && current(it) }
+        try {
+            Thread {
+                try {
+                    val rootReady by lazy { root && RootShell.available() }
+                    targets.forEach { AppState.pings[it.id] = -2; AppState.pingNotes.remove(it.id) }
+                    ProbeWorkers.forEach(targets, workers) { sv ->
+                        if (!current(sv)) return@forEach
+                        val result = runCatching {
+                            val parsed = Links.parse(sv.link)
+                            val addr = InetAddress.getByName(parsed.host)
+                            if (mode == 0) {
+                                val t0 = System.nanoTime()
+                                java.net.Socket().use { it.connect(java.net.InetSocketAddress(addr, parsed.port), 3000) }
+                                ((System.nanoTime() - t0) / 1_000_000).toInt()
+                            } else IcmpPing.ping(addr) { rootReady }.also { if (it < 0) error("нет ответа") }
+                        }.getOrDefault(-1)
+                        if (current(sv)) AppState.pings[sv.id] = result
+                    }
+                } finally {
+                    targets.filter { current(it) && AppState.pings[it.id] == -2 }.forEach { AppState.pings[it.id] = -1 }
+                    AppState.pingBusy = false; release()
+                }
+            }.start()
+        } catch (_: Exception) { AppState.pingBusy = false; release() }
+    }
+
 }
 
 class SubWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         AppState.init(applicationContext)
-        AppState.subs.toList().forEach { AppState.fetchSub(it) }
+        if (!AppState.autoUpd || AppState.frozen) return Result.success()
+        AppState.subs.toList().forEach { if (!isStopped && AppState.autoUpd && !AppState.frozen) AppState.fetchSub(it) }
         return Result.success()
     }
 }
@@ -168,7 +246,7 @@ class SubWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
 class MonitorWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         AppState.init(applicationContext)
-        if (!AppState.monitor || AppState.servers.isEmpty()) return Result.success()
+        if (isStopped || AppState.frozen || !AppState.monitor || AppState.servers.isEmpty()) return Result.success()
         Pinger.runBatch(AppState.servers.toList(), true)
         return Result.success()
     }
