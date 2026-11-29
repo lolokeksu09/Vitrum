@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,10 +72,8 @@ object Tone {
 @Composable
 fun RayButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, shape: Shape = MaterialTheme.shapes.medium, content: @Composable RowScope.() -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "btn")
     val fg = if (primary) Color.White else MaterialTheme.colorScheme.onSurface
-    Row(modifier.heightIn(min = 48.dp).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
+    Row(modifier.heightIn(min = 48.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }
         .clip(shape).background(if (primary) Tone.accentFill else Tone.fillStrong)
         .clickable(interactionSource = src, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = 18.dp, vertical = 12.dp),
@@ -99,9 +99,9 @@ fun RayChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Uni
     val bg by animateColorAsState(if (selected) Tone.selected else Tone.fill, label = "chipBg")
     val fg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val shape = RoundedCornerShape(18.dp)
-    Row(modifier.minimumInteractiveComponentSize().height(36.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }.clip(shape).background(bg)
+    Row(modifier.heightIn(min = 48.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }.clip(shape).background(bg)
         .then(if (filter) Modifier.selectable(selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
-            else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)).padding(start = if (leadingIcon != null) 10.dp else 14.dp, end = 14.dp),
+            else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)).padding(start = if (leadingIcon != null) 10.dp else 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         CompositionLocalProvider(LocalContentColor provides fg, LocalTextStyle provides MaterialTheme.typography.labelLarge) {
             if (leadingIcon != null) { Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) { leadingIcon() }; Spacer(Modifier.width(6.dp)) }
@@ -121,8 +121,8 @@ fun AssistChip(onClick: () -> Unit, label: @Composable () -> Unit, modifier: Mod
 /** Полоса расхода (трафик подписки): дорожка и заполнение без точки на конце. */
 @Composable
 fun UsageBar(fraction: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary, height: Dp = 6.dp) =
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(Tone.fillStrong)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).clip(RoundedCornerShape(height / 2)).background(color))
+    Box(modifier.fillMaxWidth().height(height).semantics { progressBarRangeInfo = ProgressBarRangeInfo(UiValuePolicy.fraction(fraction), 0f..1f) }.clip(RoundedCornerShape(height / 2)).background(Tone.fillStrong)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(UiValuePolicy.fraction(fraction)).clip(RoundedCornerShape(height / 2)).background(color))
     }
 
 /** Шапка страницы и полноэкранных окон: стрелка «назад», заголовок, справа действия. Одна и та же везде. */

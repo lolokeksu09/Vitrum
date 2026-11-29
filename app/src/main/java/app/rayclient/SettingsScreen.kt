@@ -102,6 +102,8 @@ internal fun MainActivity.SettingsTab() {
                     "network" to "Сеть и DNS",
                     "look" to "Оформление",
                     "service" to "Сервис",
+                    "traffic" to "Статистика трафика",
+                    "diagnostics" to "Диагностика",
                     "help" to "Справка",
                     "about" to "О приложении"
                 )
@@ -109,7 +111,7 @@ internal fun MainActivity.SettingsTab() {
             }
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                 if (p == null) {
-                    Text(I18n.tr("Настройки"), Modifier.padding(top = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineLarge)
+                    RayScreenHeader("Настройки", Modifier.padding(top = 12.dp, bottom = 8.dp))
                     val sections = listOf(
                         SettingsHubSection("Защита и маршруты", listOf(
                             SettingsHubItem("protect", "Защита", "Kill switch, щит приватности, журнал соединений", RayIcons.Shield,
@@ -128,8 +130,12 @@ internal fun MainActivity.SettingsTab() {
                         SettingsHubSection("Внешний вид и сервис", listOf(
                             SettingsHubItem("look", "Оформление", "Тема", RayIcons.Palette,
                                 "theme dark light system language english russian vibration haptics notification speed тема тёмная темная светлая системная язык русский английский вибрация тактильный отклик уведомления скорость"),
-                            SettingsHubItem("service", "Сервис", "Обновления приложения, диагностика, логи", RayIcons.Terminal,
-                                "updates update url diagnostics report logs root speed test xray memory traffic apps обновления адрес диагностика отчёт отчет логи журнал проверка скорости память трафик приложения лимит")
+                            SettingsHubItem("service", "Сервис", "Обновления, root и память Xray", RayIcons.Terminal,
+                                "updates update url root xray memory обновления адрес память ядро"),
+                            SettingsHubItem("traffic", "Статистика трафика", "Расход данных, приложения и лимиты", RayIcons.Globe,
+                                "traffic usage apps limit mobile wifi трафик приложения лимит мобильная сеть"),
+                            SettingsHubItem("diagnostics", "Диагностика", "Тест скорости, проверка сервера, журнал Xray", RayIcons.Help,
+                                "diagnostics report logs speed test server ping ports диагностика отчёт отчет логи журнал проверка скорости порты")
                         )),
                         SettingsHubSection("Справка и информация", listOf(
                             SettingsHubItem("help", "Справка", "Что означают термины: Reality, DoH, kill switch и другие", RayIcons.Help,
@@ -144,7 +150,7 @@ internal fun MainActivity.SettingsTab() {
                         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                         singleLine = true,
                         leadingIcon = { Icon(RayIcons.Search, null) },
-                        placeholder = { Text(I18n.tr("Поиск настроек")) },
+                        label = { Text(I18n.tr("Поиск настроек")) },
                         trailingIcon = {
                             if (settingsQuery.isNotEmpty()) {
                                 IconButton(onClick = { settingsQuery = "" }, modifier = Modifier.size(48.dp)) {
@@ -155,7 +161,7 @@ internal fun MainActivity.SettingsTab() {
                     )
                     val filteredSections = sections.mapNotNull { section ->
                         val matches = section.items.filter { item ->
-                            SettingsSearch.matches(settingsQuery, item.title, item.description + " " + item.searchTerms)
+                            SettingsSearch.matches(settingsQuery, item.title + " " + I18n.tr(item.title), item.description + " " + I18n.tr(item.description) + " " + item.searchTerms)
                         }
                         if (matches.isEmpty()) null else section.copy(items = matches)
                     }
@@ -196,7 +202,9 @@ internal fun MainActivity.SettingsTab() {
                         "auto" -> SettingsAutomation()
                         "network" -> SettingsNetwork()
                         "look" -> SettingsAppearance()
-                        "service" -> SettingsService()
+                        "service" -> SettingsService(0)
+                        "traffic" -> SettingsService(1)
+                        "diagnostics" -> SettingsService(2)
                         "help" -> SettingsHelp()
                         "about" -> SettingsAbout()
                     }
@@ -220,15 +228,15 @@ internal fun MainActivity.SettingsTab() {
 private fun SettingsHubRow(item: SettingsHubItem, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .heightIn(min = 76.dp)
+            .heightIn(min = 64.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(40.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer
+            modifier = Modifier.size(32.dp),
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainer
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(item.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -401,7 +409,11 @@ internal fun MainActivity.SettingsConnection() {
             Divider()
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(I18n.tr("Записей в истории: ${ui.historyCount}"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton({ model.clearHealth() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить"), color = Pal.Red) }
+                var confirmClear by remember { mutableStateOf(false) }
+                TextButton({ confirmClear = true }, modifier = Modifier.heightIn(min = 48.dp), enabled = ui.historyCount > 0) { Text(I18n.tr("Очистить"), color = Pal.Red) }
+                if (confirmClear) RayConfirmDialog(title = I18n.tr("Очистить историю замеров?"),
+                    message = I18n.tr("Рейтинг серверов будет рассчитываться заново. Серверы и подписки останутся."), confirmLabel = I18n.tr("Очистить"), destructive = true,
+                    onConfirm = { confirmClear = false; model.clearHealth() }, onDismiss = { confirmClear = false })
             }
         }
 }
@@ -714,7 +726,7 @@ internal fun MainActivity.SettingsAppearance() {
 }
 
 @Composable
-internal fun MainActivity.SettingsService() {
+internal fun MainActivity.SettingsService(section: Int = 0) {
     val act = this
     val model = settingsViewModel
     val ui by model.state.collectAsStateWithLifecycle()
@@ -726,6 +738,8 @@ internal fun MainActivity.SettingsService() {
     var confirmTrafficClear by remember { mutableStateOf(false) }
     var confirmLogClear by remember { mutableStateOf(false) }
     var showChoiceBlocked by remember { mutableStateOf(false) }
+    when (section) {
+    0 -> {
         GroupTitle("Root", "Необязательные функции, которым нужен root-доступ. Они помечены словом root. Пока переключатель выключен, приложение вообще не обращается к su. Сам переключатель root не запрашивает: запрос покажет менеджер root при первом нажатии на кнопку такой функции или на «Проверить root». Сейчас такая функция одна: «Щит → Чьи это порты». Переключатель не переносится через резервную копию: после восстановления он выключен.")
         Panel {
             SwitchRow("Root-функции", "Показывать и разрешать функции, которым нужен root.", ui.rootOn) { model.setRootOn(it) }
@@ -748,54 +762,15 @@ internal fun MainActivity.SettingsService() {
                 FilledTonalButton({ model.checkUpdate() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить сейчас")) }
             }
         }
-        GroupTitle("Тест скорости", "Скачивает тестовый файл через VPN и показывает скорость загрузки в Мбит/с. Запускается только по кнопке, качает не больше 20 МБ и не дольше 8 секунд: на мобильной сети это тратит трафик. Работает только при подключении. Файл по умолчанию на стороннем сервере (speedtest.tele2.net), его доступность я не проверял; если не отвечает, укажите свой адрес файла по http. Скорость зависит от сервера, сети и времени суток, одно измерение это ориентир.")
+        GroupTitle("Память Xray", "Мягкий предел памяти для ядра (переменная Go GOMEMLIMIT). Если приложение закрывает система из-за нехватки памяти, попробуйте 256 МиБ, затем 128 МиБ. Чем меньше предел, тем чаще ядро чистит память и тем больше расходует процессор. Применяется при следующем подключении. Эффект на телефоне не проверялся.")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(ui.speedUrl, { model.setSpeedUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
-                val can = diagnostics.session.ready && !speedBusy
-                FilledTonalButton({ diagnostic.measureSpeed(ui.speedUrl) }, enabled = can, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (speedBusy) I18n.tr("Измеряю…") else I18n.tr("Измерить скорость через VPN")) }
-                if (!ui.connected) Text(I18n.tr("Подключитесь к серверу, чтобы измерить."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                diagnostics.speed?.let { r ->
-                    if (r.ok) {
-                        Text(I18n.tr("↓ %.1f Мбит/с").format(r.mbps), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = Pal.Green)
-                        Text(I18n.tr("Получено ${size(r.bytes)} за ${"%.1f".format(r.ms / 1000.0)} с. Ответ сервера через ${r.ttfbMs} мс."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else Text(r.note.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = Pal.Amber)
-                }
-                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                var askAll by remember { mutableStateOf(false) }
-                val cands = diagnostics.candidates
-                var confirmedCandidates by remember { mutableStateOf<List<Server>>(emptyList()) }
-                FilledTonalButton({ confirmedCandidates = cands.toList(); askAll = true }, enabled = !diagnostics.speedAllBusy && cands.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (diagnostics.speedAllBusy) I18n.tr("Проверяю серверы…") else I18n.tr("Скорость всех серверов")) }
-                Text(I18n.tr("Серверы проверяются по очереди без подключения к VPN: до ${cands.size} (избранные и лучшие по рейтингу), каждому не больше ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val ranked = SpeedTest.rank(diagnostics.speedResults)
-                ranked.forEach { (id, r) ->
-                    val sv = ui.servers.firstOrNull { it.id == id }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(sv?.name ?: "—", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                        Text(I18n.tr("%.1f Мбит/с").format(r.mbps), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = Pal.Green)
-                    }
-                }
-                val failed = diagnostics.speedResults.count { !it.value.ok }
-                if (failed > 0) Text(I18n.tr("Без результата: $failed."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-                SpeedTest.fastestId(diagnostics.speedResults)?.let { best ->
-                    if (!diagnostics.speedAllBusy) TextButton({
-                        when (act.chooseServerFromUi(best)) {
-                            ServerChoiceDecision.SELECT, ServerChoiceDecision.NO_CHANGE -> AppState.message = I18n.tr("Самый быстрый сервер выбран")
-                            ServerChoiceDecision.REQUEST_SWITCH -> AppState.message = I18n.tr("Переключение на самый быстрый сервер запрошено")
-                            ServerChoiceDecision.REQUIRE_DISCONNECT -> showChoiceBlocked = true
-                            null -> Unit
-                        }
-                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать самый быстрый")) }
-                }
-                if (askAll) RayConfirmDialog(
-                    title = I18n.tr("Проверить скорость серверов?"),
-                    message = I18n.tr("Будет проверено серверов: ${confirmedCandidates.size}. С каждого скачивается до ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ, всего не больше ${confirmedCandidates.size * (SpeedTest.ALL_MAX_BYTES / 1024 / 1024)} МБ. На мобильной сети это расходует трафик. Проверка идёт мимо VPN, в обход текущего подключения."),
-                    confirmLabel = I18n.tr("Проверить"),
-                    onConfirm = { askAll = false; diagnostic.speedAll(ui.speedUrl, confirmedCandidates) },
-                    onDismiss = { askAll = false }
-                )
+                Segmented(listOf(I18n.tr("Выкл"), I18n.tr("128 МиБ"), I18n.tr("256 МиБ")), ui.memLimit) { model.setMemLimit(it) }
+                Text(I18n.tr("Если VPN включён, переподключитесь, чтобы изменение вступило в силу."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+    1 -> {
         GroupTitle("Статистика трафика", "Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней.")
         Panel {
             val tick = TrafficLog.tick   // перерисовка при новых данных
@@ -866,11 +841,54 @@ internal fun MainActivity.SettingsService() {
                 }
             }
         }
-        GroupTitle("Память Xray", "Мягкий предел памяти для ядра (переменная Go GOMEMLIMIT). Если приложение закрывает система из-за нехватки памяти, попробуйте 256 МиБ, затем 128 МиБ. Чем меньше предел, тем чаще ядро чистит память и тем больше расходует процессор. Применяется при следующем подключении. Эффект на телефоне не проверялся.")
+    }
+    else -> {
+        GroupTitle("Тест скорости", "Скачивает тестовый файл через VPN и показывает скорость загрузки в Мбит/с. Запускается только по кнопке, качает не больше 20 МБ и не дольше 8 секунд: на мобильной сети это тратит трафик. Работает только при подключении. Файл по умолчанию на стороннем сервере (speedtest.tele2.net), его доступность я не проверял; если не отвечает, укажите свой адрес файла по http. Скорость зависит от сервера, сети и времени суток, одно измерение это ориентир.")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Segmented(listOf(I18n.tr("Выкл"), I18n.tr("128 МиБ"), I18n.tr("256 МиБ")), ui.memLimit) { model.setMemLimit(it) }
-                Text(I18n.tr("Если VPN включён, переподключитесь, чтобы изменение вступило в силу."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(ui.speedUrl, { model.setSpeedUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
+                val can = diagnostics.session.ready && !speedBusy
+                FilledTonalButton({ diagnostic.measureSpeed(ui.speedUrl) }, enabled = can, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (speedBusy) I18n.tr("Измеряю…") else I18n.tr("Измерить скорость через VPN")) }
+                if (!ui.connected) Text(I18n.tr("Подключитесь к серверу, чтобы измерить."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                diagnostics.speed?.let { r ->
+                    if (r.ok) {
+                        Text(I18n.tr("↓ %.1f Мбит/с").format(r.mbps), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = Pal.Green)
+                        Text(I18n.tr("Получено ${size(r.bytes)} за ${"%.1f".format(r.ms / 1000.0)} с. Ответ сервера через ${r.ttfbMs} мс."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else Text(r.note.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = Pal.Amber)
+                }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                var askAll by remember { mutableStateOf(false) }
+                val cands = diagnostics.candidates
+                var confirmedCandidates by remember { mutableStateOf<List<Server>>(emptyList()) }
+                FilledTonalButton({ confirmedCandidates = cands.toList(); askAll = true }, enabled = !diagnostics.speedAllBusy && cands.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (diagnostics.speedAllBusy) I18n.tr("Проверяю серверы…") else I18n.tr("Скорость всех серверов")) }
+                Text(I18n.tr("Серверы проверяются по очереди без подключения к VPN: до ${cands.size} (избранные и лучшие по рейтингу), каждому не больше ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val ranked = SpeedTest.rank(diagnostics.speedResults)
+                ranked.forEach { (id, r) ->
+                    val sv = ui.servers.firstOrNull { it.id == id }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(sv?.name ?: "—", Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                        Text(I18n.tr("%.1f Мбит/с").format(r.mbps), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = Pal.Green)
+                    }
+                }
+                val failed = diagnostics.speedResults.count { !it.value.ok }
+                if (failed > 0) Text(I18n.tr("Без результата: $failed."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                SpeedTest.fastestId(diagnostics.speedResults)?.let { best ->
+                    if (!diagnostics.speedAllBusy) TextButton({
+                        when (act.chooseServerFromUi(best)) {
+                            ServerChoiceDecision.SELECT, ServerChoiceDecision.NO_CHANGE -> AppState.message = I18n.tr("Самый быстрый сервер выбран")
+                            ServerChoiceDecision.REQUEST_SWITCH -> AppState.message = I18n.tr("Переключение на самый быстрый сервер запрошено")
+                            ServerChoiceDecision.REQUIRE_DISCONNECT -> showChoiceBlocked = true
+                            null -> Unit
+                        }
+                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать самый быстрый")) }
+                }
+                if (askAll) RayConfirmDialog(
+                    title = I18n.tr("Проверить скорость серверов?"),
+                    message = I18n.tr("Будет проверено серверов: ${confirmedCandidates.size}. С каждого скачивается до ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ, всего не больше ${confirmedCandidates.size * (SpeedTest.ALL_MAX_BYTES / 1024 / 1024)} МБ. На мобильной сети это расходует трафик. Проверка идёт мимо VPN, в обход текущего подключения."),
+                    confirmLabel = I18n.tr("Проверить"),
+                    onConfirm = { askAll = false; diagnostic.speedAll(ui.speedUrl, confirmedCandidates) },
+                    onDismiss = { askAll = false }
+                )
             }
         }
         GroupTitle("Журнал Xray", "Уровень записи в журнал ядра. error: только ошибки. warning: ошибки и предупреждения (по умолчанию). info: ещё и сведения о соединениях. debug: подробно, для поиска причины сбоя. На info и debug в журнал попадают адреса и домены, к которым вы обращаетесь; журнал лежит только в закрытой папке приложения и очищается при следующем подключении. Верните warning, когда разберётесь.")
@@ -900,6 +918,8 @@ internal fun MainActivity.SettingsService() {
                 if (showLog) Text(diagnostics.logTail.ifBlank { I18n.tr("Пока пусто") }, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+    }
     if (confirmTrafficClear) RayConfirmDialog(
         title = I18n.tr("Сбросить статистику"), message = I18n.tr("Будет удалена локальная история трафика. Настройки VPN не изменятся."),
         confirmLabel = I18n.tr("Очистить"), destructive = true,

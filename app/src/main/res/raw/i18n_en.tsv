@@ -1328,3 +1328,8 @@ S	История HTTP-замеров	HTTP measurement history
 S	Некорректный адрес или порт.	Invalid address or port.
 S	Будет удалена локальная история трафика. Настройки VPN не изменятся.	Local traffic history will be deleted. VPN settings will not change.
 S	Будет удалён текущий журнал Xray. Новые записи могут появиться снова.	The current Xray log will be deleted. New entries may appear again.
+S	Обновления, root и память Xray	Updates, root and Xray memory
+S	Расход данных, приложения и лимиты	Data usage, apps and limits
+S	Тест скорости, проверка сервера, журнал Xray	Speed test, server checks, Xray log
+S	Очистить историю замеров?	Clear measurement history?
+S	Рейтинг серверов будет рассчитываться заново. Серверы и подписки останутся.	Server ratings will be calculated again. Servers and subscriptions will remain.
