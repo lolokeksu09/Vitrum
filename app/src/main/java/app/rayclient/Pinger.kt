@@ -47,7 +47,7 @@ object Pinger {
             if (items.isEmpty()) return
             val cfg = File(ctx.filesDir, "ping-config.json").apply { writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath)) }
             val log = File(ctx.filesDir, "ping.log").apply { writeText("") }
-            pid = Native.spawn(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+            pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
             val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
             var up = false
             repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
@@ -88,7 +88,7 @@ object Pinger {
                 if (items.isEmpty()) return@Thread
                 val cfg = File(ctx.filesDir, "game-config.json").apply { writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath)) }
                 val log = File(ctx.filesDir, "game.log").apply { writeText("") }
-                pid = Native.spawn(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+                pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
                 val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
                 var up = false
                 repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
@@ -128,7 +128,7 @@ object Pinger {
                 if (items.isEmpty()) { AppState.message = "Нет серверов для проверки"; return@Thread }
                 val cfg = File(ctx.filesDir, "speed-config.json").apply { writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath)) }
                 val log = File(ctx.filesDir, "speed.log").apply { writeText("") }
-                pid = Native.spawn(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
+                pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
                 val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
                 var up = false
                 repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }

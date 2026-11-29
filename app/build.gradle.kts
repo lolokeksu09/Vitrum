@@ -37,6 +37,10 @@ android {
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
+    // Candidate libraries are opt-in and never included in the official Release.
+    if (providers.gradleProperty("vitrumRustCandidate").orNull == "true") {
+        sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs"))
+    }
     buildFeatures { compose = true }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

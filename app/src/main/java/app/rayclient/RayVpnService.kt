@@ -250,7 +250,7 @@ class RayVpnService : VpnService() {
         synchronized(pidLock) {
         if (g != gen || pfd == null) return false
         val checkedPid = pid
-        val alive = Native.alive(checkedPid)
+        val alive = Native.isRunning(checkedPid)
         when (WatchProcessEpoch.afterAlive(g, gen, pfd != null, checkedPid, pid, alive, 0)) {
             WatchProcessDecision.IGNORE -> return false
             WatchProcessDecision.RUNNING -> {
@@ -273,7 +273,7 @@ class RayVpnService : VpnService() {
     private fun launch(): Int {
         // предел памяти Xray: переменная окружения наследуется дочерним процессом (применяется при запуске)
         runCatching { MemLimit.env(AppState.memLimit)?.let { android.system.Os.setenv("GOMEMLIMIT", it, true) } ?: android.system.Os.unsetenv("GOMEMLIMIT") }
-        return Native.spawn(exe, cfgPath, GeoData.assetDir(this), logFile.absolutePath, pfd!!.fd)
+        return Native.start(exe, cfgPath, GeoData.assetDir(this), logFile.absolutePath, pfd!!.fd)
     }
 
     /** Resolve/build outside the session lock; publish the config and socket only if still current. */
@@ -399,7 +399,7 @@ class RayVpnService : VpnService() {
             synchronized(pidLock) {
                 if (!VpnStartEpoch.canProceed(g, gen)) return
                 val checked = pid
-                if (!Native.alive(checked)) {
+                if (!Native.isRunning(checked)) {
                     clearDeadProcess(g, checked)
                     return fail(g, "xray не запустился", withLog = true)
                 }
@@ -461,7 +461,7 @@ class RayVpnService : VpnService() {
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
 
         val candidatePid = pid
-        if (!Native.alive(candidatePid)) {
+        if (!Native.isRunning(candidatePid)) {
             if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
             if (!clearDeadProcess(g, candidatePid)) return null
             return restoreManualSwitch(g, previous, previousSession, "Xray нового сервера завершился")
@@ -471,7 +471,7 @@ class RayVpnService : VpnService() {
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
         if (!replied) replied = probeOk(6000).ms >= 0
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!replied || pid != candidatePid || !Native.alive(candidatePid))
+        if (!replied || pid != candidatePid || !Native.isRunning(candidatePid))
             return restoreManualSwitch(g, previous, previousSession, "новый сервер не ответил через Xray")
 
         synchronized(pidLock) {
@@ -514,7 +514,7 @@ class RayVpnService : VpnService() {
         Thread.sleep(1500)
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
         val restorePid = pid
-        if (!Native.alive(restorePid)) {
+        if (!Native.isRunning(restorePid)) {
             if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
             if (!clearDeadProcess(g, restorePid)) return null
             manualSwitchFailClosed(g, "$why; прежний Xray завершился")
@@ -525,7 +525,7 @@ class RayVpnService : VpnService() {
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
         if (!restored) restored = probeOk(6000).ms >= 0
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!restored || pid != restorePid || !Native.alive(restorePid)) {
+        if (!restored || pid != restorePid || !Native.isRunning(restorePid)) {
             manualSwitchFailClosed(g, "$why; прежний сервер не ответил")
             return null
         }
@@ -626,7 +626,7 @@ class RayVpnService : VpnService() {
                 continue
             }
             val checkedPid = pid
-            val isAlive = Native.alive(checkedPid)
+            val isAlive = Native.isRunning(checkedPid)
             val processDecision = WatchProcessEpoch.afterAlive(
                 g, gen, pfd != null, checkedPid, pid, isAlive, restarts
             )
@@ -745,7 +745,7 @@ class RayVpnService : VpnService() {
         }
         synchronized(pidLock) {
             if (!current()) return false
-            if (!Native.alive(pid)) {
+            if (!Native.isRunning(pid)) {
                 manualSwitchFailClosed(g, "Xray завершился после проверки")
                 return false
             }
@@ -778,12 +778,12 @@ class RayVpnService : VpnService() {
         Thread.sleep(1500)
         if (!current()) return false
         val candidatePid = pid
-        if (!Native.alive(candidatePid)) return false
+        if (!Native.isRunning(candidatePid)) return false
         var replied = probeOk(6000).ms >= 0
         if (!current()) return false
         if (!replied) replied = probeOk(6000).ms >= 0
         if (!current()) return false
-        return replied && pid == candidatePid && Native.alive(candidatePid)
+        return replied && pid == candidatePid && Native.isRunning(candidatePid)
     }
 
     /** Скорость для главного экрана считается здесь, а не в интерфейсе: график не обнуляется при смене вкладки. */
