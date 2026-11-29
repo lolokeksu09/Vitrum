@@ -1,0 +1,118 @@
+package app.rayclient
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+internal enum class HomePowerAction { STOP, START, ADD, CHOOSE, IGNORE }
+internal object HomeActionPolicy {
+    fun power(source: HomeSource): HomePowerAction = with(source.connection) {
+        when {
+            selecting -> HomePowerAction.IGNORE
+            connected || busy || switching || blocked -> HomePowerAction.STOP
+            !source.hasServers -> HomePowerAction.ADD
+            source.selected == null -> HomePowerAction.CHOOSE
+            else -> HomePowerAction.START
+        }
+    }
+    fun quickStillCurrent(selection: QuickSelection, current: HomeConnection): Boolean =
+        current.selecting && !current.connected && !current.busy && !current.switching && !current.blocked &&
+            current.selectedId == selection.selectedId && current.evidenceToken == selection.token
+
+    fun canStart(request: QuickStart, current: HomeConnection): Boolean =
+        current.idle && current.selectedId == request.serverId && current.evidenceToken == request.token
+
+    fun sameProbeSession(request: HomeConnection, current: HomeConnection): Boolean =
+        request.canProbe && current.canProbe && request.since == current.since &&
+            request.selectedId == current.selectedId && request.evidenceToken == current.evidenceToken &&
+            request.socketPath == current.socketPath
+}
+internal data class HomeUiState(val source: HomeSource, val now: Long, val ipBusy: Boolean) {
+    val connection get() = source.connection
+    val error get() = source.status.startsWith("Ошибка")
+    val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,
+        connection.blocked, error, connection.selecting, connection.switching)
+    val proofFresh get() = EvidencePolicy.isCurrent(source.proof, connection.connected,
+        connection.since, connection.selectedId, connection.evidenceToken, now)
+    val elapsedSeconds: Long? get() =
+        if (connection.connected && !connection.switching && connection.since > 0 && now >= connection.since)
+            (now - connection.since) / 1000 else null
+}
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal class HomeViewModel(
+    private val repository: HomeRepository,
+    testScope: CoroutineScope? = null,
+    private val now: () -> Long = System::currentTimeMillis
+) : ViewModel() {
+    private val scope = testScope ?: viewModelScope
+    private val ipBusy = MutableStateFlow(false)
+    private val source = repository.snapshots.stateIn(scope, SharingStarted.WhileSubscribed(0), repository.current())
+    private val clock = source.map { it.connection.connected && !it.connection.switching }
+        .distinctUntilChanged().flatMapLatest { active ->
+            flow {
+                emit(now())
+                while (active) { delay(1000); emit(now()) }
+            }
+        }
+    val state = combine(source, clock, ipBusy, ::HomeUiState)
+        .stateIn(scope, SharingStarted.WhileSubscribed(0), HomeUiState(repository.current(), now(), false))
+    private val pending = MutableStateFlow<QuickStart?>(null)
+    val pendingConnect = pending.asStateFlow()
+    private var quickJob: Job? = null
+    private var ipJob: Job? = null
+
+    fun powerAction() = HomeActionPolicy.power(repository.current())
+    fun quickConnect() {
+        if (quickJob?.isActive == true || pending.value != null) return
+        val request = repository.beginQuick() ?: return
+        quickJob = scope.launch {
+            var completed = false
+            try {
+                val best = repository.findBest(request)
+                pending.value = repository.finishQuick(request, best)
+                completed = true
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { repository.finishQuick(request, null); completed = true }
+            finally { if (!completed) repository.cancelQuick() }
+        }
+    }
+    /** The Activity consumes once, then handles Android's VPN permission prompt. */
+    fun takeQuickConnect(request: QuickStart): Boolean {
+        if (pending.value != request) return false
+        pending.value = null
+        return repository.canStart(request)
+    }
+    fun checkIp() {
+        if (ipJob?.isActive == true) return
+        val request = repository.current().connection
+        if (!request.canProbe) return
+        ipJob = scope.launch {
+            ipBusy.value = true
+            try {
+                repository.publishIp(request, repository.readIp(request))
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { repository.publishIp(request, "не разобрал ответ") }
+            finally { ipBusy.value = false }
+        }
+    }
+    fun checkAccess() = repository.checkAccess()
+    fun toggleKillSwitch() = repository.toggleKillSwitch()
+    fun requestAdd() = repository.requestAdd()
+    fun showShield() = repository.showShield()
+    fun showJournal() = repository.showJournal()
+    fun showGame() = repository.showGame()
+}

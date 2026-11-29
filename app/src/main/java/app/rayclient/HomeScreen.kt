@@ -42,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -144,23 +145,20 @@ private fun QuickAction(mod: Modifier, text: String, enabled: Boolean = true, on
 @Composable
 internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: Boolean = false, openServers: () -> Unit) {
     val act = this
-    val connected = RayVpnService.connected
-    val switching = RayVpnService.switching
-    val busy = RayVpnService.busy || AppState.quickBusy
-    val blocked = RayVpnService.blocked
-    val err = RayVpnService.state.startsWith("Ошибка")
-    val sel = AppState.servers.firstOrNull { it.id == AppState.selectedId }
-    val presentation = HomeStatusPolicy.from(
-        connected = connected,
-        busy = busy,
-        blocked = blocked,
-        error = err,
-        selecting = AppState.quickBusy,
-        switching = switching
-    )
+    val model = homeViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val source = ui.source
+    val connection = source.connection
+    val connected = connection.connected
+    val switching = connection.switching
+    val busy = connection.busy || connection.selecting
+    val blocked = connection.blocked
+    val err = ui.error
+    val sel = source.selected
+    val presentation = ui.presentation
     val buttonLabel = when {
         connected || blocked || switching || busy -> presentation.action
-        AppState.servers.isEmpty() -> "Добавить сервер"
+        !source.hasServers -> "Добавить сервер"
         sel == null -> "Выбрать сервер"
         else -> presentation.action
     }
@@ -170,19 +168,12 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         connected -> Pal.Green
         else -> MaterialTheme.colorScheme.outline
     }
-    // Скорость считает служба Speed; здесь обновляется только таймер активной сессии.
-    var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(connected, switching) {
-        while (connected && !switching) {
-            tick = System.currentTimeMillis()
-            delay(1000)
-        }
-    }
-    val downHist = Speed.down
-    val upHist = Speed.up
+    val tick = ui.now
+    val downHist = source.down
+    val upHist = source.up
     val down = downHist.lastOrNull() ?: 0L
     val up = upHist.lastOrNull() ?: 0L
-    val total = Speed.total
+    val total = source.total
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = LocalTabBottom.current)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(end = 10.dp).size(34.dp))
@@ -191,12 +182,12 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
             val shieldScore = shield.value
             // красным плашка бывает только при критичной проблеме (утечка IP, чужой открытый порт); низкая оценка без неё — янтарная
             val sc = if (shield.capReason != null) Pal.Red else if (shieldScore >= 8) Pal.Green else Pal.Amber
-            Pill({ AppState.showShield = true }, Tone.fill, Modifier.padding(end = 4.dp)) {
+            Pill(model::showShield, Tone.fill, Modifier.padding(end = 4.dp)) {
                 Icon(painterResource(R.drawable.ic_shield), I18n.tr("Щит приватности"), Modifier.size(15.dp), tint = sc); Spacer(Modifier.width(5.dp))
                 Text(I18n.tr("Щит"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
             }
-            val ks = AppState.killSwitchEffective()
-            Pill({ AppState.killSwitch = !AppState.killSwitchEffective(); AppState.scenarioKs = 0; AppState.save() },
+            val ks = source.killSwitch
+            Pill(model::toggleKillSwitch,
                 if (ks) Pal.Green.copy(alpha = 0.16f) else Tone.fill) {
                 Icon(RayIcons.Lock, "Kill switch", Modifier.size(15.dp), tint = if (ks) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -222,13 +213,12 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    I18n.tr(if (err) RayVpnService.state.removePrefix("Ошибка: ") else presentation.subtitle),
+                    I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
                     Modifier.padding(top = 5.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (err || blocked) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (connected && !switching && RayVpnService.since > 0 && tick >= RayVpnService.since) {
-                    val sec = (tick - RayVpnService.since) / 1000
+                ui.elapsedSeconds?.let { sec ->
                     Text(
                         "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60),
                         Modifier.padding(top = 9.dp),
@@ -237,9 +227,9 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                if (RayVpnService.hint.isNotBlank()) {
+                if (source.hint.isNotBlank()) {
                     Text(
-                        RayVpnService.hint,
+                        source.hint,
                         Modifier.padding(top = 10.dp),
                         color = Pal.Amber,
                         style = MaterialTheme.typography.bodySmall
@@ -250,19 +240,19 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     busy = busy || switching,
                     on = connected || blocked || switching,
                     desc = buttonLabel,
-                    enabled = !AppState.quickBusy
+                    enabled = !connection.selecting
                 ) {
-                    when {
-                        connected || blocked || busy || switching -> toggle()
-                        AppState.servers.isEmpty() -> AppState.showAdd = true
-                        sel == null -> openServers()
-                        else -> toggle()
+                    when (model.powerAction()) {
+                        HomePowerAction.START, HomePowerAction.STOP -> toggle()
+                        HomePowerAction.ADD -> model.requestAdd()
+                        HomePowerAction.CHOOSE -> openServers()
+                        HomePowerAction.IGNORE -> Unit
                     }
                 }
             }
         }
 
-        if (AppState.servers.isEmpty()) {
+        if (!source.hasServers) {
             WelcomePanel()
         } else {
             Panel(Modifier.padding(bottom = 10.dp)) {
@@ -306,10 +296,9 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (sel != null) Health.stats(sel.link)
-                                ?.takeIf { it.n >= 3 && HealthUi.version >= 0 }?.let { st ->
+                            source.uptime?.let { uptime ->
                                     Text(
-                                        I18n.tr("Стабильность за сутки: ${(st.uptime * 100).roundToInt()}%"),
+                                        I18n.tr("Стабильность за сутки: ${(uptime * 100).roundToInt()}%"),
                                         Modifier.padding(top = 4.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -335,31 +324,24 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 if (connected) {
                     QuickAction(
                         Modifier.weight(1f),
-                        if (AppState.myIp.isBlank()) "Мой IP" else AppState.myIp,
-                        enabled = !busy && !switching
-                    ) {
-                        Thread {
-                            val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(Pinger.probePath))
-                            AppState.myIp = if (r.ms >= 0) {
-                                Regex("""\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]{6,}""")
-                                    .find(r.body)?.value ?: "не разобрал ответ"
-                            } else "ошибка: ${r.note}"
-                        }.start()
-                    }
+                        if (source.myIp.isBlank()) "Мой IP" else source.myIp,
+                        enabled = !busy && !switching && !ui.ipBusy,
+                        onClick = model::checkIp
+                    )
                 } else {
                     QuickAction(
                         Modifier.weight(1f),
                         "Авто-выбор",
-                        enabled = !busy && !switching && AppState.servers.isNotEmpty(),
+                        enabled = connection.idle && source.hasServers,
                         onClick = quick
                     )
                 }
-                QuickAction(Modifier.weight(1f), "Журнал") { AppState.showJournal = true }
+                QuickAction(Modifier.weight(1f), "Журнал", onClick = model::showJournal)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .clickable(role = Role.Button) { AppState.showGame = true }
+                    .clickable(role = Role.Button) { model.showGame() }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -369,23 +351,20 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(I18n.tr("Игровой режим"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                val gl = AppState.gameLive
+                val gamePing = source.gamePing
                 Text(
-                    I18n.tr(if (!AppState.gameMode) "выкл"
-                    else if (gl != null && gl.avg >= 0) "${gl.avg} мс" else "вкл"),
+                    I18n.tr(if (!source.gameMode) "выкл"
+                    else if (gamePing != null && gamePing >= 0) "$gamePing мс" else "вкл"),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (AppState.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (source.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Icon(RayIcons.Chevron, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         // Manual HTTP evidence only; never imply device-wide leak protection.
         AnimatedVisibility(connected && !busy && !blocked && !switching) {
-            val proof = ConnectionEvidence.snapshot
-            val fresh = EvidencePolicy.isCurrent(
-                proof, connected, RayVpnService.since, AppState.selectedId,
-                ConnectionEvidence.token, tick
-            )
+            val proof = source.proof
+            val fresh = ui.proofFresh
             val checking = fresh && proof?.outcome == ProbeOutcome.CHECKING
             val reachable = fresh && proof?.outcome == ProbeOutcome.REACHABLE
             val headline = when {
@@ -421,7 +400,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     FilledTonalButton(
-                        onClick = { ConnectionEvidence.check() },
+                        onClick = model::checkAccess,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
                         enabled = !checking
                     ) {
@@ -441,7 +420,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                         Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         Text(size(total), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, maxLines = 1)
                         // за сегодня (все сеансы), из статистики трафика
-                        val dayTotal = TrafficLog.tick.let { TrafficLog.lastDays(1).let { p -> p.first + p.second } }
+                        val dayTotal = source.today
                         Text(I18n.tr("Сегодня ${size(dayTotal)}"), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
