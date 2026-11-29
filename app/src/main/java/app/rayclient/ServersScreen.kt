@@ -3,11 +3,6 @@
 package app.rayclient
 
 import android.content.Intent
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,33 +38,30 @@ import android.net.Uri
 
 @Composable
 internal fun MainActivity.ServersTab() {
-    val internetAvailable = rememberServersInternetAvailable()
+    val model = serverCatalogViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val internetAvailable = ui.internetAvailable
     var confirmDel by remember { mutableStateOf<Sub?>(null) }
     var infoSub by remember { mutableStateOf<Sub?>(null) }
-    val countries = Countries.available(AppState.servers.map { it.name })
-    val countryNow = AppState.countryFilter.takeIf { code ->
-        countries.size >= 2 && countries.any { it.first == code }
-    }.orEmpty()
-    fun prep(list: List<Server>) = list.filter { AppState.query.isBlank() || it.name.contains(AppState.query, true) }
-        .filter { countryNow.isEmpty() || Countries.flagCode(it.name) == countryNow }
-        .let { l -> if (AppState.sortRating) l.sortedByDescending { s -> Health.rank(s.link, AppState.pings[s.id]) } else if (AppState.sortPing) l.sortedBy { s -> AppState.pings[s.id]?.takeIf { it > 0 } ?: Int.MAX_VALUE } else l }
-    val favList = prep(AppState.servers.filter { it.link in AppState.favs })
-    val manual = if (AppState.onlyFav) emptyList() else prep(AppState.servers.filter { it.subId == null && it.link !in AppState.favs })
+    val countries = ui.countries
+    val countryNow = ui.effectiveCountry
+    val favList = ui.favorites
+    val manual = ui.manual
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = LocalTabBottom.current)) {
         item {
             RayScreenHeader(I18n.tr("Серверы"), Modifier.padding(top = 16.dp)) {
                 IconButton(
-                    { AppState.refreshAllSubs() },
-                    enabled = AppState.subs.isNotEmpty() && internetAvailable && AppState.subBusy == 0
+                    { model.refreshAll() },
+                    enabled = ui.hasSubscriptions && internetAvailable && ui.subBusy == 0
                 ) {
-                    if (AppState.subBusy > 0) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    if (ui.subBusy > 0) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(RayIcons.Refresh, I18n.tr("Обновить подписки"))
                 }
-                FilledIconButton({ AppState.showAdd = true }) { Icon(RayIcons.Plus, I18n.tr("Добавить")) }
+                FilledIconButton({ model.requestAdd() }) { Icon(RayIcons.Plus, I18n.tr("Добавить")) }
             }
-            OutlinedTextField(AppState.query, { AppState.query = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true,
+            OutlinedTextField(ui.filters.query, model::search, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true,
                 placeholder = { Text(I18n.tr("Поиск по названию")) }, leadingIcon = { Icon(RayIcons.Search, null) },
-                trailingIcon = { if (AppState.query.isNotEmpty()) IconButton({ AppState.query = "" }) { Icon(RayIcons.Close, I18n.tr("Очистить")) } },
+                trailingIcon = { if (ui.filters.query.isNotEmpty()) IconButton({ model.search("") }) { Icon(RayIcons.Close, I18n.tr("Очистить")) } },
                 shape = RoundedCornerShape(10.dp))
             if (!internetAvailable) {
                 RayInlineNotice(
@@ -76,26 +69,26 @@ internal fun MainActivity.ServersTab() {
                     Modifier.padding(top = 10.dp)
                 )
             }
-            if (AppState.subBusy > 0) {
+            if (ui.subBusy > 0) {
                 RayInlineNotice(I18n.tr("Обновление подписок…"), Modifier.padding(top = 8.dp))
             }
-            if (AppState.pingBusy) {
+            if (ui.pingBusy) {
                 RayInlineNotice(I18n.tr("Измерение задержки серверов…"), Modifier.padding(top = 8.dp))
             }
-            if (RayVpnService.connected && !RayVpnService.switching && !RayVpnService.busy && !AppState.quickBusy && !RayVpnService.blocked) {
+            if (ui.connected && !ui.routeBusy) {
                 RayInlineNotice(
                     I18n.tr("Нажмите на другой сервер для переключения без отключения VPN."),
                     Modifier.padding(top = 10.dp)
                 )
             }
-            if (RayVpnService.switching || RayVpnService.busy || AppState.quickBusy || RayVpnService.blocked) {
+            if (ui.routeBusy) {
                 RayInlineNotice(
                     I18n.tr("Дождитесь завершения переключения или подключения, прежде чем выбирать другой сервер."),
                     Modifier.padding(top = 10.dp)
                 )
             }
-            Segmented(listOf("Все", "Избранное").map(I18n::tr), if (AppState.onlyFav) 1 else 0,
-                Modifier.padding(top = 10.dp)) { AppState.onlyFav = it == 1 }
+            Segmented(listOf("Все", "Избранное").map(I18n::tr), if (ui.filters.favoritesOnly) 1 else 0,
+                Modifier.padding(top = 10.dp)) { model.showFavorites(it == 1) }
             FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (countries.size >= 2) {
                     var countryMenu by remember { mutableStateOf(false) }
@@ -113,13 +106,13 @@ internal fun MainActivity.ServersTab() {
                         DropdownMenu(countryMenu, { countryMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(I18n.tr("Все страны")) },
-                                onClick = { AppState.countryFilter = ""; countryMenu = false },
+                                onClick = { model.selectCountry(""); countryMenu = false },
                                 trailingIcon = if (countryNow.isEmpty()) ({ Icon(RayIcons.Check, null) }) else null
                             )
                             countries.forEach { (code, count) ->
                                 DropdownMenuItem(
                                     text = { Text(Countries.flag(code) + " " + Countries.title(code, I18n.locale) + " · " + count) },
-                                    onClick = { AppState.countryFilter = code; countryMenu = false },
+                                    onClick = { model.selectCountry(code); countryMenu = false },
                                     trailingIcon = if (countryNow == code) ({ Icon(RayIcons.Check, null) }) else null
                                 )
                             }
@@ -128,7 +121,7 @@ internal fun MainActivity.ServersTab() {
                 }
                 var sortMenu by remember { mutableStateOf(false) }
                 val sortLabels = listOf("По умолчанию", "Пинг ↑", "Рейтинг")
-                val sortIndex = if (AppState.sortRating) 2 else if (AppState.sortPing) 1 else 0
+                val sortIndex = ui.sort.ordinal
                 Box {
                     FilledTonalButton(
                         onClick = { sortMenu = true },
@@ -145,9 +138,7 @@ internal fun MainActivity.ServersTab() {
                             DropdownMenuItem(
                                 text = { Text(I18n.tr(title)) },
                                 onClick = {
-                                    AppState.sortPing = index == 1
-                                    AppState.sortRating = index == 2
-                                    AppState.save()
+                                    model.sort(CatalogSort.entries[index])
                                     sortMenu = false
                                 },
                                 trailingIcon = if (sortIndex == index) ({ Icon(RayIcons.Check, null) }) else null
@@ -156,13 +147,13 @@ internal fun MainActivity.ServersTab() {
                     }
                 }
                 FilledTonalButton(
-                    onClick = { AppState.pingAll() },
-                    enabled = AppState.servers.isNotEmpty() && !AppState.pingBusy && internetAvailable,
+                    onClick = { model.pingAll() },
+                    enabled = ui.hasServers && !ui.pingBusy && internetAvailable,
                     modifier = Modifier.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    if (AppState.pingBusy) {
+                    if (ui.pingBusy) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                     }
@@ -172,15 +163,14 @@ internal fun MainActivity.ServersTab() {
         }
         if (favList.isNotEmpty()) {
             item { GroupTitle(I18n.tr("Избранное")) }
-            items(favList, key = { "fav-" + it.id }) { ServerRow(it, canDelete = it.subId == null, modifier = Modifier.animateItem()) }
+            items(favList, key = { "fav-" + it.server.id }) { ServerRow(it, canDelete = it.server.subId == null, modifier = Modifier.animateItem()) }
         }
         if (manual.isNotEmpty()) {
             item { GroupTitle(I18n.tr("Свои серверы")) }
-            items(manual, key = { it.id }) { ServerRow(it, canDelete = true, modifier = Modifier.animateItem()) }
+            items(manual, key = { it.server.id }) { ServerRow(it, canDelete = true, modifier = Modifier.animateItem()) }
         }
         // Show recovery for a filter with zero matches, distinct from having no servers.
-        val filteredEmpty = AppState.servers.isNotEmpty() &&
-            (if (AppState.onlyFav) favList.isEmpty() else prep(AppState.servers).isEmpty())
+        val filteredEmpty = ui.filteredEmpty
         if (filteredEmpty) item {
             Panel(Modifier.padding(top = 24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -188,14 +178,14 @@ internal fun MainActivity.ServersTab() {
                     Text(I18n.tr("Измените поиск или сбросьте фильтры."), Modifier.padding(top = 6.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilledTonalButton(
-                        onClick = { AppState.query = ""; AppState.countryFilter = ""; AppState.onlyFav = false },
+                        onClick = model::resetFilters,
                         modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp)
                     ) { Text(I18n.tr("Сбросить фильтры")) }
                 }
             }
         }
-        if (AppState.servers.isEmpty()) item {
-            if (AppState.subs.isEmpty()) {
+        if (!ui.hasServers) item {
+            if (!ui.hasSubscriptions) {
                 RayEmptyState(
                     title = I18n.tr("Пока пусто"),
                     message = I18n.tr("Добавьте ссылку на подписку или сервер кнопкой «+»."),
@@ -207,16 +197,15 @@ internal fun MainActivity.ServersTab() {
                     message = I18n.tr("Обновите подписки, чтобы загрузить серверы."),
                     modifier = Modifier.padding(top = 24.dp),
                     actionLabel = I18n.tr("Обновить подписки"),
-                    actionEnabled = AppState.subBusy == 0,
-                    loading = AppState.subBusy > 0,
-                    onAction = { AppState.refreshAllSubs() }
+                    actionEnabled = internetAvailable && ui.subBusy == 0,
+                    loading = ui.subBusy > 0,
+                    onAction = { model.refreshAll() }
                 )
             }
         }
-        if (!AppState.onlyFav) AppState.subs.forEach { sub ->
-            val matchingServers = prep(AppState.servers.filter { it.subId == sub.id })
-            val list = matchingServers.filter { it.link !in AppState.favs }
-            if (matchingServers.isNotEmpty()) {
+        ui.groups.forEach { group ->
+            val sub = group.subscription
+            val list = group.rows
                 item(key = "sub-${sub.id}") {
                     var menu by remember { mutableStateOf(false) }
                     Column(Modifier.padding(top = 20.dp, bottom = 8.dp)) {
@@ -224,13 +213,13 @@ internal fun MainActivity.ServersTab() {
                             Column(Modifier.weight(1f).padding(start = 6.dp)) {
                                 Text(sub.name, style = MaterialTheme.typography.titleSmall)
                                 val upd = if (sub.updated == 0L) I18n.tr("обновления ещё не было") else I18n.tr("обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(sub.updated)))
-                                Text(I18n.tr("${AppState.servers.count { it.subId == sub.id }} серверов · $upd"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(I18n.tr("${group.count} серверов · $upd"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Box {
                                 IconButton({ menu = true }) { Icon(RayIcons.More, I18n.tr("Меню подписки")) }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; AppState.refreshSub(sub) })
-                                    DropdownMenuItem({ Text(I18n.tr(if (sub.json) "Авто-серверы (JSON): выключить" else "Авто-серверы (JSON): включить")) }, { menu = false; AppState.setJson(sub, !sub.json) })
+                                    DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; model.refresh(sub.id) }, enabled = internetAvailable && ui.subBusy == 0)
+                                    DropdownMenuItem({ Text(I18n.tr(if (sub.json) "Авто-серверы (JSON): выключить" else "Авто-серверы (JSON): включить")) }, { menu = false; model.setJson(sub.id, !sub.json) }, enabled = sub.json || internetAvailable)
                                     DropdownMenuItem({ Text(I18n.tr("Сведения и поддержка")) }, { menu = false; infoSub = sub })
                                     DropdownMenuItem({ Text(I18n.tr("Копировать адрес")) }, { menu = false; copy(sub.url) })
                                     DropdownMenuItem({ Text(I18n.tr("Удалить подписку"), color = Pal.Red) }, { menu = false; confirmDel = sub })
@@ -246,18 +235,17 @@ internal fun MainActivity.ServersTab() {
                         }
                     }
                 }
-                items(list, key = { it.id }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem()) }
-            }
+                items(list, key = { it.server.id }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem()) }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
     confirmDel?.let { s ->
         RayConfirmDialog(
             title = I18n.tr("Удалить подписку?"),
-            message = I18n.tr("Серверы подписки (${AppState.servers.count { it.subId == s.id }}) тоже пропадут из списка."),
+            message = I18n.tr("Серверы подписки (${ui.subscriptionCounts[s.id] ?: 0}) тоже пропадут из списка."),
             confirmLabel = I18n.tr("Удалить"),
             destructive = true,
-            onConfirm = { AppState.deleteSub(s); confirmDel = null },
+            onConfirm = { model.deleteSubscription(s.id); confirmDel = null },
             onDismiss = { confirmDel = null }
         )
     }
@@ -284,12 +272,14 @@ internal fun MainActivity.ServersTab() {
 }
 
 @Composable
-internal fun MainActivity.ServerRow(s: Server, canDelete: Boolean, modifier: Modifier = Modifier) {
-    val selected = AppState.selectedId == s.id
-    val fav = s.link in AppState.favs
+internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifier: Modifier = Modifier) {
+    val model = serverCatalogViewModel
+    val s = row.server
+    val selected = row.selected
+    val fav = row.favorite
     val (flag, nm) = remember(s.name) { splitFlag(s.name) }
     val protocols = chipsOf(s.link).joinToString(" · ") { I18n.tr(it.first) }
-    val subscriptionName = s.subId?.let { id -> AppState.subs.firstOrNull { it.id == id }?.name }
+    val subscriptionName = row.subscriptionName
     var menu by remember { mutableStateOf(false) }
     var selectionBlocked by remember(s.id) { mutableStateOf(false) }
     var qrAsk by remember { mutableStateOf(false) }; var qrShow by remember { mutableStateOf(false) }
@@ -304,7 +294,7 @@ internal fun MainActivity.ServerRow(s: Server, canDelete: Boolean, modifier: Mod
     if (qrShow) QrDialog(s.name, s.link) { qrShow = false }
     val shape = RoundedCornerShape(10.dp)
     val scheme = MaterialTheme.colorScheme
-    val ping = AppState.pings[s.id]
+    val ping = row.ping
     Box(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(shape)
             .background(if (selected) scheme.secondaryContainer else Color.Transparent)
@@ -338,13 +328,12 @@ internal fun MainActivity.ServerRow(s: Server, canDelete: Boolean, modifier: Mod
                 )
                 Text(protocols, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant)
-                val st = remember(HealthUi.version, s.link) { Health.stats(s.link) }
-                if (st != null && st.n >= 3) {
-                    Text(I18n.tr("${(st.uptime * 100).roundToInt()}% за сутки" +
-                        (if (st.medianMs > 0 && ping == null) " · ${st.medianMs} мс" else "")),
+                if (row.sampleCount >= 3) {
+                    Text(I18n.tr("${(row.uptime * 100).roundToInt()}% за сутки" +
+                        (if (row.medianMs > 0 && ping == null) " · ${row.medianMs} мс" else "")),
                         Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
-                val note = AppState.pingNotes[s.id]
+                val note = row.note
                 if ((ping ?: 0) < 0 && ping != -2 && !note.isNullOrBlank()) {
                     Text(I18n.tr(note), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelSmall,
                         color = Pal.Red.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -364,7 +353,7 @@ internal fun MainActivity.ServerRow(s: Server, canDelete: Boolean, modifier: Mod
             if (selected) {
                 Icon(RayIcons.Check, I18n.tr("Выбран"), Modifier.padding(start = 8.dp).size(17.dp), tint = scheme.primary)
             }
-            IconButton({ if (fav) AppState.favs.remove(s.link) else AppState.favs.add(s.link); AppState.save() }) {
+            IconButton({ model.toggleFavorite(s.id) }) {
                 Icon(if (fav) RayIcons.StarFilled else RayIcons.Star, I18n.tr(if (fav) "Убрать из избранного" else "В избранное"), Modifier.size(22.dp), tint = if (fav) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
             }
             IconButton(onClick = { menu = true }) {
@@ -374,8 +363,8 @@ internal fun MainActivity.ServerRow(s: Server, canDelete: Boolean, modifier: Mod
         DropdownMenu(menu, { menu = false }) {
             if (!s.isAuto) DropdownMenuItem({ Text(I18n.tr("Копировать адрес")) }, { menu = false; copy(s.link) })
             if (!s.isAuto) DropdownMenuItem({ Text(I18n.tr("Показать QR-код")) }, { menu = false; qrAsk = true })
-            DropdownMenuItem({ Text(I18n.tr(if (fav) "Убрать из избранного" else "В избранное")) }, { menu = false; if (fav) AppState.favs.remove(s.link) else AppState.favs.add(s.link); AppState.save() })
-            if (canDelete) DropdownMenuItem({ Text(I18n.tr("Удалить"), color = Pal.Red) }, { menu = false; AppState.delete(s) })
+            DropdownMenuItem({ Text(I18n.tr(if (fav) "Убрать из избранного" else "В избранное")) }, { menu = false; model.toggleFavorite(s.id) })
+            if (canDelete) DropdownMenuItem({ Text(I18n.tr("Удалить"), color = Pal.Red) }, { menu = false; model.deleteServer(s.id) })
         }
     }
 }
@@ -403,48 +392,10 @@ internal fun MainActivity.AddDialog(onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton({ AppState.addInput(text, name); onClose() }, modifier = Modifier.heightIn(min = 48.dp), enabled = text.isNotBlank()) { Text(I18n.tr("Добавить")) } },
+        confirmButton = { TextButton({ serverCatalogViewModel.addInput(text, name); onClose() }, modifier = Modifier.heightIn(min = 48.dp), enabled = text.isNotBlank()) { Text(I18n.tr("Добавить")) } },
         dismissButton = { TextButton(onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
     )
 
 }
 
 // ================================================================ Маршруты
-
-
-
-/** Observe validated Internet connectivity without polling or initiating a network request. */
-@Composable
-private fun rememberServersInternetAvailable(): Boolean {
-    val context = LocalContext.current
-    var available by remember(context) { mutableStateOf(hasValidatedInternet(context)) }
-    DisposableEffect(context) {
-        val manager = context.getSystemService(ConnectivityManager::class.java)
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                available = hasValidatedInternet(context)
-            }
-
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                available = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            }
-
-            override fun onLost(network: Network) {
-                available = hasValidatedInternet(context)
-            }
-        }
-        runCatching { manager.registerDefaultNetworkCallback(callback) }
-        onDispose { runCatching { manager.unregisterNetworkCallback(callback) } }
-    }
-    return available && !(Demo.active && Demo.networkUnavailable)
-}
-
-private fun hasValidatedInternet(context: Context): Boolean = runCatching {
-    val manager = context.getSystemService(ConnectivityManager::class.java)
-    val network = manager.activeNetwork ?: return@runCatching false
-    val capabilities = manager.getNetworkCapabilities(network) ?: return@runCatching false
-    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-}.getOrDefault(false)
-

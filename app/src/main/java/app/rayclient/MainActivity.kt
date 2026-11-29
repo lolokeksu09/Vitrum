@@ -67,6 +67,11 @@ class MainActivity : ComponentActivity() {
             initializer { JournalViewModel(LegacyJournalRepository) }
         })[JournalViewModel::class.java]
     }
+    internal val serverCatalogViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { ServerCatalogViewModel(LegacyServerCatalogRepository(applicationContext)) }
+        })[ServerCatalogViewModel::class.java]
+    }
     private var locked by mutableStateOf(false)
 
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.leftAt = android.os.SystemClock.elapsedRealtime() }
@@ -273,7 +278,7 @@ class MainActivity : ComponentActivity() {
                 },
                 confirmButton = {
                     TextButton(
-                        { AppState.addInput(text); AppState.pendingInput = null },
+                        { serverCatalogViewModel.addInput(text); AppState.pendingInput = null },
                         enabled = !httpPlain,
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text(I18n.tr("Добавить")) }

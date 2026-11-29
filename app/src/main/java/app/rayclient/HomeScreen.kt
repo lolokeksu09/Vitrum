@@ -457,7 +457,7 @@ internal fun MainActivity.WelcomePanel() = Panel(Modifier.padding(bottom = 6.dp)
         Text(I18n.tr("Добавьте сервер"), style = MaterialTheme.typography.titleLarge)
         Text(I18n.tr("Добавьте подписку или сервер. Скопируйте ссылку из бота или панели и вставьте её одним нажатием."), Modifier.padding(top = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button({ val t = clipboardText(); if (t.isBlank()) AppState.message = I18n.tr("В буфере обмена пусто") else AppState.addInput(t) },
+        Button({ val t = clipboardText(); if (t.isBlank()) AppState.message = I18n.tr("В буфере обмена пусто") else serverCatalogViewModel.addInput(t) },
             Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("Вставить из буфера")) }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton({ scanCamera() }, Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("QR камерой")) }

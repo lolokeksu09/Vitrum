@@ -16,3 +16,9 @@ Five JVM tests cover coherent projection, immutable snapshots, stale reader guar
 Next slices: server catalog and subscription use cases, home connection state/evidence, routing/settings, shield and diagnostics; retire AppState by feature only when behavior parity is demonstrated.
 
 Official guidance: https://developer.android.com/topic/architecture/recommendations and https://developer.android.com/topic/libraries/architecture/viewmodel.
+
+## Slice 2 — Server catalog
+
+ServerCatalogRepository is the single UI adapter for legacy server/subscription operations, persisted sort, favorites, ping and validated connectivity. ServerCatalogViewModel owns transient filters; CatalogProjection derives favorites/manual/subscription groups, counts, rows and status from one immutable snapshot. The Compose catalog uses lifecycle-aware collection; the network callback is unregistered when there are no active collectors. Server selection continues through the established shared ServerChoiceUi policy and Android service intent rather than changing VPN semantics. The legacy filter fields are used only to seed demo/initial presentation; no new persistent data. No secrets saved into ViewModel saved state.
+
+Functional fixes: subscriptions that have never returned a server are still manageable; offline lists remain visible, network actions are guarded, stale row actions resolve the current entity by id, rank is evaluated once per matching server. Five new projection regression tests. Physical lifecycle, visual parity and real panel acceptance remain to be verified. Health stats are still computed from the existing Health store; structured concurrency/storage migration and other screens remain open.
