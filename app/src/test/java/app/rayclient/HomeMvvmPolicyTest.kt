@@ -1,0 +1,59 @@
+package app.rayclient
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class HomeMvvmPolicyTest {
+    private val server = Server("s", "Server", "link", null)
+    private val idle = HomeConnection(false, false, false, false, false, 0, "s", 1, "")
+    private val active = idle.copy(connected = true, since = 1000, socketPath = "/test/socket")
+    private fun source(c: HomeConnection = idle, selected: Server? = server, hasServers: Boolean = true,
+                       proof: EvidenceSnapshot? = null) =
+        HomeSource(c, "", "", selected, hasServers, null, false, false, null, "",
+            emptyList(), emptyList(), 0, 0, proof)
+
+    @Test fun powerDoesNotStartWhenSessionIsBlockedOrSwitching() {
+        assertEquals(HomePowerAction.STOP, HomeActionPolicy.power(source(idle.copy(blocked = true))))
+        assertEquals(HomePowerAction.STOP, HomeActionPolicy.power(source(idle.copy(switching = true))))
+        assertEquals(HomePowerAction.IGNORE, HomeActionPolicy.power(source(idle.copy(selecting = true))))
+        assertEquals(HomePowerAction.START, HomeActionPolicy.power(source()))
+        assertEquals(HomePowerAction.ADD, HomeActionPolicy.power(source(selected = null, hasServers = false)))
+        assertEquals(HomePowerAction.CHOOSE, HomeActionPolicy.power(source(selected = null)))
+    }
+
+    @Test fun quickSelectionCannotOverrideManualChoiceOrNewConnection() {
+        val request = QuickSelection("s", 1, listOf(server))
+        val selecting = idle.copy(selecting = true)
+        assertTrue(HomeActionPolicy.quickStillCurrent(request, selecting))
+        assertFalse(HomeActionPolicy.quickStillCurrent(request, selecting.copy(selectedId = "other")))
+        assertFalse(HomeActionPolicy.quickStillCurrent(request, selecting.copy(evidenceToken = 2)))
+        assertFalse(HomeActionPolicy.quickStillCurrent(request, selecting.copy(connected = true)))
+    }
+
+    @Test fun queuedQuickStartNeverStopsOrRestartsNewVpn() {
+        val start = QuickStart("s", 1)
+        assertTrue(HomeActionPolicy.canStart(start, idle))
+        assertFalse(HomeActionPolicy.canStart(start, active))
+        assertFalse(HomeActionPolicy.canStart(start, idle.copy(blocked = true)))
+        assertFalse(HomeActionPolicy.canStart(start, idle.copy(evidenceToken = 2)))
+    }
+
+    @Test fun externalIpResultBelongsOnlyToSameProbeSession() {
+        assertTrue(HomeActionPolicy.sameProbeSession(active, active))
+        assertFalse(HomeActionPolicy.sameProbeSession(active, active.copy(socketPath = "/other")))
+        assertFalse(HomeActionPolicy.sameProbeSession(active, active.copy(since = 2000)))
+        assertFalse(HomeActionPolicy.sameProbeSession(active, active.copy(evidenceToken = 2)))
+        assertFalse(HomeActionPolicy.sameProbeSession(active, active.copy(switching = true)))
+        assertFalse(HomeActionPolicy.sameProbeSession(active, idle))
+    }
+
+    @Test fun timerAndProofRemainSeparateAndExpire() {
+        val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
+        val ui = HomeUiState(source(active, proof = proof), 3000, false)
+        assertEquals(2L, ui.elapsedSeconds)
+        assertTrue(ui.proofFresh)
+        assertFalse(ui.copy(now = 63000).proofFresh)
+        assertNull(HomeUiState(source(active.copy(switching = true)), 3000, false).elapsedSeconds)
+        assertFalse(HomeUiState(source(active.copy(evidenceToken = 2), proof = proof), 3000, false).proofFresh)
+    }
+}

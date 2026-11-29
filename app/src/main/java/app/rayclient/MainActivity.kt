@@ -72,6 +72,11 @@ class MainActivity : ComponentActivity() {
             initializer { ServerCatalogViewModel(LegacyServerCatalogRepository(applicationContext)) }
         })[ServerCatalogViewModel::class.java]
     }
+    internal val homeViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { HomeViewModel(LegacyHomeRepository) }
+        })[HomeViewModel::class.java]
+    }
     private var locked by mutableStateOf(false)
 
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.leftAt = android.os.SystemClock.elapsedRealtime() }
@@ -186,15 +191,15 @@ class MainActivity : ComponentActivity() {
                 else ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
             }
         }
-        val quick: () -> Unit = {
-            if (!RayVpnService.connected && !RayVpnService.busy && !AppState.quickBusy && AppState.servers.isNotEmpty()) {
-                AppState.quickBusy = true
-                val pool = AppState.servers.filter { it.link in AppState.favs }.ifEmpty { AppState.servers.toList() }
-                Pinger.viaServers(pool, fast = true) { best ->
-                    AppState.quickBusy = false
-                    if (best != null) { AppState.selectedId = best; AppState.save(); runOnUiThread { toggle() } }
-                    else AppState.message = I18n.tr("Не нашёл отвечающих серверов")
-                }
+        val quick: () -> Unit = homeViewModel::quickConnect
+        val quickRequest by homeViewModel.pendingConnect.collectAsStateWithLifecycle()
+        LaunchedEffect(quickRequest) {
+            val request = quickRequest ?: return@LaunchedEffect
+            if (homeViewModel.takeQuickConnect(request)) {
+                // A stale probe must never toggle (and stop) a newer active VPN.
+                val i = VpnService.prepare(ctx)
+                if (i != null) permission.launch(i)
+                else ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
             }
         }
         LaunchedEffect(AppState.pendingConnect) {

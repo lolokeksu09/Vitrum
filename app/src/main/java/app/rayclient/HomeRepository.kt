@@ -1,0 +1,130 @@
+package app.rayclient
+
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+
+internal data class HomeConnection(
+    val connected: Boolean,
+    val busy: Boolean,
+    val blocked: Boolean,
+    val switching: Boolean,
+    val selecting: Boolean,
+    val since: Long,
+    val selectedId: String?,
+    val evidenceToken: Long,
+    val socketPath: String
+) {
+    val idle: Boolean get() = !connected && !busy && !blocked && !switching && !selecting
+    val canProbe: Boolean get() = connected && !busy && !blocked && !switching && since > 0 && socketPath.isNotBlank()
+}
+internal data class HomeSource(
+    val connection: HomeConnection,
+    val status: String,
+    val hint: String,
+    val selected: Server?,
+    val hasServers: Boolean,
+    val uptime: Double?,
+    val killSwitch: Boolean,
+    val gameMode: Boolean,
+    val gamePing: Int?,
+    val myIp: String,
+    val down: List<Long>,
+    val up: List<Long>,
+    val total: Long,
+    val today: Long,
+    val proof: EvidenceSnapshot?
+)
+internal data class QuickSelection(val selectedId: String?, val token: Long, val pool: List<Server>)
+internal data class QuickStart(val serverId: String, val token: Long)
+
+internal interface HomeRepository {
+    val snapshots: Flow<HomeSource>
+    fun current(): HomeSource
+    fun beginQuick(): QuickSelection?
+    suspend fun findBest(selection: QuickSelection): String?
+    fun finishQuick(selection: QuickSelection, best: String?): QuickStart?
+    fun cancelQuick()
+    fun canStart(request: QuickStart): Boolean
+    suspend fun readIp(connection: HomeConnection): String
+    fun publishIp(connection: HomeConnection, value: String)
+    fun checkAccess()
+    fun toggleKillSwitch()
+    fun requestAdd()
+    fun showShield()
+    fun showJournal()
+    fun showGame()
+}
+
+/** One bridge to the existing VPN service, preferences and monitoring stores. */
+internal object LegacyHomeRepository : HomeRepository {
+    private fun connection() = HomeConnection(RayVpnService.connected, RayVpnService.busy,
+        RayVpnService.blocked, RayVpnService.switching, AppState.quickBusy, RayVpnService.since,
+        AppState.selectedId, ConnectionEvidence.token, Pinger.probePath)
+    override val snapshots = snapshotFlow { current() }
+    override fun current(): HomeSource {
+        val link = connection()
+        val selected = AppState.servers.firstOrNull { it.id == link.selectedId }
+        val health = HealthUi.version.let { selected?.let { s -> Health.stats(s.link) } }
+        val today = TrafficLog.tick.let { TrafficLog.lastDays(1).let { p -> p.first + p.second } }
+        return HomeSource(link, RayVpnService.state, RayVpnService.hint, selected, AppState.servers.isNotEmpty(),
+            health?.takeIf { it.n >= 3 }?.uptime, AppState.killSwitchEffective(), AppState.gameMode,
+            AppState.gameLive?.avg, AppState.myIp, Speed.down.toList(), Speed.up.toList(), Speed.total, today,
+            ConnectionEvidence.snapshot)
+    }
+    override fun beginQuick(): QuickSelection? = synchronized(AppState) {
+        val link = connection()
+        if (!link.idle || AppState.frozen || Demo.active || AppState.servers.isEmpty()) return null
+        val pool = AppState.servers.filter { it.link in AppState.favs }.ifEmpty { AppState.servers.toList() }
+        AppState.quickBusy = true
+        QuickSelection(link.selectedId, link.evidenceToken, pool)
+    }
+    override suspend fun findBest(selection: QuickSelection): String? =
+        suspendCancellableCoroutine { continuation ->
+            Pinger.viaServers(selection.pool, fast = true) { best ->
+                if (continuation.isActive) continuation.resume(best)
+            }
+        }
+    override fun finishQuick(selection: QuickSelection, best: String?): QuickStart? = synchronized(AppState) {
+        val link = connection()
+        AppState.quickBusy = false
+        if (!HomeActionPolicy.quickStillCurrent(selection, link) || AppState.frozen) return null
+        val candidate = selection.pool.firstOrNull { it.id == best }
+        if (candidate == null) {
+            AppState.message = I18n.tr("Не нашёл отвечающих серверов")
+            return null
+        }
+        // IDs may survive a refresh; ensure the measured link is still the actual link.
+        if (AppState.servers.none { it.id == candidate.id && it.link == candidate.link }) return null
+        AppState.selectedId = candidate.id
+        AppState.save()
+        QuickStart(candidate.id, link.evidenceToken)
+    }
+    override fun cancelQuick() { AppState.quickBusy = false }
+    override fun canStart(request: QuickStart): Boolean = HomeActionPolicy.canStart(request, connection()) &&
+        !AppState.frozen && AppState.servers.any { it.id == request.serverId }
+
+    override suspend fun readIp(connection: HomeConnection): String = withContext(Dispatchers.IO) {
+        val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(connection.socketPath))
+        if (r.ms >= 0) Regex("""\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]{6,}""")
+            .find(r.body)?.value ?: "не разобрал ответ"
+        else "ошибка: ${r.note}"
+    }
+    override fun publishIp(connection: HomeConnection, value: String) {
+        if (HomeActionPolicy.sameProbeSession(connection, this.connection())) AppState.myIp = value
+    }
+    override fun checkAccess() = ConnectionEvidence.check()
+    override fun toggleKillSwitch() {
+        if (AppState.frozen) return
+        AppState.killSwitch = !AppState.killSwitchEffective()
+        AppState.scenarioKs = 0
+        AppState.save()
+    }
+    override fun requestAdd() { AppState.showAdd = true }
+    override fun showShield() { AppState.showShield = true }
+    override fun showJournal() { AppState.showJournal = true }
+    override fun showGame() { AppState.showGame = true }
+}
