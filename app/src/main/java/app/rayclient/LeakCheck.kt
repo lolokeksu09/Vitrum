@@ -4,8 +4,6 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
 
 /** Проверка того, что видят детекторы на телефоне: открытые локальные порты и IP с VPN и без. */
 object LeakCheck {
@@ -26,7 +24,7 @@ object LeakCheck {
                     c.instanceFollowRedirects = false // never follow an HTTPS response to plaintext HTTP
                     c.setRequestProperty("Accept", "text/plain")
                     if (c.responseCode !in 200..299) continue
-                    val body = c.inputStream.bufferedReader().use { it.readText().take(512) }
+                    val body = c.inputStream.bufferedReader().use { BoundedNetworkInput.prefix(it, 512, BoundedNetworkInput.deadline(System.nanoTime(), 5000)) }
                     val ip = parseIp(body)
                     val now = System.currentTimeMillis()
                     val date = c.getHeaderFieldDate("Date", 0L)
@@ -62,32 +60,26 @@ object LeakCheck {
 
     /** Открытые TCP-порты на 127.0.0.1 (любых программ). */
     fun scan(full: Boolean): List<Int> {
-        val open = java.util.Collections.synchronizedList(mutableListOf<Int>())
-        val pool = Executors.newFixedThreadPool(64)
-        try {
-            pool.invokeAll((if (full) (1..65535).toList() else common.distinct()).map { p -> Callable { try { Socket().use { it.connect(InetSocketAddress("127.0.0.1", p), 100); open += p } } catch (_: Exception) {} } })
-        } finally { pool.shutdown() }
-        return open.sorted()
+        val ports = if (full) (1..65535).toList() else common.distinct()
+        return BoundedPortScan.scan(ports) { port ->
+            try { Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 100) }; true }
+            catch (_: Exception) { false }
+        }
     }
 
     fun run(full: Boolean = false): String {
         val sb = StringBuilder()
         val t0 = System.currentTimeMillis()
-        val open = java.util.Collections.synchronizedList(mutableListOf<Int>())
-        val pool = Executors.newFixedThreadPool(64)
-        try {
-            pool.invokeAll((if (full) (1..65535).toList() else common.distinct()).map { p -> Callable { try { Socket().use { it.connect(InetSocketAddress("127.0.0.1", p), 100); open += p } } catch (_: Exception) {} } })
-        } finally { pool.shutdown() }
-        val ports = open.sorted()
+        val ports = scan(full)
         sb.appendLine("1. Открытые TCP-порты на 127.0.0.1 (всех программ, " + (if (full) "полное сканирование" else "быстрое: ${common.distinct().size} типичных портов") + "): " + if (ports.isEmpty()) "нет" else ports.joinToString(", "))
         sb.appendLine("   Просмотр занял ${(System.currentTimeMillis() - t0) / 1000} с. Порты ${BRAND} в этом списке не появляются: служебный вход работает через сокет в закрытой папке.")
         val real = directIp()
         sb.appendLine("2. Ваш реальный IP (запрос идёт мимо VPN): $real")
         if (RayVpnService.connected && Pinger.probePath.isNotEmpty()) {
             val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(Pinger.probePath))
-            val vpn = if (r.ms >= 0) ipRe.find(r.body)?.value ?: "не разобрал ответ" else "ошибка: ${r.note}"
+            val vpn = if (r.ms >= 0) parseIp(r.body) ?: "не разобрал ответ" else "ошибка: ${r.note}"
             sb.appendLine("3. IP через VPN: $vpn")
-            if (vpn == real) sb.appendLine("   IP совпадают: трафик, возможно, идёт мимо VPN.")
+            if (parseIp(vpn) != null && vpn == real) sb.appendLine("   IP совпадают: трафик, возможно, идёт мимо VPN.")
             if (r.ms < 0) {
                 sb.appendLine("   Подробности: ${r.detail.ifBlank { r.note }}")
                 val h = HeadProbe.head("http://cp.cloudflare.com/generate_204", Pinger.connector(Pinger.probePath), 6000, false)

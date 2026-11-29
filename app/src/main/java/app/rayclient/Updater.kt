@@ -15,8 +15,13 @@ object Updater {
     fun check(ctx: Context, url: String): Result<UpdateInfo?> = runCatching {
         require(url.startsWith("https://")) { "нужен адрес https://" }
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 10000; c.setRequestProperty("User-Agent", AppState.userAgent())
-        val j = JSONObject(c.inputStream.bufferedReader().readText())
+        val j = try {
+            c.connectTimeout = 10000; c.readTimeout = 10000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", AppState.userAgent())
+            require(c.responseCode in 200..299) { "HTTP ${c.responseCode}" }
+            c.inputStream.use { JSONObject(BoundedNetworkInput.readUtf8(it, 256 * 1024)) }
+        } finally { c.disconnect() }
         val code = j.getLong("code")
         val cur = PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
         val apk = j.getString("url")
@@ -75,13 +80,18 @@ object Updater {
 
     /** Проверка без своего адреса: релизы проекта на GitHub. Запрос идёт только при нажатии «Проверить сейчас» или при включённой автопроверке. */
     fun checkDefault(ctx: Context): Result<UpdateInfo?> = runCatching {
-        val c = URL(RELEASES_API).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000; c.readTimeout = 10000
-        c.setRequestProperty("User-Agent", AppState.userAgent()); c.setRequestProperty("Accept", "application/vnd.github+json")
         val sig = Integrity.signer(ctx)
         require(Integrity.matches(sig)) {
             "Автообновления доступны для сборки с подписью автора. Debug APK с одноразовой подписью обновляется только вручную"
         }
-        c.inputStream.bufferedReader().use { pick(it.readText(), appVersion(ctx) ?: "0", true) }
+        val c = URL(RELEASES_API).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10000; c.readTimeout = 10000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", AppState.userAgent())
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            require(c.responseCode in 200..299) { "HTTP ${c.responseCode}" }
+            c.inputStream.use { pick(BoundedNetworkInput.readUtf8(it, 2 * 1024 * 1024), appVersion(ctx) ?: "0", true) }
+        } finally { c.disconnect() }
     }
 }

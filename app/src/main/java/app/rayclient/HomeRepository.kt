@@ -109,8 +109,7 @@ internal object LegacyHomeRepository : HomeRepository {
 
     override suspend fun readIp(connection: HomeConnection): String = withContext(Dispatchers.IO) {
         val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(connection.socketPath))
-        if (r.ms >= 0) Regex("""\d{1,3}(\.\d{1,3}){3}|[0-9a-fA-F:]{6,}""")
-            .find(r.body)?.value ?: "не разобрал ответ"
+        if (r.ms >= 0) LeakCheck.parseIp(r.body) ?: "не разобрал ответ"
         else "ошибка: ${r.note}"
     }
     override fun publishIp(connection: HomeConnection, value: String) {
