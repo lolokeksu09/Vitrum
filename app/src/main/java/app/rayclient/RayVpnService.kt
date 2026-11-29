@@ -751,9 +751,9 @@ class RayVpnService : VpnService() {
             if (r < 0 && tun.open() >= 0) tun.ping()
             buf.addLast(r); while (buf.size > 40) buf.removeFirst()
             val live = GameStats.live(buf.toList())
-            if (!sessions.commit(g) { AppState.gameLive = live }) return
+            if (!sessions.commit(g) { if (AppState.gameTarget == target && AppState.gameMode && connected && !switching) AppState.gameLive = live }) return
             val now = System.currentTimeMillis()
-            if (now - lastNote > 6000 && connected && !switching) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "пинг ${live.avg} мс · джиттер ${live.jitter} мс · потери ${live.loss}%" else "нет ответа") }
+            if (now - lastNote > 6000 && connected && !switching && AppState.gameTarget == target && AppState.gameMode) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "пинг ${live.avg} мс · джиттер ${live.jitter} мс · потери ${live.loss}%" else "нет ответа") }
             try { Thread.sleep(2000) } catch (_: InterruptedException) { return }
         }
         } finally {

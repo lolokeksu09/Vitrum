@@ -43,10 +43,15 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
         ConnectionEvidence.token, Pinger.probePath, RayVpnService.connected && !RayVpnService.busy &&
             !RayVpnService.blocked && !RayVpnService.switching && Pinger.probePath.isNotBlank())
     override val snapshots = snapshotFlow { current() }
-    override fun current() = DiagnosticUiState(AppState.diag, AppState.diagBusy, SpeedTest.last,
+    @Volatile private var speedSession: ProbeSession? = null
+    override fun current(): DiagnosticUiState {
+        val current = session()
+        val result = SpeedTest.last.takeIf { speedSession?.let { DiagnosticRequestPolicy.sameSession(it, current) } == true }
+        return DiagnosticUiState(AppState.diag, AppState.diagBusy, result,
         AppState.appTraffic, AppState.appTrafficBusy, AppState.speedAllBusy, AppState.speedResults.toMap(),
         HealthUi.version.let { Pinger.gameCandidates() }, AppState.servers.firstOrNull { it.id == AppState.selectedId },
-        session(), RayVpnService.logTail)
+        current, RayVpnService.logTail)
+    }
     override suspend fun run(kind: DiagnosticKind, server: Server?): String = withContext(Dispatchers.IO) {
         when (kind) {
             DiagnosticKind.WIZARD -> {
@@ -64,7 +69,7 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
     override suspend fun traffic(period: AppTraffic.Period) = withContext(Dispatchers.IO) { AppTraffic.query(app, period) }
     override fun setDiagnosticBusy(busy: Boolean) { AppState.diagBusy = busy }
     override fun setReport(report: String?) { AppState.diag = report }
-    override fun setSpeed(result: SpeedResult?) { SpeedTest.last = result }
+    override fun setSpeed(result: SpeedResult?) { speedSession = if (result == null) null else session(); SpeedTest.last = result }
     override fun setTrafficBusy(busy: Boolean) { AppState.appTrafficBusy = busy }
     override fun setTraffic(result: AppTraffic.Result?) { AppState.appTraffic = result }
     override fun speedAll(url: String, candidates: List<Server>) {
@@ -110,7 +115,7 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
         val checks = Shield.evaluate(app)
         return ShieldUiState(checks, Shield.score(checks), FamilyHttpProbe.current(System.currentTimeMillis()),
             ShieldAuditHistory.entries.toList(), AppState.shieldBusy,
-            RayVpnService.connected && !RayVpnService.busy && !RayVpnService.blocked &&
+            RayVpnService.connected && !RayVpnService.busy && !RayVpnService.blocked && !RayVpnService.switching &&
                 RayVpnService.since > 0L && Pinger.probePath.isNotBlank(),
             RayVpnService.connected, RayVpnService.since, AppState.blockV6,
             DnsRoutePolicy.describe(RoutingOptions(rules = AppState.rules.toList(), doh = AppState.dnsDoh,
@@ -169,7 +174,9 @@ internal object LegacyGameRepository : GameRepository {
     }
     override fun setTarget(target: String) {
         synchronized(AppState) {
-            if (AppState.frozen || AppState.gameTarget == target) return
+            if (AppState.frozen || AppState.gameBusy || !DiagnosticPresentation.validGameTarget(target) || AppState.gameTarget == target) return
+            AppState.gameLive = null
+            AppState.gameResults = emptyList()
             AppState.gameTarget = target
             AppState.save()
         }
