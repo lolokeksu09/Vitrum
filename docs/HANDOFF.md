@@ -1,6 +1,6 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-11-12.  
+Last synchronized: 2026-11-29.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate official, author-signed **Vitrum 2.1.2 pre-release** (versionCode 287) was published on 2026-11-12 from source commit `729f27e26dc0773e358969cc53a219aee1a0a8d8`. It includes subscription error redaction merged after 2.1.1. The certificate matched the existing maintainer certificate in CI; full physical-device VPN, network/leak and data-preservation acceptance is not verified for 2.1.2.
 
@@ -50,7 +50,11 @@ The Lite workflow must not automatically create or overwrite the already publish
 
 ## Open repository tasks
 
-- No open GitHub Issues or Pull Requests existed when checked on 2026-11-12, before this maintenance PR was created. Re-check when planning subsequent work.
+- Active main-app modernization plan: [ROADMAP.md](ROADMAP.md). TV and Lite are outside this plan.
+- PR #167 merged as `b4b436a`; head `a363a86` passed [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/46257813306). No standalone check on the merge SHA was found at audit time.
+- Stage 1 changes are proposed in a PR; no new APK is published. Branch/tag rulesets and immutable release settings still need administrator verification.
+
+- At audit time, five main-app dependency PRs were open; do not merge them as part of the modernization unless verified separately.
 - `main` is not protected (`protected=false`); required status checks and tag protection are not configured. These are GitHub settings, not source-code properties.
 - Vitrum 2.1.1 remains the current stable author-signed APK. Vitrum 2.1.2 is published as an author-signed pre-release with `versionCode 287`; CI verified its official certificate, but physical-device VPN/TUN, DNS and IPv4/IPv6 acceptance remains unverified. The published 2.1.1 tag and APK are unchanged.
 - Historical plans and intermediate release notes are retained. Their historical status is stated in the documents; deletion is not required.

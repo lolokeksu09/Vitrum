@@ -2,6 +2,8 @@ name: PR checks
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_call:
 
 permissions:
@@ -41,13 +43,15 @@ jobs:
         with:
           name: Vitrum-JVM-test-results
           path: app/build/test-results/testCloneUnitTest/*.xml
-          if-no-files-found: warn
-      - name: Check translation coverage
-        run: python3 tools/i18n/dict_cov.py
+          if-no-files-found: error
+      - name: Verify release integrity guards
+        run: bash tools/test-release-guards.sh
+      - name: Check translation coverage (no new missing entries)
+        run: python3 tools/i18n/dict_cov.py --check
       - name: Validate Android 16 UI matrix shell syntax
         run: bash -n tools/clone-android16-ui.sh
       - name: Compile Debug and Clone APKs
-        run: ./gradlew assembleDebug assembleClone --no-daemon --build-cache --console=plain
+        run: ./gradlew :app:assembleDebug :app:assembleClone --no-daemon --build-cache --console=plain
       - name: Compile release (unsigned) and Clone instrumentation tests
         run: ./gradlew :app:assembleRelease :app:assembleCloneAndroidTest --no-daemon --no-build-cache --console=plain
       - name: Check that R8 retains WorkManager's database constructor

@@ -1,0 +1,27 @@
+# Vitrum modernization — active roadmap
+
+Approved 2026-11-29. Scope: main Android app `:app` (app.rayclient) and shared repository governance only. Vitrum TV and Vitrum Lite are excluded from product work. Do not remove their files or alter their independent workflows. Baseline audit: commit b4b436a2090db4a6d99956b591b0e11c669b7e83.
+
+## Execution contract
+- One large coherent patch at a time, via PR. No unrelated dependency upgrades. Finish affected checks before merge; record actual revision, results and residual risk in HANDOFF.
+- Preserve author certificate, package identity, user data, current Xray/TUN/DNS/failover semantics unless fixing a demonstrated defect. Explain migrations before applying. No root-required additions.
+- CI is not physical VPN acceptance. No security/leak claims without runtime evidence. Keep existing focused/full JVM checks, R8 and emulator checks; no cosmetic-only patch before functional work.
+- No publish/overwrite of previous APKs or tags. New signed candidates require the established release path. Promotion must not rebuild APKs.
+
+## Sequential patches
+| Stage | Status | Scope | Acceptance |
+|---|---|---|---|
+| 1. Repository & Release Hardening | In progress | Release source/asset binding, immutable publication policy, CI and translation gate, build status, docs; branch/tag settings and dependency provenance | Negative tests reject changed SHA/APK/existing release; CI green on exact head; admin-only controls recorded |
+| 2. Secure Data & Persistence | Pending | Complete portable backup including networkServerPolicy and AutoStore; versioned schema and transactional restore; stale subscription response/deletion race; encrypted snapshot consistency | Cross-key restore, interrupted write, malformed backup, deleted subscription races; backwards compatibility |
+| 3. VPN Engine Refactoring | Pending | Single session state machine, cancellation, Xray process lifecycle, native ownership; evaluate Rust JNI and Core Manager with real device compatibility gates | Existing route semantics preserved, generation/rollback tests, real ARM64 checks before dynamic core rollout |
+| 4. Kotlin MVVM Architecture | Pending | Screen ViewModels, StateFlow, repositories, use cases, structured concurrency; gradual replacement of AppState | Lifecycle/cancellation/recreation tests and no regressions |
+| 5. Functional & Performance Upgrade | Pending | Bounded network input, diagnostics evidence, deduplicated probes, storage/log limits, actual CPU/RAM/battery profiling | Measured comparable scenarios, bounded operations, regression tests |
+| 6. Premium UI/UX & Release | Pending | Existing design system, accessibility, localization debt, real screen states and release preparation | Real screenshots and UI checks; physical device acceptance, author-signed APK and digest |
+
+## Stage 1 known residual work
+- Repository settings: protect main and release tags, require checks, enable immutable releases where available; admin permissions may be needed. No destructive changes to existing releases.
+- Pin action revisions and Gradle wrapper checksum to verified upstream values; generate SBOM and audit dependency provenance, not guessed pins.
+- Translation baseline is existing extractor debt from PR #167 (112 candidates, including demo/search text); gate new and removed entries. Triage and remove entries as translations or extractor fixes land. Do not inflate baseline to make CI green.
+
+## Evidence
+Prior audit: PR #167 head a363a86db0805870bcda488e472b547f563eb286 passed run 46257813306 in 5m20s; merge b4b436a has no separate checks. 2.1.1 stable, 2.1.2 signed pre-release; no physical acceptance of 2.1.2. This roadmap is the single active plan; historical plans are reference only.
