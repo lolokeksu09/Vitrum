@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -47,6 +49,7 @@ internal fun MainActivity.ServersTab() {
     val countryNow = ui.effectiveCountry
     val favList = ui.favorites
     val manual = ui.manual
+    val collapsed by model.collapsedGroups.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = LocalTabBottom.current)) {
         item {
             RayScreenHeader(I18n.tr("Серверы"), Modifier.padding(top = 16.dp)) {
@@ -60,7 +63,7 @@ internal fun MainActivity.ServersTab() {
                 FilledIconButton({ model.requestAdd() }) { Icon(RayIcons.Plus, I18n.tr("Добавить")) }
             }
             OutlinedTextField(ui.filters.query, model::search, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true,
-                placeholder = { Text(I18n.tr("Поиск по названию")) }, leadingIcon = { Icon(RayIcons.Search, null) },
+                label = { Text(I18n.tr("Поиск по названию")) }, leadingIcon = { Icon(RayIcons.Search, null) },
                 trailingIcon = { if (ui.filters.query.isNotEmpty()) IconButton({ model.search("") }) { Icon(RayIcons.Close, I18n.tr("Очистить")) } },
                 shape = RoundedCornerShape(10.dp))
             if (!internetAvailable) {
@@ -206,14 +209,21 @@ internal fun MainActivity.ServersTab() {
         ui.groups.forEach { group ->
             val sub = group.subscription
             val list = group.rows
+            val expanded = CatalogGroupPolicy.expanded(sub.id, collapsed, ui.filters)
                 item(key = "sub-${sub.id}") {
                     var menu by remember { mutableStateOf(false) }
-                    Column(Modifier.padding(top = 20.dp, bottom = 8.dp)) {
+                    Column(Modifier.padding(top = 16.dp, bottom = 4.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                            Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(enabled = !CatalogGroupPolicy.filtered(ui.filters), role = Role.Button) { model.toggleGroup(sub.id, ui.filters) }
+                                .semantics { stateDescription = I18n.tr(if (expanded) "Свернуть" else "Подробнее") }
+                                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(RayIcons.Chevron, null, Modifier.size(16.dp).rotate(if (expanded) 90f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
                                 Text(sub.name, style = MaterialTheme.typography.titleSmall)
                                 val upd = if (sub.updated == 0L) I18n.tr("обновления ещё не было") else I18n.tr("обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(sub.updated)))
                                 Text(I18n.tr("${group.count} серверов · $upd"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             }
                             Box {
                                 IconButton({ menu = true }) { Icon(RayIcons.More, I18n.tr("Меню подписки")) }
@@ -235,7 +245,7 @@ internal fun MainActivity.ServersTab() {
                         }
                     }
                 }
-                items(list, key = { it.server.id }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem()) }
+                if (expanded) items(list, key = { it.server.id }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem(), showSubscription = false) }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -272,13 +282,13 @@ internal fun MainActivity.ServersTab() {
 }
 
 @Composable
-internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifier: Modifier = Modifier) {
+internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifier: Modifier = Modifier, showSubscription: Boolean = true) {
     val model = serverCatalogViewModel
     val s = row.server
     val selected = row.selected
     val fav = row.favorite
     val (flag, nm) = remember(s.name) { splitFlag(s.name) }
-    val protocols = chipsOf(s.link).joinToString(" · ") { I18n.tr(it.first) }
+    val protocols = remember(s.link, I18n.locale) { chipsOf(s.link).joinToString(" · ") { I18n.tr(it.first) } }
     val subscriptionName = row.subscriptionName
     var menu by remember { mutableStateOf(false) }
     var selectionBlocked by remember(s.id) { mutableStateOf(false) }
@@ -292,13 +302,12 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
         onDismiss = { qrAsk = false }
     )
     if (qrShow) QrDialog(s.name, s.link) { qrShow = false }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = MaterialTheme.shapes.medium
     val scheme = MaterialTheme.colorScheme
     val ping = row.ping
     Box(modifier) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(shape)
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
             .background(if (selected) scheme.secondaryContainer else Color.Transparent)
-            .then(if (selected) Modifier.border(1.dp, scheme.primary.copy(alpha = 0.42f), shape) else Modifier)
             .semantics { this.selected = selected }
             .combinedClickable(
                 onClickLabel = I18n.tr("Выбрать сервер"),
@@ -310,15 +319,19 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                 onLongClick = { menu = true }
             )
             .padding(start = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) { Text(flag, fontSize = 18.sp) }
+            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+                if (selected) Icon(RayIcons.Check, I18n.tr("Выбран"), Modifier.size(18.dp), tint = scheme.primary)
+                else if (flag.isNotBlank()) Text(flag, fontSize = 18.sp)
+                else Icon(RayIcons.Globe, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(nm, style = MaterialTheme.typography.titleSmall,
                     color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val desc = remember(s.link) { Links.serverDescription(s.link) }
                 if (desc != null) Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!subscriptionName.isNullOrBlank()) Text(
+                if (showSubscription && !subscriptionName.isNullOrBlank()) Text(
                     I18n.tr("Подписка") + ": " + subscriptionName,
                     Modifier.padding(top = 2.dp),
                     style = MaterialTheme.typography.labelSmall,
@@ -336,7 +349,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                 val note = row.note
                 if ((ping ?: 0) < 0 && ping != -2 && !note.isNullOrBlank()) {
                     Text(I18n.tr(note), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelSmall,
-                        color = Pal.Red.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        color = Pal.Red, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (ping != null) {
                     val pingColor = if (ping == -2) scheme.onSurfaceVariant else if (ping < 0) Pal.Red else pingColor(ping)
@@ -350,12 +363,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                     )
                 }
             }
-            if (selected) {
-                Icon(RayIcons.Check, I18n.tr("Выбран"), Modifier.padding(start = 8.dp).size(17.dp), tint = scheme.primary)
-            }
-            IconButton({ model.toggleFavorite(s.id) }) {
-                Icon(if (fav) RayIcons.StarFilled else RayIcons.Star, I18n.tr(if (fav) "Убрать из избранного" else "В избранное"), Modifier.size(22.dp), tint = if (fav) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
-            }
+            if (fav) Icon(RayIcons.StarFilled, I18n.tr("Избранное"), Modifier.padding(start = 6.dp).size(16.dp), tint = Pal.Amber)
             IconButton(onClick = { menu = true }) {
                 Icon(RayIcons.More, I18n.tr("Действия с сервером"))
             }
@@ -371,8 +379,9 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
 
 @Composable
 internal fun MainActivity.AddDialog(onClose: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    var name by rememberSaveable { mutableStateOf("") }
+    // Import links may contain credentials; do not write drafts to saved instance state.
+    var text by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
     RayDialogFrame(
         title = I18n.tr("Добавить"),
         onDismiss = onClose,

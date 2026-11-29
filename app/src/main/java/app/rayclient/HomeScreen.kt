@@ -112,16 +112,17 @@ internal fun MainActivity.PowerButton(
 /** Колонка панели скорости: крупное число и живой график за последние 40 секунд. */
 @Composable
 private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, history: List<Long>) {
-    Column(mod.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp)) {
+    Column(mod.padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
         Canvas(Modifier.fillMaxWidth().height(28.dp).padding(top = 6.dp)) {
             if (history.size < 2) return@Canvas
             val mx = (history.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
+            drawLine(color.copy(alpha = 0.18f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
             val dx = size.width / (history.size - 1)
             val line = Path()
             history.forEachIndexed { k, v ->
-                val x = k * dx; val y = size.height - (v / mx) * size.height
+                val x = k * dx; val y = size.height - (v.coerceAtLeast(0L) / mx).coerceIn(0f, 1f) * size.height
                 if (k == 0) line.moveTo(x, y) else line.lineTo(x, y)
             }
             drawPath(line, color, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
@@ -137,7 +138,7 @@ private fun QuickAction(mod: Modifier, text: String, enabled: Boolean = true, on
         shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(horizontal = 10.dp)
     ) {
-        Text(I18n.tr(text), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(I18n.tr(text), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelLarge)
     }
 }
@@ -166,7 +167,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         err || blocked -> Pal.Red
         busy || switching -> Pal.Amber
         connected -> Pal.Green
-        else -> MaterialTheme.colorScheme.outline
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val tick = ui.now
     val downHist = source.down
@@ -174,7 +175,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
     val down = downHist.lastOrNull() ?: 0L
     val up = upHist.lastOrNull() ?: 0L
     val total = source.total
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = LocalTabBottom.current)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalTabBottom.current + 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(end = 10.dp).size(34.dp))
             Text(BRAND, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
@@ -186,15 +187,11 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 Icon(painterResource(R.drawable.ic_shield), I18n.tr("Щит приватности"), Modifier.size(15.dp), tint = sc); Spacer(Modifier.width(5.dp))
                 Text(I18n.tr("Щит"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
             }
-            val ks = source.killSwitch
-            Pill(model::toggleKillSwitch,
-                if (ks) Pal.Green.copy(alpha = 0.16f) else Tone.fill) {
-                Icon(RayIcons.Lock, "Kill switch", Modifier.size(15.dp), tint = if (ks) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+
         }
         Panel(Modifier.padding(top = 16.dp, bottom = 10.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(9.dp).clip(CircleShape).background(statusTint)
                     )
@@ -209,20 +206,22 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 Text(
                     I18n.tr(presentation.title),
                     Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineLarge,
+                    textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
                     Modifier.padding(top = 5.dp),
                     style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
                     color = if (err || blocked) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 ui.elapsedSeconds?.let { sec ->
                     Text(
                         "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60),
                         Modifier.padding(top = 9.dp),
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -232,6 +231,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                         source.hint,
                         Modifier.padding(top = 10.dp),
                         color = Pal.Amber,
+                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -272,11 +272,12 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     ) {
                         val (flag, nm) = splitFlag(sel?.name ?: "")
                         Box(
-                            Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+                            Modifier.size(40.dp).clip(MaterialTheme.shapes.medium)
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(if (sel == null) "+" else flag, fontSize = 24.sp)
+                            if (sel == null || flag.isBlank()) Icon(if (sel == null) RayIcons.Plus else RayIcons.Globe, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else Text(flag, fontSize = 22.sp)
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
@@ -307,7 +308,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                         }
                         Icon(
                             RayIcons.Chevron, null,
-                            Modifier.padding(start = 8.dp).size(20.dp).rotate(-90f),
+                            Modifier.padding(start = 8.dp).size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -315,54 +316,8 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
             }
         }
 
-        // Secondary entry points stay below the connection action and server choice.
-        Panel(Modifier.padding(bottom = 14.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (connected) {
-                    QuickAction(
-                        Modifier.weight(1f),
-                        if (source.myIp.isBlank()) "Мой IP" else source.myIp,
-                        enabled = !busy && !switching && !ui.ipBusy,
-                        onClick = model::checkIp
-                    )
-                } else {
-                    QuickAction(
-                        Modifier.weight(1f),
-                        "Авто-выбор",
-                        enabled = connection.idle && source.hasServers,
-                        onClick = quick
-                    )
-                }
-                QuickAction(Modifier.weight(1f), "Журнал", onClick = model::showJournal)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .clickable(role = Role.Button) { model.showGame() }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_gamepad), null, Modifier.size(22.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(I18n.tr("Игровой режим"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                val gamePing = source.gamePing
-                Text(
-                    I18n.tr(if (!source.gameMode) "выкл"
-                    else if (gamePing != null && gamePing >= 0) "$gamePing мс" else "вкл"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (source.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Icon(RayIcons.Chevron, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
         // Manual HTTP evidence only; never imply device-wide leak protection.
-        AnimatedVisibility(connected && !busy && !blocked && !switching) {
+        if (connected && !busy && !blocked && !switching) {
             val proof = source.proof
             val fresh = ui.proofFresh
             val checking = fresh && proof?.outcome == ProbeOutcome.CHECKING
@@ -409,23 +364,79 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 }
             }
         }
-        AnimatedVisibility(connected && !switching, enter = fadeIn(tween(400)) + expandVertically(tween(400)), exit = fadeOut(tween(200)) + shrinkVertically(tween(200))) {
+        if (connected && !switching && !busy && !blocked) {
+            GroupTitle("Трафик")
             Panel(Modifier.padding(bottom = 10.dp)) {
-                Row(Modifier.height(IntrinsicSize.Min)) {
-                    SpeedCol(Modifier.weight(1f), "↓ Загрузка", speed(down), Pal.Green, downHist.toList())
-                    Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(Tone.divider))
-                    SpeedCol(Modifier.weight(1f), "↑ Отдача", speed(up), Pal.Blue, upHist.toList())
-                    Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(Tone.divider))
-                    Column(Modifier.weight(0.8f).padding(start = 14.dp, end = 14.dp, top = 12.dp)) {
-                        Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        Text(size(total), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, maxLines = 1)
-                        // за сегодня (все сеансы), из статистики трафика
-                        val dayTotal = source.today
-                        Text(I18n.tr("Сегодня ${size(dayTotal)}"), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+                    SpeedCol(Modifier.fillMaxWidth(), "↓ Загрузка", speed(down), Pal.Green, downHist)
+                    HorizontalDivider(color = Tone.divider)
+                    SpeedCol(Modifier.fillMaxWidth(), "↑ Отдача", speed(up), Pal.Blue, upHist)
+                } else {
+                    Row(Modifier.height(IntrinsicSize.Min)) {
+                        SpeedCol(Modifier.weight(1f), "↓ Загрузка", speed(down), Pal.Green, downHist)
+                        Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(Tone.divider))
+                        SpeedCol(Modifier.weight(1f), "↑ Отдача", speed(up), Pal.Blue, upHist)
                     }
+                }
+                HorizontalDivider(color = Tone.divider)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(size(total), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
+                    val dayTotal = source.today
+                    Text(I18n.tr("Сегодня ${size(dayTotal)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+        // Secondary entry points stay below the connection action and server choice.
+        Panel(Modifier.padding(bottom = 10.dp)) {
+            SwitchRow("Kill switch", "", source.killSwitch) { model.toggleKillSwitch() }
+            HorizontalDivider(color = Tone.divider)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (connected) {
+                    QuickAction(
+                        Modifier.weight(1f),
+                        "Мой IP",
+                        enabled = !busy && !switching && !ui.ipBusy,
+                        onClick = model::checkIp
+                    )
+                } else {
+                    QuickAction(
+                        Modifier.weight(1f),
+                        "Авто-выбор",
+                        enabled = connection.idle && source.hasServers,
+                        onClick = quick
+                    )
+                }
+                QuickAction(Modifier.weight(1f), "Журнал", onClick = model::showJournal)
+            }
+            if (connected && source.myIp.isNotBlank()) Text(source.myIp, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center)
+            HorizontalDivider(color = Tone.divider)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .clickable(role = Role.Button) { model.showGame() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_gamepad), null, Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(I18n.tr("Игровой режим"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                val gamePing = source.gamePing
+                Text(
+                    I18n.tr(if (!source.gameMode) "выкл"
+                    else if (gamePing != null && gamePing >= 0) "$gamePing мс" else "вкл"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (source.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(RayIcons.Chevron, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
 
     }
 }

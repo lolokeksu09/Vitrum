@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
             if (it.resultCode == Activity.RESULT_OK) ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
         }
         val toggle: () -> Unit = {
-            if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked)
+            if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching)
                 ctx.startService(Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_STOP))
             else {
                 val i = VpnService.prepare(ctx)
