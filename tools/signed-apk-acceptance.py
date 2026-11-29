@@ -2,6 +2,7 @@
 """Exercise the published APK unchanged on a fresh isolated emulator. No real credentials."""
 import os
 import json
+import zipfile
 import re
 import shlex
 import subprocess
@@ -317,7 +318,8 @@ def backup_export():
         if p:
             shell("input","tap",str(p[0]),str(p[1]))
             tap("Downloads")
-    tap("Save",bottom=True)
+    # DocumentsUI uses uppercase SAVE on the tested Android 15 image.
+    tap("SAVE",bottom=True)
     end=time.monotonic()+25
     while time.monotonic()<end:
         files=shell("ls","/sdcard/Download",check=False)
@@ -357,6 +359,9 @@ def backup_restore():
         back()
     tap("Next",bottom=True)
     # Wrong password must not reach the destructive confirmation.
+    # Allow PBKDF2 to finish; the wrong-password toast is ephemeral.
+    time.sleep(3)
+    capture("backup-wrong-password")
     wait("Password",timeout=20)
     if find(tree(),"Replace data from the backup?"):
         raise AssertionError("Wrong password reached restore confirmation")
@@ -393,6 +398,40 @@ def probe(nonce, expect):
     shell("am","force-stop","qa.vitrum.probe")
     launch()
 
+def native_diagnostics():
+    # Compare execution of the unchanged packaged ELF under the emulator shell.
+    # This is not the app UID/JNI path, and must not be used as device acceptance.
+    with zipfile.ZipFile(OUT/"Vitrum.apk") as apk:
+        raw=apk.read("lib/arm64-v8a/libxray.so")
+    local=OUT/"probe"/"xray-original"
+    local.write_bytes(raw)
+    remote="/data/local/tmp/vitrum-qa-xray"
+    try:
+        adb("push",str(local),remote)
+        shell("chmod","700",remote)
+        p=subprocess.run(ADB+["shell",remote,"version"],capture_output=True,timeout=20)
+        (OUT/"native-exec-probe.txt").write_text("Shell-only exec comparison; not app JNI acceptance\nexit="+str(p.returncode)+"\n"+p.stdout.decode(errors="replace")+p.stderr.decode(errors="replace"))
+    except Exception as e:
+        (OUT/"native-exec-probe.txt").write_text("Probe unavailable: "+str(e))
+    finally:
+        shell("rm","-f",remote,check=False)
+        local.unlink(missing_ok=True)
+
+native_diagnostics()
+
+def collect_vpn_failure():
+    (OUT/"vpn-start-logcat.txt").write_text(adb("logcat","-d","-v","threadtime","-t","1200"))
+    (OUT/"vpn-start-connectivity.txt").write_text(shell("dumpsys","connectivity"))
+    capture("vpn-start-failure-home")
+    try:
+        tap("Settings",bottom=True)
+        scroll_tap("Diagnostics")
+        scroll_tap("Show Xray log")
+        capture("vpn-start-xray-log")
+        (OUT/"vpn-start-xray-log.txt").write_text("\n".join(n.get("text","") for n in tree("vpn-start-xray-log").iter("node") if n.get("text")))
+    except Exception as e:
+        (OUT/"vpn-start-xray-log.txt").write_text("UI log unavailable: "+str(e))
+
 def vpn_data():
     # The probe uses TEST-NET-3 and has no access to public IP destinations.
     # An explicit VPN rule precedes private-address bypass.
@@ -420,7 +459,11 @@ def vpn_data():
     tap("Connect")
     tap("OK",bottom=True)
     try:
-        wait("Disconnect",timeout=45)
+        try:
+            wait("Disconnect",timeout=45)
+        except Exception:
+            collect_vpn_failure()
+            raise
         capture("vpn-connected")
         (OUT/"connected-meminfo.txt").write_text(shell("dumpsys","meminfo",PKG))
         probe("connected",True)
