@@ -253,6 +253,30 @@ object ConfigBuilder {
         return cfg.toString(2)
     }
 
+    /** Separate isolated HTTP probe for one sanitized, IP-pinned subscription plan.
+     * Keep the actual balancer and its observer; unmatched traffic is blocked.
+     * No TUN, direct outbound, panel inbounds or TCP listening ports.
+     */
+    internal fun buildAutoProbe(plan: AutoPlan, path: String, strategy: Int): String {
+        require(plan.outbounds.isNotEmpty() && plan.balancers.isNotEmpty())
+        val tags = plan.outbounds.map { it.getString("tag") }.toSet()
+        require("block" !in tags && "direct" !in tags)
+        require(plan.balancers.all { it.optString("fallbackTag") in tags })
+        val outs = JSONArray().put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+        plan.outbounds.forEach { outs.put(JSONObject(it.toString())) }
+        val routing = JSONObject().put("domainStrategy", "AsIs")
+            .put("balancers", JSONArray(plan.balancers.mapIndexed { i, b ->
+                if (i == 0) BalancerStrategy.apply(b, strategy, plan.burst != null) else JSONObject(b.toString())
+            }))
+            .put("rules", JSONArray().put(JSONObject().put("type", "field")
+                .put("inboundTag", JSONArray(listOf("probe-in"))).put("balancerTag", plan.mainBalancer)))
+        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+            .put("inbounds", JSONArray().put(JSONObject().put("tag", "probe-in")
+                .put("listen", path).put("protocol", "http").put("settings", JSONObject())))
+            .put("outbounds", outs).put("routing", routing)
+            .apply { plan.burst?.let { put("burstObservatory", JSONObject(it.toString())) } }.toString(2)
+    }
+
     /** Один процесс Xray на все серверы: сокет dir/p<i>.sock выходит строго через сервер i. Портов нет. */
     fun buildProbe(items: List<Pair<ParsedLink, String>>, dir: String, logLevel: String = "warning"): String {
         val inb = JSONArray(); val outs = JSONArray(); val rules = JSONArray()

@@ -57,6 +57,33 @@ class AutoSubTest {
 
     private fun plans() = AutoSub.parse(fixture(), "sub1")
 
+    @Test fun autoProbeRoutesThroughItsOwnBalancerWithoutDirectFallback() {
+        for (ref in plans().configs) {
+            val plan = AutoSub.pinAddresses(ref.plan) { "203.0.113.99" }!!
+            val config = JSONObject(ConfigBuilder.buildAutoProbe(plan, "/data/probe/p.sock", 0))
+            val inbound = config.getJSONArray("inbounds").getJSONObject(0)
+            assertEquals(1, config.getJSONArray("inbounds").length())
+            assertEquals("/data/probe/p.sock", inbound.getString("listen"))
+            assertFalse(inbound.has("port"))
+            val routing = config.getJSONObject("routing")
+            assertEquals(plan.mainBalancer, routing.getJSONArray("rules").getJSONObject(0).getString("balancerTag"))
+            val out = config.getJSONArray("outbounds")
+            assertEquals("blackhole", out.getJSONObject(0).getString("protocol"))
+            assertFalse((0 until out.length()).any { out.getJSONObject(it).getString("protocol") == "freedom" })
+            assertEquals(plan.balancers.size, routing.getJSONArray("balancers").length())
+            assertEquals(plan.burst!!.toString(), config.getJSONObject("burstObservatory").toString())
+            assertFalse(config.toString().contains("10808"))
+        }
+    }
+
+    @Test fun mixedCatalogUsesComparableHttpProbeWithoutChangingVpnMode() {
+        assertEquals(2, CatalogPingPolicy.effectiveMode(0, true))
+        assertEquals(2, CatalogPingPolicy.effectiveMode(1, true))
+        assertEquals(2, CatalogPingPolicy.effectiveMode(2, true))
+        assertEquals(3, CatalogPingPolicy.effectiveMode(3, true))
+        for (mode in 0..3) assertEquals(mode, CatalogPingPolicy.effectiveMode(mode, false))
+    }
+
     @Test fun parseTakesOnlyBalancerConfigs() {
         val p = plans()
         assertEquals(listOf("🇪🇺 Wi-Fi • Авто-выбор", "🇩🇪 Россия -> Германия (Мост)"), p.configs.map { it.name })
