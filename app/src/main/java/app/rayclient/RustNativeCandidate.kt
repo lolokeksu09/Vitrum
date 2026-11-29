@@ -1,6 +1,6 @@
 package app.rayclient
 
-/** Opt-in Clone-only candidate; never selected by RayVpnService. */
+/** Selected by the common Native API only in the explicitly opted-in Clone build. */
 internal object RustNativeCandidate {
     init {
         System.loadLibrary("vitrum_process")

@@ -14,9 +14,13 @@ cargo build --manifest-path "$ROOT/native/vitrum-process/Cargo.toml" --locked --
 cp "$TARGET/aarch64-linux-android/release/libvitrum_process.so" "$OUT/"
 "$CC" -shared -fPIC -Wall -Wextra -Werror -Wl,-z,defs -Wl,-z,max-page-size=16384 -Wl,-soname,libspawn_rust_jni.so \
   "$ROOT/native/vitrum-process/jni/bridge.c" -L"$OUT" -lvitrum_process -o "$OUT/libspawn_rust_jni.so"
-"$BIN/llvm-readelf" -h "$OUT/libvitrum_process.so" | grep -q AArch64
-"$BIN/llvm-readelf" -h "$OUT/libspawn_rust_jni.so" | grep -q AArch64
-"$BIN/llvm-readelf" -d "$OUT/libspawn_rust_jni.so" | grep -q 'libvitrum_process.so'
+for lib in libvitrum_process.so libspawn_rust_jni.so; do
+  header="$("$BIN/llvm-readelf" -h "$OUT/$lib")"
+  grep -q AArch64 <<< "$header"
+  "$BIN/llvm-readelf" -lW "$OUT/$lib" | awk '$1 == "LOAD" { seen++; if ($NF != "0x4000" && $NF != "0x10000") bad=1 } END { exit (!seen || bad) }'
+done
+dynamic="$("$BIN/llvm-readelf" -d "$OUT/libspawn_rust_jni.so")"
+grep -q 'libvitrum_process.so' <<< "$dynamic"
 symbols="$("$BIN/llvm-nm" -D --defined-only "$OUT/libspawn_rust_jni.so")"
 for name in spawn alive stop; do
   grep -q "Java_app_rayclient_RustNativeCandidate_$name$" <<< "$symbols"
