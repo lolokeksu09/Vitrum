@@ -82,11 +82,13 @@ class JournalMvvmTest {
         } finally { collector.cancel(); scope.cancel() }
     }
 
-    @Test fun rootNavigationRetainsIndependentTabAndSheetState() {
+    @Test fun rootNavigationClosesSheetWhenSwitchingPrimaryDestination() {
         val vm = RootViewModel(RootNavigationState(1, true))
         vm.selectTab(0)
+        assertEquals(RootNavigationState(0, false), vm.state.value)
+        vm.showServers(true)
         assertEquals(RootNavigationState(0, true), vm.state.value)
-        vm.showServers(false)
+        vm.back()
         assertEquals(RootNavigationState(0, false), vm.state.value)
     }
 }
