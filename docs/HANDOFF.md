@@ -23,7 +23,7 @@ Consolidated changelog: [docs/releases/v2.0.0.md](releases/v2.0.0.md). Public hi
 - Main application: Android, package ID `app.rayclient`, based on Xray-core.
 - Separate Lite build: package ID `app.rayclient.lite`, ARMv7/Android 6+.
 - The main Gradle project retains an internal Clone build variant for testing. It is not a separate public product or release.
-- Build versions and dependencies are defined in Gradle configuration. Version 2.1.2 changes only `app/build.gradle.kts` versionCode/versionName; dependencies, minSdk/targetSdk and Lite remain unchanged.
+- Build versions and dependencies are defined in Gradle configuration. Candidate 2.1.3 (versionCode 288) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
 
 ### Remaining GitHub Actions
 
@@ -35,7 +35,7 @@ Consolidated changelog: [docs/releases/v2.0.0.md](releases/v2.0.0.md). Public hi
 | `.github/workflows/pr-check.yml` | JVM tests, R8 constructor guard, Debug/Clone/release compilation and package checks |
 | `.github/workflows/main-app-startup-emulator.yml` | Android 13 debug and optimized-release UI launch/relaunch smoke (x86_64 only) |
 | `.github/workflows/release-artifact-smoke.yml` | PR check of cross-job artifact upload/download integrity |
-| `.github/workflows/showcase-emulator.yml` | Manual-only Android 13 screenshot capture with synthetic data |
+| `.github/workflows/showcase-emulator.yml` | Manual and release-acceptance PR Android 13 screenshot capture and navigation with synthetic data |
 
 The Lite workflow must not automatically create or overwrite the already published `lite-v1.0.0`. Completed one-shot 2.1.0/2.1.1/2.1.2 release-request workflows and older publisher/retry/probe workflows have been removed. Do not restore them without a specific new release requirement.
 
@@ -52,7 +52,7 @@ The Lite workflow must not automatically create or overwrite the already publish
 
 - Active main-app modernization plan: [ROADMAP.md](ROADMAP.md). TV and Lite are outside this plan.
 - PR #167 merged as `b4b436a`; head `a363a86` passed [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/46257813306). No standalone check on the merge SHA was found at audit time.
-- Stage 1 changes are proposed in a PR; no new APK is published. Branch/tag rulesets and immutable release settings still need administrator verification.
+- Modernization PRs #168–#187 are merged. Latest integration revision before release preparation: `69137330fa2fb1fd6351899f5ec69adaabe807da`. All design PRs passed JVM/build checks and Android 13 startup smoke. A separate 2.1.3 candidate is prepared but not published. Branch/tag rulesets and immutable release settings still need administrator verification.
 
 - At audit time, five main-app dependency PRs were open; do not merge them as part of the modernization unless verified separately.
 - `main` is not protected (`protected=false`); required status checks and tag protection are not configured. These are GitHub settings, not source-code properties.
