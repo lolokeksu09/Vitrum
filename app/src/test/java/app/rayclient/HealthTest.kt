@@ -21,6 +21,20 @@ class HealthTest {
         assertEquals(0.6, Health.stats("B", now)!!.uptime, 1e-9)
         assertNull(Health.stats("нет такого", now))
     }
+    @Test fun sharedCatalogSummaryProducesSameRatingAsDirectHistory() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        Health.add("known", true, 80, now - 2, HealthMethod.HEAD)
+        Health.add("known", true, 120, now - 1, HealthMethod.GAME)
+        Health.add("known", false, 0, now, HealthMethod.MONITOR)
+        for (link in listOf("known", "missing")) {
+            for (ping in listOf(null, -1, 0, 20, 800)) {
+                assertEquals(Health.rank(link, ping, now),
+                    Health.rankFromStats(Health.catalogStats(link, now), ping), 1e-12)
+            }
+        }
+    }
+
     @Test fun expiredHistoryFromOtherServersIsPruned() {
         Health.clear()
         val now = 2_000_000_000_000L

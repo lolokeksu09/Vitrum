@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,15 @@ internal object CatalogGroupPolicy {
 
 internal object CatalogProjection {
     fun build(source: CatalogSource, filters: CatalogFilters, internet: Boolean,
-              stats: (String) -> Stat?, rank: (String, Int?) -> Double): CatalogUiState {
+              stats: (String) -> Stat?, rank: (Stat?, Int?) -> Double = Health::rankFromStats,
+              checkActive: () -> Unit = {}): CatalogUiState {
+        // Per projection only: no retained cache of server links or expired daily stats.
+        val history = HashMap<String, Stat?>()
+        fun health(link: String): Stat? {
+            checkActive()
+            if (!history.containsKey(link)) history[link] = stats(link)
+            return history[link]
+        }
         val countries = Countries.available(source.servers.map { it.name })
         val country = filters.country.takeIf { code -> countries.size >= 2 && countries.any { it.first == code } }.orEmpty()
         val matching = source.servers.filter {
@@ -70,17 +79,19 @@ internal object CatalogProjection {
         val sorted = when (source.sort) {
             CatalogSort.DEFAULT -> matching
             CatalogSort.PING -> matching.sortedBy { source.pings[it.id]?.takeIf { p -> p > 0 } ?: Int.MAX_VALUE }
-            CatalogSort.RATING -> matching.map { it to rank(it.link, source.pings[it.id]) }.sortedByDescending { it.second }.map { it.first }
+            CatalogSort.RATING -> matching.map { it to rank(health(it.link), source.pings[it.id]) }.sortedByDescending { it.second }.map { it.first }
         }
         val names = source.subscriptions.associate { it.id to it.name }
         val counts = source.servers.mapNotNull { it.subId }.groupingBy { it }.eachCount()
         fun row(s: Server): CatalogRow {
-            val health = stats(s.link)
+            val health = health(s.link)
             return CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
                 s.subId?.let { names[it] }, source.pings[s.id], source.pingNotes[s.id],
                 health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0, health?.methods.orEmpty())
         }
-        val rows = sorted.map(::row)
+        val comparisonRows = source.servers.map(::row)
+        val rowsById = comparisonRows.associateBy { it.server.id }
+        val rows = sorted.map { rowsById.getValue(it.id) }
         val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }
         val showEmptyGroups = filters.query.isBlank() && country.isEmpty() && filters.type == CatalogType.ALL
         val autoCounts = source.servers.filter { it.isAuto }.mapNotNull { it.subId }.groupingBy { it }.eachCount()
@@ -94,7 +105,7 @@ internal object CatalogProjection {
             if (filters.favoritesOnly) emptyList() else rows.filter { it.server.subId == null && !it.favorite },
             groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
             source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
-            source.connected, source.routeBusy, internet, source.servers.map(::row), source.servers.any { it.isAuto })
+            source.connected, source.routeBusy, internet, comparisonRows, source.servers.any { it.isAuto })
     }
 }
 
@@ -107,12 +118,12 @@ internal class ServerCatalogViewModel(
     private val collapsed = MutableStateFlow<Set<String>>(emptySet())
     val collapsedGroups = collapsed.asStateFlow()
     fun toggleGroup(id: String, filters: CatalogFilters) { collapsed.update { CatalogGroupPolicy.toggle(id, it, filters) } }
-    private fun project(source: CatalogSource, filters: CatalogFilters, internet: Boolean) =
-        CatalogProjection.build(source, filters, internet, repository::stats, repository::rank)
     val state = combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
         Triple(source, filter, online)
     }.mapLatest { (source, filter, online) ->
-        withContext(Dispatchers.Default) { project(source, filter, online) }
+        withContext(Dispatchers.Default) {
+            CatalogProjection.build(source, filter, online, repository::stats, checkActive = { ensureActive() })
+        }
     }.stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0),
         CatalogProjection.build(repository.current(), filters.value, repository.internetNow(), { null }, { _, _ -> 0.5 }))
 

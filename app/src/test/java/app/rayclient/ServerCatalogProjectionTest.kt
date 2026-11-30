@@ -73,12 +73,41 @@ class ServerCatalogProjectionTest {
     @Test fun pingSortKeepsFailuresAtEndAndRankEvaluatesEachServerOnce() {
         val noFavs = source.copy(favorites = emptySet(), sort = CatalogSort.PING)
         assertEquals(listOf(nl.id, de.id), project(noFavs).groups.first().rows.map { it.server.id })
-        val calls = mutableListOf<String>()
+        val calls = mutableListOf<Int?>()
         val ranked = CatalogProjection.build(noFavs.copy(sort = CatalogSort.RATING), CatalogFilters(), true,
-            { null }, { link, _ -> calls += link; if (link == de.link) 1.0 else 0.0 })
+            { link -> if (link == de.link) Stat(3, 1.0, 40, emptyList()) else null },
+            { stat, ping -> calls += ping; if (stat != null) 1.0 else 0.0 })
         assertEquals(3, calls.size)
         assertEquals(3, calls.distinct().size)
         assertEquals(de.id, ranked.groups.first().rows.first().server.id)
+    }
+
+    @Test fun rowsShareOneHistoryLookupPerUniqueLinkIncludingMissingHistory() {
+        val duplicateLink = Server("duplicate", "Duplicate", de.link, null)
+        val calls = mutableListOf<String>()
+        val data = source.copy(servers = source.servers + duplicateLink, sort = CatalogSort.RATING)
+        val ui = CatalogProjection.build(data, CatalogFilters(), true, { link ->
+            calls += link
+            if (link == de.link) Stat(3, 1.0, 40, emptyList()) else null
+        })
+        assertEquals(source.servers.map { it.link }.toSet(), calls.toSet())
+        assertEquals(3, calls.size)
+        val displayed = ui.favorites + ui.manual + ui.groups.flatMap { it.rows }
+        assertEquals(4, displayed.size)
+        displayed.forEach { row ->
+            assertSame(row, ui.comparisonRows.single { it.server.id == row.server.id })
+        }
+        assertEquals(data.servers.map { it.id }, ui.comparisonRows.map { it.server.id })
+    }
+
+    @Test fun cancelledProjectionStopsBeforeFurtherHistoryReads() {
+        var calls = 0
+        val error = runCatching {
+            CatalogProjection.build(source, CatalogFilters(), true, { calls++; null },
+                checkActive = { if (calls == 1) throw java.util.concurrent.CancellationException() })
+        }.exceptionOrNull()
+        assertTrue(error is java.util.concurrent.CancellationException)
+        assertEquals(1, calls)
     }
 
     @Test fun offlineCatalogStillShowsCachedServersAndEmptySubscription() {
