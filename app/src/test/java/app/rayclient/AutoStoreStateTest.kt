@@ -39,7 +39,7 @@ class AutoStoreStateTest {
         assertTrue(s.replace("one", listOf(old)) { _, _ -> true })
         val previous = mapOf("servers" to "old", "autoPlans" to "old plans", "selected" to "old")
         val next = mapOf("servers" to "new", "autoPlans" to "new plans", "selected" to "new")
-        var persisted = previous
+        var persisted: Map<String, String?> = previous
         assertTrue(s.replace("one", listOf(ref("new"))) { _, _ ->
             CatalogCommit.write(previous, next) {
                 assertSame(old.plan, s.plans["old"])
@@ -57,7 +57,7 @@ class AutoStoreStateTest {
         assertTrue(s.replace("one", listOf(old)) { _, _ -> true })
         val previous = mapOf("servers" to "old", "autoPlans" to null, "selected" to "old")
         val next = mapOf("servers" to "new", "autoPlans" to "new plans", "selected" to "new")
-        var persisted = previous
+        var persisted: Map<String, String?> = previous
         var attempts = 0
         assertFalse(s.replace("one", listOf(ref("new"))) { _, _ ->
             CatalogCommit.write(previous, next) { persisted = it; ++attempts == 2 } == CatalogCommit.Result.COMMITTED

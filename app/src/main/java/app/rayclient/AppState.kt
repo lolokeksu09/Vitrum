@@ -289,6 +289,7 @@ object AppState {
 
     @Synchronized internal fun commitAutoCatalog(subId: String, refs: List<AutoRef>, next: AutoCatalogSnapshot): Boolean {
         if (frozen || !Demo.allowsPersistence || lockedKeys.isNotEmpty()) return false
+        var committed = false
         return try {
             val saved = AutoStore.replaceCatalog(context(), subId, refs) { plainPlans ->
                 val sealed = Vault.sealFields(mapOf(
@@ -313,7 +314,8 @@ object AppState {
                     editor.commit()
                 }
                 if (result == CatalogCommit.Result.UNCERTAIN) frozen = true
-                result == CatalogCommit.Result.COMMITTED
+                committed = result == CatalogCommit.Result.COMMITTED
+                committed
             }
             if (!saved) return false
             // Do not change settings or active-profile identity in this catalog transaction.
@@ -327,7 +329,7 @@ object AppState {
         } catch (_: Exception) {
             // If publication throws after successful persistence, require restart rather
             // than letting stale in-memory state overwrite the confirmed snapshot.
-            frozen = true
+            if (committed) frozen = true
             false
         }
     }
