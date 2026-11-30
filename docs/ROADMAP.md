@@ -135,3 +135,7 @@ Stacked on #221 while its checks run. Stage activate/create/copy/rename/delete i
 ### Probe resource and cancellation bounds
 
 Stacked on #225 pending checks. Own game CONNECT socket before handshake; close on exceptions and truncated headers. Reuse bounded HTTP reader for game handshake and samples. Check cancellation between HEAD retry/warm-up, game samples/reopen, speed reads and isolated socket readiness waits; existing ProbeTasks still reject cancelled publication and retain lease through cleanup. Enforce exact application-level speed body byte cap (not wire traffic cap). Five focused regression checks including strengthened existing byte limit. Blocking native/DNS/socket reads can still drain until timeout; no hard cancellation or device cleanup guarantee. No engine, endpoints, schema or release change. CI pending.
+
+### Probe CI repair and DNS worker cleanup
+
+#225 merged `3ffa3724bbc3de08ad72a8cc4e542967f7121aaf` after exact-head checks 46449670818/46449670800. #226 original PR run 46450852581 failed translation coverage (`Game.kt|Отменено`); Android startup 46450852288 passed. Add missing English translation, queue actual cancellable DNS tasks instead of completion-service wrappers, remove cancelled queued jobs and allow idle resolver threads to expire after 30 seconds. MonitorWorker passes cooperative stopped/enabled guard through the existing batch ownership path. Two additional DNS regression cases; new exact-head CI pending. Platform DNS already running may remain blocked; no measured CPU/RAM improvement or physical acceptance claimed.

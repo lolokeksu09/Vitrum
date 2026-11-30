@@ -42,11 +42,19 @@ object Pinger {
         runBatchAcquired(id, list0, fast, HealthMethod.MONITOR, onDone)
     }
 
-    private fun runBatchAcquired(id: Long, list0: List<Server>, fast: Boolean, method: HealthMethod, onDone: ((String?) -> Unit)?) {
+    internal fun runMonitor(list: List<Server>, allowed: () -> Boolean) {
+        if (!allowed()) return
+        val id = begin(ProbeKind.MONITOR, list) ?: return
+        AppState.pingBusy = true
+        runBatchAcquired(id, list, true, HealthMethod.MONITOR, null, allowed)
+    }
+
+    private fun runBatchAcquired(id: Long, list0: List<Server>, fast: Boolean, method: HealthMethod,
+                                 onDone: ((String?) -> Unit)?, allowed: () -> Boolean = { true }) {
         val list = list0.filter { current(it) }
         val ctx = AppState.context()
         val url = AppState.pingUrl
-        val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, { active(id) && current(it) })
+        val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, { allowed() && active(id) && current(it) })
         val successful = java.util.concurrent.ConcurrentHashMap<String, ServerProbeEngine.Target>()
         try {
             engine.run(list, AppState.pingWorkers(6), onFailure = { target, note ->
@@ -75,6 +83,7 @@ object Pinger {
             AppState.message = "Не удалось запустить проверку"
         } finally {
             runCatching { Health.save(ctx) }
+            if (!allowed()) tasks.cancel(id)
             val best = list.filter { successful[it.id]?.let(engine::current) == true && (AppState.pings[it.id] ?: -1) > 0 }
                 .maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
             AppState.pingBusy = false
@@ -244,7 +253,7 @@ class MonitorWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         AppState.init(applicationContext)
         if (isStopped || AppState.frozen || !AppState.monitor || AppState.servers.isEmpty()) return Result.success()
-        Pinger.runBatch(AppState.servers.toList(), true)
+        Pinger.runMonitor(AppState.servers.toList()) { !isStopped && AppState.monitor && !AppState.frozen && !Demo.active }
         return Result.success()
     }
 }
