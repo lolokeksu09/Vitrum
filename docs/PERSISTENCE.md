@@ -15,3 +15,7 @@ JSON refresh, JSON disable and subscription deletion stage a catalog snapshot an
 ## Ordinary catalog operations
 
 The shared staged catalog commit covers manual import/delete, ordinary subscription refresh, URL move acceptance/decline and enabling JSON. Ordinary writes do not touch autoPlans. Failed writes preserve catalog memory and suppress refresh success or follow-up downloads. Refresh deduplicates identical links, preserves current subscription metadata and loads the derived subscription routing profile only after commit; startup reconstructs that profile from subscription metadata. Synchronous preference commit can block UI callers; ordered IO ownership remains follow-up work. Other AppState writers and actual device failure acceptance remain open.
+
+## Auto plan snapshot publication
+
+AutoStoreState stages the next plan/owner map pair and publishes a single state reference after the encrypted catalog callback confirms persistence. Old map snapshots are not cleared on successful replacement. This does not make the nested JSON objects immutable; the existing AppState-to-AutoStore monitor order remains. Sanitizer and export copies preserve independent nested JSON objects without intermediate serialization. Storage keys, AES-GCM envelope, Keystore lookup and all-field commit checks are unchanged; no ciphertext caching. Physical Keystore and failure acceptance remain open.

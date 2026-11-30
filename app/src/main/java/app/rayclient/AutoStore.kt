@@ -7,8 +7,14 @@ import java.io.File
 
 /** Commit a new in-memory snapshot only after encrypted persistence succeeds. */
 internal class AutoStoreState {
-    val plans = HashMap<String, AutoPlan>()
-    val subOf = HashMap<String, String>()
+    private class State(val plans: Map<String, AutoPlan>, val owners: Map<String, String>)
+    private var current = State(emptyMap(), emptyMap())
+    val plans: Map<String, AutoPlan> get() = current.plans
+    val subOf: Map<String, String> get() = current.owners
+
+    fun initialize(plans: Map<String, AutoPlan>, owners: Map<String, String>) {
+        current = State(HashMap(plans), HashMap(owners))
+    }
 
     fun replace(
         subId: String,
@@ -17,14 +23,18 @@ internal class AutoStoreState {
     ): Boolean {
         val nextPlans = HashMap(plans)
         val nextOwners = HashMap(subOf)
-        nextOwners.filterValues { it == subId }.keys.toList().forEach {
-            nextPlans.remove(it)
-            nextOwners.remove(it)
+        val iterator = nextOwners.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.value == subId) {
+                nextPlans.remove(entry.key)
+                iterator.remove()
+            }
         }
         refs.forEach { nextPlans[it.key] = it.plan; nextOwners[it.key] = subId }
-        if (!persist(nextPlans, nextOwners)) return false
-        plans.clear(); plans.putAll(nextPlans)
-        subOf.clear(); subOf.putAll(nextOwners)
+        val next = State(nextPlans, nextOwners)
+        if (!persist(next.plans, next.owners)) return false
+        current = next
         return true
     }
 }
@@ -81,8 +91,7 @@ object AutoStore {
             }
             val plain = Vault.open(raw) ?: error("Keystore недоступен")
             val (plans, owners) = decode(plain)
-            state.plans.putAll(plans)
-            state.subOf.putAll(owners)
+            state.initialize(plans, owners)
         } catch (_: Exception) {
             // A corrupt or undecryptable file must never be overwritten.
             unreadable = true

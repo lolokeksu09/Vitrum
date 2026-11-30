@@ -19,6 +19,21 @@ class AutoStoreStateTest {
         assertFalse(s.plans.containsKey("new"))
     }
 
+    @Test fun mapPublicationKeepsOldSnapshotAndFailureKeepsIdentity() {
+        val store = AutoStoreState()
+        assertTrue(store.replace("one", listOf(ref("old"))) { _, _ -> true })
+        val oldPlans = store.plans
+        val oldOwners = store.subOf
+        assertFalse(store.replace("one", listOf(ref("rejected"))) { _, _ -> false })
+        assertSame(oldPlans, store.plans)
+        assertSame(oldOwners, store.subOf)
+        assertTrue(store.replace("one", listOf(ref("new"))) { _, _ -> true })
+        assertEquals(setOf("old"), oldPlans.keys)
+        assertEquals(mapOf("old" to "one"), oldOwners)
+        assertEquals(setOf("new"), store.plans.keys)
+        assertEquals(mapOf("new" to "one"), store.subOf)
+    }
+
     @Test fun successPublishesOnlyAfterPersistence() {
         val s = AutoStoreState()
         assertTrue(s.replace("one", listOf(ref("old"))) { _, _ -> true })
