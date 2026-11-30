@@ -48,6 +48,48 @@ class GeoTagIndexTest {
         } finally { file.delete() }
     }
 
+    /** Independent copy of the pre-streaming index algorithm, used only in host tests. */
+    private fun legacyLabels(data: ByteArray): Set<String> {
+        fun read(p: IntArray): Long {
+            var v = 0L
+            for (shift in 0 until 64 step 7) {
+                val x = data[p[0]++].toInt() and 255
+                v = v or ((x and 127).toLong() shl shift)
+                if (x < 128) return v
+            }
+            error("invalid varint")
+        }
+        val tags = HashSet<String>()
+        val p = intArrayOf(0)
+        while (p[0] < data.size) {
+            read(p)
+            val length = read(p)
+            val end = p[0] + length
+            require(end in p[0].toLong()..data.size.toLong())
+            val q = intArrayOf(p[0])
+            read(q)
+            val n = read(q)
+            require(n >= 0 && q[0] + n <= end)
+            tags += String(data, q[0], n.toInt(), Charsets.UTF_8).lowercase()
+            p[0] = end.toInt()
+        }
+        return tags
+    }
+
+    @Test fun verifiedBundledAssetsMatchLegacyIndex() {
+        val dir = listOf(File("src/main/assets"), File("app/src/main/assets"))
+            .firstOrNull { File(it, "geoip.dat").isFile && File(it, "geosite.dat").isFile }
+        if (System.getenv("VITRUM_REQUIRE_GEO_ASSETS") == "true") assertNotNull("Verified assets must exist in PR CI", dir)
+        org.junit.Assume.assumeTrue("Local assets not fetched", dir != null)
+        val assets = requireNotNull(dir)
+        for (name in listOf("geoip.dat", "geosite.dat")) {
+            val file = File(assets, name)
+            val old = legacyLabels(file.readBytes())
+            assertTrue(old.isNotEmpty())
+            assertEquals(name, old, GeoTags.parse(file))
+        }
+    }
+
     @Test fun cacheRechecksChangedFilesAndDoesNotUsePartialData() {
         val dir = java.nio.file.Files.createTempDirectory("geo-index").toFile()
         try {
