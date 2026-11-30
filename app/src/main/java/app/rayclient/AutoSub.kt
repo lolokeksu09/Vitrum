@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
 import java.net.URLEncoder
+import java.util.concurrent.CancellationException
 
 /**
  * Режим JSON-подписки (D-lite). Панель отдаёт по адресу `<подписка>/json` массив полных конфигов Xray.
@@ -55,23 +56,32 @@ object AutoSub {
     class Parsed(val configs: List<AutoRef>, val skipped: Int)
 
     /** Разбирает ответ `/json`. Берёт конфиги, в которых есть балансировщик и хотя бы один сервер. Остальные считаются обычными серверами и пропускаются. */
-    fun parse(body: String, subId: String): Parsed {
-        require(maxDepth(body) <= MAX_DEPTH) { "ответ слишком глубоко вложен" }
+    fun parse(body: String, subId: String): Parsed = parse(body, subId) { true }
+
+    internal fun parse(body: String, subId: String, allowed: () -> Boolean): Parsed {
+        fun check() { if (!allowed()) throw CancellationException() }
+        check()
+        require(maxDepth(body, ::check) <= MAX_DEPTH) { "ответ слишком глубоко вложен" }
         val arr = JSONArray(body)
+        check()
         val out = ArrayList<AutoRef>(); val used = HashMap<String, Int>(); var skipped = 0
         for (i in 0 until arr.length()) {
+            check()
             val c = arr.optJSONObject(i) ?: continue
             val bal = c.optJSONObject("routing")?.optJSONArray("balancers")
             if (bal == null || bal.length() == 0) continue
-            val plan = runCatching { plan(c) }.getOrNull()
+            val plan = try { plan(c, ::check) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
             if (plan == null) { skipped++; continue }
             val n = used.merge(plan.name, 1, Int::plus)!! - 1
             out += AutoRef(linkOf(subId, plan.name, n), plan.name, plan)
         }
+        check()
         return Parsed(out, skipped)
     }
 
-    private fun plan(c: JSONObject): AutoPlan {
+    private fun plan(c: JSONObject, check: () -> Unit): AutoPlan {
         val name = c.optString("remarks").trim().ifEmpty { "Авто-сервер" }
         val obs = c.getJSONArray("outbounds")
         val src = c.getJSONObject("routing").getJSONArray("balancers")
@@ -79,6 +89,7 @@ object AutoSub {
         require(!ambiguous(obs) && !ambiguous(src) && !ambiguous(c.optJSONObject("burstObservatory"))) { "ключи конфига неоднозначны" }
         val servers = ArrayList<JSONObject>()
         for (i in 0 until obs.length()) {
+            check()
             val o = obs.getJSONObject(i)
             // регистр не важен: «Freedom» не должен пройти как сервер и увести трафик мимо VPN
             if (o.optString("protocol").lowercase() in SERVICE) continue
@@ -87,22 +98,28 @@ object AutoSub {
         }
         require(servers.isNotEmpty()) { "нет серверов" }
         val tags = servers.map { it.optString("tag") }
-        require(tags.none { it.isEmpty() } && tags.toSet().size == tags.size) { "теги выходов пусты или повторяются" }
+        val tagSet = tags.toHashSet()
+        require(tags.none { it.isEmpty() } && tagSet.size == tags.size) { "теги выходов пусты или повторяются" }
         require(tags.none { it in RESERVED_TAGS }) { "тег сервера совпадает со служебным" }
         // выход, который ссылается на другой выход (цепочка), без самого выхода работать не будет
         servers.forEach { o ->
+            check()
             val ref = o.optJSONObject("proxySettings")?.optString("tag")
                 ?: o.optJSONObject("streamSettings")?.optJSONObject("sockopt")?.optString("dialerProxy")
-            require(ref.isNullOrEmpty() || ref in tags) { "выход ссылается на отсутствующий выход" }
+            require(ref.isNullOrEmpty() || ref in tagSet) { "выход ссылается на отсутствующий выход" }
         }
-        val bals = (0 until src.length()).map { cleanBalancer(src.getJSONObject(it)) }
+        val bals = (0 until src.length()).map { check(); cleanBalancer(src.getJSONObject(it)) }
         require(bals.map { it.getString("tag") }.toSet().size == bals.size) { "теги балансировщиков повторяются" }
         for (b in bals) {
+            check()
             val sel = b.getJSONArray("selector")
-            val picked = tags.filter { t -> (0 until sel.length()).any { t.startsWith(sel.getString(it)) } }
-            require(picked.isNotEmpty()) { "селектор балансировщика не находит серверов" }
+            val picked = tags.firstOrNull { t ->
+                check()
+                (0 until sel.length()).any { t.startsWith(sel.getString(it)) }
+            }
+            require(picked != null) { "селектор балансировщика не находит серверов" }
             // Запасной выход панели — direct: пока нет замеров или все серверы лежат, трафик ушёл бы мимо VPN. Берём первый выбранный сервер.
-            b.put("fallbackTag", picked.first())
+            b.put("fallbackTag", picked)
         }
         val burst = c.optJSONObject("burstObservatory")?.let { cleanBurst(it) }
         return AutoPlan(name, servers, bals, burst)
@@ -126,12 +143,15 @@ object AutoSub {
     const val MIN_INTERVAL_SEC = 30
 
     /** Наибольшая вложенность скобок в тексте (строки пропускаются): глубокий JSON роняет разбор до того, как его можно проверить. */
-    internal fun maxDepth(body: String): Int {
+    internal fun maxDepth(body: String, check: () -> Unit = {}): Int {
         var d = 0; var m = 0; var str = false; var esc = false
-        for (ch in body) {
+        for (i in body.indices) {
+            if (i % 4096 == 0) check()
+            val ch = body[i]
             if (str) { if (esc) esc = false else if (ch == '\\') esc = true else if (ch == '"') str = false; continue }
             when (ch) { '"' -> str = true; '[', '{' -> { d++; if (d > m) m = d }; ']', '}' -> d-- }
         }
+        check()
         return m
     }
 
@@ -161,7 +181,16 @@ object AutoSub {
         return r
     }
 
-    private fun copyOf(v: Any): Any = if (v is JSONObject) JSONObject(v.toString()) else JSONArray(v.toString())
+    /** Independent copy of the parsed JSON tree without a plaintext string round trip. */
+    private fun copyOf(v: Any): Any = when (v) {
+        is JSONObject -> JSONObject().also { out ->
+            for (key in v.keys()) out.put(key, copyOf(v.get(key)))
+        }
+        is JSONArray -> JSONArray().also { out ->
+            for (i in 0 until v.length()) out.put(copyOf(v.get(i)))
+        }
+        else -> v // JSON primitives and JSONObject.NULL are immutable.
+    }
 
     private fun strings(a: JSONArray?): List<String> = if (a == null) emptyList() else (0 until a.length()).map { a.optString(it) }
 
@@ -175,7 +204,7 @@ object AutoSub {
         val tag = b.optString("tag"); require(tag.isNotEmpty()) { "у балансировщика нет тега" }
         val sel = strings(b.optJSONArray("selector")); checkSelector(sel)
         val r = JSONObject().put("tag", tag).put("selector", JSONArray(sel))
-        b.optJSONObject("strategy")?.let { if (it.optString("type") in STRATEGIES) r.put("strategy", JSONObject(it.toString())) }
+        b.optJSONObject("strategy")?.let { if (it.optString("type") in STRATEGIES) r.put("strategy", copyOf(it)) }
         return r
     }
 
@@ -260,9 +289,9 @@ object AutoSub {
     // ---------- хранение и разрешение имён ----------
 
     fun toJson(plan: AutoPlan): JSONObject = JSONObject().put("name", plan.name)
-        .put("outbounds", JSONArray(plan.outbounds.map { JSONObject(it.toString()) }))
-        .put("balancers", JSONArray(plan.balancers.map { JSONObject(it.toString()) }))
-        .apply { plan.burst?.let { put("burst", JSONObject(it.toString())) } }
+        .put("outbounds", JSONArray(plan.outbounds.map { copyOf(it) }))
+        .put("balancers", JSONArray(plan.balancers.map { copyOf(it) }))
+        .apply { plan.burst?.let { put("burst", copyOf(it)) } }
 
     fun fromJson(o: JSONObject): AutoPlan = AutoPlan(o.getString("name"),
         o.getJSONArray("outbounds").let { a -> (0 until a.length()).map { a.getJSONObject(it) } },

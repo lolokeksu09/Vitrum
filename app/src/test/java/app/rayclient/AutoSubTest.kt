@@ -233,6 +233,37 @@ class AutoSubTest {
         assertNull(AutoSub.jsonUrl("http://sub.example.org/a")); assertNull(AutoSub.jsonUrl("не адрес"))
     }
 
+    @Test fun exportedJsonIsIndependentOfLivePlanIncludingNestedValues() {
+        val plan = plans().configs[0].plan
+        val before = plan.outbounds.first().toString()
+        val exported = AutoSub.toJson(plan)
+        val out = exported.getJSONArray("outbounds").getJSONObject(0)
+        out.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0).put("address", "203.0.113.99")
+        exported.getJSONArray("balancers").getJSONObject(0).getJSONArray("selector").put(0, "changed")
+        exported.getJSONObject("burst").getJSONObject("pingConfig").put("sampling", 99)
+        assertEquals(before, plan.outbounds.first().toString())
+        assertEquals("proxy", plan.balancers.first().getJSONArray("selector").getString(0))
+        assertEquals(3, plan.burst!!.getJSONObject("pingConfig").getInt("sampling"))
+    }
+
+    @Test fun cancelledAutoParseNeverReturnsPartialPlanList() {
+        var checks = 0
+        try {
+            AutoSub.parse(fixture(), "sub") { ++checks < 8 }
+            fail("cancelled parsing returned plans")
+        } catch (_: java.util.concurrent.CancellationException) {}
+        assertEquals(8, checks)
+    }
+
+    @Test fun firstMatchingFallbackRetainsOutboundOrderAcrossSelectors() {
+        val c = panelConfig("Multi", listOf(vless("proxy-z", "203.0.113.1"),
+            vless("node-a", "203.0.113.2")))
+        c.getJSONObject("routing").getJSONArray("balancers").getJSONObject(0)
+            .put("selector", JSONArray(listOf("node", "proxy")))
+        val plan = AutoSub.parse(JSONArray().put(c).toString(), "s").configs.single().plan
+        assertEquals("proxy-z", plan.balancers.single().getString("fallbackTag"))
+    }
+
     @Test fun planSurvivesStorageRoundTrip() {
         val plan = plans().configs[0].plan
         val back = AutoSub.fromJson(JSONObject(AutoSub.toJson(plan).toString()))

@@ -308,7 +308,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         val body = conn.inputStream.use {
             readResponse(it, 6_000_000) { allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) } }
         }
-        val parsed = AutoSub.parse(body, s.id)
+        val parsed = AutoSub.parse(body, s.id) { allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) } }
         synchronized(AppState) {
         if (!allowed() || !current(s, epoch, requireJson = true)) return null
         val selectedBefore = servers.firstOrNull { it.id == selectedId }
