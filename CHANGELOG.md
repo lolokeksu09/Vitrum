@@ -2,6 +2,8 @@
 
 ## Unreleased — post-2.1.4 modernization
 
+- Filter ordinary and JSON auto servers, compare up to four selected entries, inspect safe auto-plan counts, observe subscription refresh status and GeoIP validation stage with rejected CIDR. No relaxation of GeoIP validation.
+
 - Track probe batches by owner, display progress and cancellation, retain last 20 batch summaries in memory, bound DNS workers and keep unmeasured ping values. HEAD VPN no longer clears unrelated pings.
 
 - Share isolated Xray runtime between latency, game and throughput probes. Include JSON auto plans in game and speed candidates, retain throughput limits and bounded parallelism, report setup failures without treating them as measured loss. Physical acceptance pending.

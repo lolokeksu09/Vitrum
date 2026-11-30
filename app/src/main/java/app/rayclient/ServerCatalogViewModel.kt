@@ -24,7 +24,8 @@ internal data class CatalogRow(
     val uptime: Double,
     val medianMs: Int
 )
-internal data class CatalogGroup(val subscription: Sub, val count: Int, val rows: List<CatalogRow>)
+internal data class CatalogGroup(val subscription: Sub, val count: Int, val rows: List<CatalogRow>,
+    val autoCount: Int = 0, val refresh: SubscriptionRefreshStatus? = null)
 internal data class CatalogUiState(
     val filters: CatalogFilters,
     val effectiveCountry: String,
@@ -41,11 +42,13 @@ internal data class CatalogUiState(
     val pingBusy: Boolean,
     val connected: Boolean,
     val routeBusy: Boolean,
-    val internetAvailable: Boolean
+    val internetAvailable: Boolean,
+    val comparisonRows: List<CatalogRow> = emptyList(),
+    val hasAuto: Boolean = false
 )
 
 internal object CatalogGroupPolicy {
-    fun filtered(filters: CatalogFilters): Boolean = filters.query.isNotBlank() || filters.country.isNotBlank() || filters.favoritesOnly
+    fun filtered(filters: CatalogFilters): Boolean = filters.query.isNotBlank() || filters.country.isNotBlank() || filters.favoritesOnly || filters.type != CatalogType.ALL
     fun expanded(id: String, collapsed: Set<String>, filters: CatalogFilters): Boolean = filtered(filters) || id !in collapsed
     fun toggle(id: String, collapsed: Set<String>, filters: CatalogFilters): Set<String> =
         if (filtered(filters)) collapsed else if (id in collapsed) collapsed - id else collapsed + id
@@ -59,7 +62,8 @@ internal object CatalogProjection {
         val matching = source.servers.filter {
             (filters.query.isBlank() || it.name.contains(filters.query, ignoreCase = true)) &&
                 (country.isEmpty() || Countries.flagCode(it.name) == country) &&
-                (!filters.favoritesOnly || it.link in source.favorites)
+                (!filters.favoritesOnly || it.link in source.favorites) &&
+                (filters.type == CatalogType.ALL || it.isAuto == (filters.type == CatalogType.AUTO))
         }
         // Compute ranking once per matching server, not from inside the sort comparator.
         val sorted = when (source.sort) {
@@ -69,25 +73,27 @@ internal object CatalogProjection {
         }
         val names = source.subscriptions.associate { it.id to it.name }
         val counts = source.servers.mapNotNull { it.subId }.groupingBy { it }.eachCount()
-        val rows = sorted.map { s ->
+        fun row(s: Server): CatalogRow {
             val health = stats(s.link)
-            CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
+            return CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
                 s.subId?.let { names[it] }, source.pings[s.id], source.pingNotes[s.id],
                 health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0)
         }
+        val rows = sorted.map(::row)
         val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }
-        val showEmptyGroups = filters.query.isBlank() && country.isEmpty()
+        val showEmptyGroups = filters.query.isBlank() && country.isEmpty() && filters.type == CatalogType.ALL
+        val autoCounts = source.servers.filter { it.isAuto }.mapNotNull { it.subId }.groupingBy { it }.eachCount()
         val groups = if (filters.favoritesOnly) emptyList() else source.subscriptions.mapNotNull { sub ->
             val matches = grouped[sub.id].orEmpty()
             // Keep a subscription manageable even when it has never returned servers.
             if (matches.isEmpty() && !(showEmptyGroups && (counts[sub.id] ?: 0) == 0)) null
-            else CatalogGroup(sub, counts[sub.id] ?: 0, matches.filterNot { it.favorite })
+            else CatalogGroup(sub, counts[sub.id] ?: 0, matches.filterNot { it.favorite }, autoCounts[sub.id] ?: 0, source.refreshStates[sub.id])
         }
         return CatalogUiState(filters, country, countries, rows.filter { it.favorite },
             if (filters.favoritesOnly) emptyList() else rows.filter { it.server.subId == null && !it.favorite },
             groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
             source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
-            source.connected, source.routeBusy, internet)
+            source.connected, source.routeBusy, internet, source.servers.map(::row), source.servers.any { it.isAuto })
     }
 }
 
@@ -111,6 +117,12 @@ internal class ServerCatalogViewModel(
 
     fun search(query: String) { filters.update { it.copy(query = query) } }
     fun selectCountry(country: String) { filters.update { it.copy(country = country) } }
+    private val compared = MutableStateFlow<List<String>>(emptyList())
+    val comparison = compared.asStateFlow()
+    fun toggleComparison(id: String) { compared.update { CatalogComparison.toggle(it, id) } }
+    fun clearComparison() { compared.value = emptyList() }
+    fun autoSummary(id: String) = repository.autoSummary(id)
+    fun selectType(type: CatalogType) { filters.update { it.copy(type = type) } }
     fun showFavorites(only: Boolean) { filters.update { it.copy(favoritesOnly = only) } }
     fun resetFilters() { filters.value = CatalogFilters() }
     fun sort(sort: CatalogSort) = repository.setSort(sort)

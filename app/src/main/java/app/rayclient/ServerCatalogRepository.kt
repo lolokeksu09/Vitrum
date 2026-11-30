@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal enum class CatalogSort { DEFAULT, PING, RATING }
-internal data class CatalogFilters(val query: String = "", val country: String = "", val favoritesOnly: Boolean = false)
+internal enum class CatalogType { ALL, ORDINARY, AUTO }
+internal data class CatalogFilters(val query: String = "", val country: String = "", val favoritesOnly: Boolean = false, val type: CatalogType = CatalogType.ALL)
 internal data class CatalogSource(
     val servers: List<Server>,
     val subscriptions: List<Sub>,
@@ -24,7 +25,8 @@ internal data class CatalogSource(
     val subBusy: Int,
     val pingBusy: Boolean,
     val connected: Boolean,
-    val routeBusy: Boolean
+    val routeBusy: Boolean,
+    val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap()
 )
 
 internal interface ServerCatalogRepository {
@@ -43,6 +45,7 @@ internal interface ServerCatalogRepository {
     fun deleteServer(id: String)
     fun toggleFavorite(id: String)
     fun pingAll()
+    fun autoSummary(id: String): AutoPlanSummary? = null
     fun requestAdd()
     fun addInput(text: String, name: String)
 }
@@ -69,7 +72,8 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
         AppState.pings.toMap(), AppState.pingNotes.toMap(),
         when { AppState.sortRating -> CatalogSort.RATING; AppState.sortPing -> CatalogSort.PING; else -> CatalogSort.DEFAULT },
         HealthUi.version, AppState.subBusy, AppState.pingBusy, RayVpnService.connected,
-        RayVpnService.switching || RayVpnService.busy || RayVpnService.blocked || AppState.quickBusy
+        RayVpnService.switching || RayVpnService.busy || RayVpnService.blocked || AppState.quickBusy,
+        SubscriptionRefreshUi.states.toMap()
     )
 
     override fun initialFilters() = CatalogFilters(AppState.query, AppState.countryFilter, AppState.onlyFav)
@@ -113,6 +117,10 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
             if (link in AppState.favs) AppState.favs.removeAll { it == link } else AppState.favs.add(link)
             AppState.save()
         }
+    }
+    override fun autoSummary(id: String): AutoPlanSummary? {
+        val server = AppState.servers.firstOrNull { it.id == id && it.isAuto } ?: return null
+        return AutoStore.get(app, server.link)?.let(AutoPlanSummary::from)
     }
     override fun pingAll() {
         if (!AppState.frozen && !Demo.active && !AppState.pingBusy && internetNow()) AppState.pingAll()

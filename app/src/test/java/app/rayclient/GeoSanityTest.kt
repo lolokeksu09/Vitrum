@@ -34,6 +34,12 @@ class GeoSanityTest {
         assertNull("часть зарезервированного диапазона допустима", GeoSanity.check(dat(private_ = listOf("10.1.0.0" to 16))))
     }
 
+    @Test fun rejectsWithNumericOffendingCidrWithoutRelaxingPolicy() {
+        assertTrue(GeoSanity.check(dat(private_ = listOf("10.0.0.0" to 8, "8.8.8.0" to 24)))!!.endsWith("8.8.8.0/24"))
+        assertTrue(GeoSanity.check(dat(private_ = listOf("2000::" to 3)))!!.endsWith("2000:0:0:0:0:0:0:0/3"))
+        assertTrue(GeoSanity.check(dat(ru = listOf("2.0.0.0" to 7)))!!.endsWith("2.0.0.0/7"))
+    }
+
     @Test fun broadOrHugeRuIsRejected() {
         assertTrue(GeoSanity.check(dat(ru = listOf("0.0.0.0" to 0)))!!.contains("ru"))
         assertTrue(GeoSanity.check(dat(ru = listOf("2.0.0.0" to 7)))!!.contains("ru"))

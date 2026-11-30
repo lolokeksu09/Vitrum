@@ -1339,3 +1339,37 @@ S	конфигурация авто-сервера не найдена	Auto serv
 S	Останавливаю замер…	Stopping measurement…
 S	Замер отменён	Measurement cancelled
 S	Замер завершён	Measurement finished
+S	Загрузка базы	Downloading database
+S	Проверка содержимого	Content validation
+S	Проверка Xray	Xray validation
+S	Установка базы	Installing database
+S	Кандидат не установлен. Рабочая база сохранена.	Candidate was not installed. Existing database retained.
+S	Не удалось скачать базу	Could not download database
+S	Не удалось обновить базу	Could not update database
+S	Обновление не применено	Update not applied
+S	Обычные серверы	Ordinary servers
+S	Авто-серверы	Auto servers
+S	Сравнение серверов	Compare servers
+S	Последние доступные замеры могут отличаться по методу и времени.	Latest available measurements may differ in method and time.
+S	Задержка	Latency
+S	Стабильность	Stability
+S	мс	ms
+S	Конфигурация авто-сервера недоступна	Auto-server configuration unavailable
+S	Серверов в конфигурации	Servers in configuration
+S	Балансировщики	Balancers
+S	Кандидаты основного балансировщика	Main balancer candidates
+S	Стратегия панели	Panel strategy
+S	Наблюдатель	Observer
+S	Включён	Enabled
+S	Выключен	Disabled
+S	Состав авто-сервера	Auto-server details
+S	Убрать из сравнения	Remove from comparison
+S	Добавить к сравнению	Add to comparison
+S	Загрузка авто-серверов	Loading auto servers
+S	Обновление завершено	Update completed
+S	Обычные серверы обновлены; JSON не обновлён	Ordinary servers updated; JSON not updated
+S	Ошибка обновления подписки	Subscription update failed
+S	Обновление не применено: активный сервер	Update not applied: active server
+S	Нет поддерживаемых серверов	No supported servers
+S	метка private выходит за зарезервированные диапазоны: {0}	private tag exceeds reserved ranges: {0}
+S	метка {0} содержит слишком широкий диапазон: {1}	tag {0} contains an overly broad range: {1}
