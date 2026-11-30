@@ -7,6 +7,14 @@ import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.time.LocalDate
 
+internal data class TrafficTotals(val rx: Long = 0, val tx: Long = 0, val mobile: Long = 0) {
+    val total: Long get() = rx + tx
+    operator fun plus(other: TrafficTotals) = TrafficTotals(rx + other.rx, tx + other.tx, mobile + other.mobile)
+}
+
+internal data class TrafficOverview(val today: TrafficTotals, val week: TrafficTotals,
+                                    val month: TrafficTotals, val rows: List<Triple<String, Long, Long>>)
+
 /**
  * Трафик по дням: сколько байт получило и отправило приложение (счётчик системы для uid приложения: сюда входит и зашифрованный обмен с сервером,
  * и прямой трафик, и служебные запросы). Считается только пока VPN подключён. Для контроля лимита тарифа; это не счёт оператора.
@@ -69,6 +77,23 @@ object TrafficLog {
     /** Последние n дней от новых к старым: (дата, получено, отправлено). */
     @Synchronized fun byDay(n: Int, today: LocalDate = LocalDate.now()): List<Triple<String, Long, Long>> =
         (0 until n).map { k -> today.minusDays(k.toLong()).toString().let { d -> Triple(d, days[d]?.get(0) ?: 0L, days[d]?.get(1) ?: 0L) } }
+
+    /** One coherent read for the traffic screen, with one traversal of the month. */
+    @Synchronized internal fun overview(today: LocalDate = LocalDate.now()): TrafficOverview {
+        val todayKey = today.toString()
+        val monthPrefix = "%04d-%02d-".format(today.year, today.monthValue)
+        fun totals(a: LongArray?) = if (a == null) TrafficTotals() else TrafficTotals(a[0], a[1], a[2])
+        var week = TrafficTotals()
+        val rows = (0 until 7).map { offset ->
+            val day = today.minusDays(offset.toLong()).toString()
+            val value = totals(days[day])
+            week += value
+            Triple(day, value.rx, value.tx)
+        }
+        var month = TrafficTotals()
+        for ((day, value) in days) if (day.startsWith(monthPrefix)) month += totals(value)
+        return TrafficOverview(totals(days[todayKey]), week, month, rows)
+    }
 
     @Synchronized fun toJson(today: LocalDate = LocalDate.now()): String {
         val oldest = today.minusDays(KEEP_DAYS.toLong() - 1).toString()
