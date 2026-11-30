@@ -351,12 +351,12 @@ class MainActivity : ComponentActivity() {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 confirmButton = {
-                    TextButton({ AppState.acceptMove(id, nu) }, Modifier.heightIn(min = 48.dp)) {
+                    TextButton({ CatalogActions.acceptMove(id, nu) }, Modifier.heightIn(min = 48.dp)) {
                         Text(I18n.tr("Переключить"))
                     }
                 },
                 dismissButton = {
-                    TextButton({ AppState.declineMove(id, nu) }, Modifier.heightIn(min = 48.dp)) {
+                    TextButton({ CatalogActions.declineMove(id, nu) }, Modifier.heightIn(min = 48.dp)) {
                         Text(I18n.tr("Не сейчас"))
                     }
                 }

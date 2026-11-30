@@ -1381,3 +1381,5 @@ S	Игровой HTTP-тест	Game HTTP test
 S	Метод неизвестен	Unknown method
 S	Не удалось подтвердить сохранение. Перезапустите приложение.	Could not confirm the save. Restart the app.
 S	Не удалось сохранить каталог: данные не изменены	Could not save the catalog: data unchanged
+S	Не удалось выполнить операцию каталога	Could not complete the catalog operation
+S	Слишком много операций каталога. Повторите позже.	Too many catalog operations. Try again later.

@@ -88,36 +88,24 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
     override fun stats(link: String) = Health.catalogStats(link)
     override fun rank(link: String, ping: Int?) = Health.rank(link, ping)
 
-    override fun setSort(sort: CatalogSort) {
-        if (AppState.frozen) return
-        AppState.sortPing = sort == CatalogSort.PING
-        AppState.sortRating = sort == CatalogSort.RATING
-        AppState.save()
-    }
+    override fun setSort(sort: CatalogSort) = CatalogActions.setSort(sort)
 
-    override fun refreshAll() {
+    override fun refreshAll() = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active && internetNow() && AppState.subBusy == 0) AppState.refreshAllSubs()
     }
-    override fun refresh(id: String) {
+    override fun refresh(id: String) = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active && internetNow()) AppState.subs.firstOrNull { it.id == id }?.let { AppState.refreshSub(it) }
     }
-    override fun setJson(id: String, enabled: Boolean) {
+    override fun setJson(id: String, enabled: Boolean) = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active && (!enabled || internetNow())) AppState.subs.firstOrNull { it.id == id }?.let { AppState.setJson(it, enabled) }
     }
-    override fun deleteSubscription(id: String) {
+    override fun deleteSubscription(id: String) = CatalogActions.submit {
         if (!AppState.frozen) AppState.subs.firstOrNull { it.id == id }?.let { AppState.deleteSub(it) }
     }
-    override fun deleteServer(id: String) {
+    override fun deleteServer(id: String) = CatalogActions.submit {
         if (!AppState.frozen) AppState.servers.firstOrNull { it.id == id && it.subId == null }?.let { AppState.delete(it) }
     }
-    override fun toggleFavorite(id: String) {
-        synchronized(AppState) {
-            if (AppState.frozen) return
-            val link = AppState.servers.firstOrNull { it.id == id }?.link ?: return
-            if (link in AppState.favs) AppState.favs.removeAll { it == link } else AppState.favs.add(link)
-            AppState.save()
-        }
-    }
+    override fun toggleFavorite(id: String) = CatalogActions.toggleFavorite(id)
     override fun autoSummary(id: String): AutoPlanSummary? {
         val server = AppState.servers.firstOrNull { it.id == id && it.isAuto } ?: return null
         return AutoStore.get(app, server.link)?.let(AutoPlanSummary::from)
@@ -126,7 +114,7 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
         if (!AppState.frozen && !Demo.active && !AppState.pingBusy && internetNow()) AppState.pingAll()
     }
     override fun requestAdd() { if (!AppState.frozen) AppState.showAdd = true }
-    override fun addInput(text: String, name: String) {
+    override fun addInput(text: String, name: String) = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active) AppState.addInput(text, name)
     }
 }
