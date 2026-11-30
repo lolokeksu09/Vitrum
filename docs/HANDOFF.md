@@ -1,12 +1,14 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-11-29.  
+Last synchronized: 2026-11-30.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate official, author-signed **Vitrum 2.1.2 pre-release** (versionCode 287) was published on 2026-11-12 from source commit `729f27e26dc0773e358969cc53a219aee1a0a8d8`. It includes subscription error redaction merged after 2.1.1. The certificate matched the existing maintainer certificate in CI; full physical-device VPN, network/leak and data-preservation acceptance is not verified for 2.1.2.
 
 ## Public releases
 
-Four stable releases and their tags are retained:
+Existing releases and tags are retained:
+
+- [Vitrum 2.1.3 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.3) — versionCode 288; source `dcacaae9ec29d938c34528d08f56086f3884f560`, APK SHA-256 `6f19506bb806b4aa12640c259a05b422ee379304cabd554bb2ce803ab1be7c6e`. Signed CI passed. Maintainer confirmed Xray startup and HTTP response on physical ARM64; auto-server measurement defect reported. Emulator QA passed backup and HTTPS subscription scenarios, but ARM translation cannot execute the original Xray binary. No stable promotion.
 
 - [Vitrum 2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1) — current primary stable release, Android 8+, ARM64, WorkManager startup fix.
 - [Vitrum 2.1.2 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.2) — published 2026-11-12; privacy maintenance, Android 8+, ARM64. See [notes](releases/v2.1.2.md).
@@ -23,7 +25,7 @@ Consolidated changelog: [docs/releases/v2.0.0.md](releases/v2.0.0.md). Public hi
 - Main application: Android, package ID `app.rayclient`, based on Xray-core.
 - Separate Lite build: package ID `app.rayclient.lite`, ARMv7/Android 6+.
 - The main Gradle project retains an internal Clone build variant for testing. It is not a separate public product or release.
-- Build versions and dependencies are defined in Gradle configuration. Candidate 2.1.3 (versionCode 288) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
+- Build versions and dependencies are defined in Gradle configuration. Candidate 2.1.4 (versionCode 289) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
 
 ### Remaining GitHub Actions
 
@@ -52,7 +54,7 @@ The Lite workflow must not automatically create or overwrite the already publish
 
 - Active main-app modernization plan: [ROADMAP.md](ROADMAP.md). TV and Lite are outside this plan.
 - PR #167 merged as `b4b436a`; head `a363a86` passed [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/46257813306). No standalone check on the merge SHA was found at audit time.
-- Modernization PRs #168–#187 are merged. Latest integration revision before release preparation: `69137330fa2fb1fd6351899f5ec69adaabe807da`. All design PRs passed JVM/build checks and Android 13 startup smoke. A separate 2.1.3 candidate is prepared but not published. Branch/tag rulesets and immutable release settings still need administrator verification.
+- Modernization PRs #168–#187 are merged. Latest integration revision before release preparation: `69137330fa2fb1fd6351899f5ec69adaabe807da`. All design PRs passed JVM/build checks and Android 13 startup smoke. 2.1.3 was published as an author-signed pre-release. PR #190 was merged as `a3b5c04209380793e28313caedabfe9a285a3bce` after PR checks and startup smoke passed. Main CI 46318764304 passed. Candidate 2.1.4 includes auto-server ping fix; signed publication and physical measurement acceptance pending. GeoIP validation remains unchanged. Branch/tag rulesets and immutable release settings still need administrator verification.
 
 - At audit time, five main-app dependency PRs were open; do not merge them as part of the modernization unless verified separately.
 - `main` is not protected (`protected=false`); required status checks and tag protection are not configured. These are GitHub settings, not source-code properties.
