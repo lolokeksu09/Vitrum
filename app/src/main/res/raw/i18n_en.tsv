@@ -1395,3 +1395,6 @@ S	Новые игры не найдены	No new games found
 S	Отменено	Cancelled
 
 S	Smart Connect: {0} мс, история: {1} проверок	Smart Connect: {0} ms, history: {1} checks
+
+S	Приложение по расписанию проверяет серверы. История используется для рейтинга стабильности, Smart Connect и автопереключения.	The app checks servers on a schedule. History supports stability ranking, Smart Connect and auto-switching.
+S	Фоновые проверки пополняют историю для Smart Connect и рейтинга стабильности. Примерно 300 КБ за круг.	Background checks build history for Smart Connect and stability ranking. About 300 KB per round.

@@ -49,7 +49,7 @@ class SmartConnectPolicyTest {
         val decision = SmartConnectPolicy.evaluate("s", 50, emptyList(), now)!!
         val result = SmartConnectResult(decision, ServerProbeEngine.Target(server, plan), 1)
         assertTrue(result.matches(server, plan, 1))
-        assertFalse(result.matches(server, plan.copy(), 1))
+        assertFalse(result.matches(server, AutoPlan(plan.name, plan.outbounds, plan.balancers, plan.burst), 1))
         assertFalse(result.matches(server, plan, 2))
         assertFalse(result.matches(server.copy(link = "other"), plan, 1))
     }
