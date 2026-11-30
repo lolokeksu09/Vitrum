@@ -35,8 +35,8 @@ Baseline: published signed v2.1.4, commit `c5fdf42a57a5b5eeb179178fcc5a777c5ea07
 
 | Patch | Status | Scope and acceptance |
 |---|---|---|
-| 1 — shared server probe runtime | PR implementation, verification pending | Pinger, ServerProbeEngine, ProbeWorkers. All three measurement types use ordinary and sanitized JSON plan sockets, retain bounded native processes and serial throughput; setup errors are not measured loss; regressions exercise auto-only and mixed lists. Verify actual Xray configs and physical JSON latency/speed/game. |
-| 2 — task ownership and evidence | Planned | Progress, cancellation, bounded DNS, method/timestamp-aware results, stale result rejection, safe release of leases; preserve old samples on cancellation; test cancellation/restart/race. |
+| 1 — shared server probe runtime | Merged #194, 499 tests / 494 passed / 5 skipped; startup PASS; physical pending | Pinger, ServerProbeEngine, ProbeWorkers. All three measurement types use ordinary and sanitized JSON plan sockets, retain bounded native processes and serial throughput; setup errors are not measured loss; regressions exercise auto-only and mixed lists. Verify actual Xray configs and physical JSON latency/speed/game. |
+| 2 — task ownership and evidence | PR implementation, checks pending | Progress, cancellation, bounded DNS, method/timestamp-aware results, stale result rejection, safe release of leases; preserve old samples on cancellation; test cancellation/restart/race. |
 | 3 — catalog and data | Planned | Per-server/subscription comparison, safe plan details, refresh status, GeoIP candidate CIDR diagnostics and secure validation. Do not relax allowlist without evidence; verify actual candidate and negative test. |
 | 4 — VPN/routing/diagnostics | Planned | Session-specific permission and diagnostic result ownership, rule conflicts/order, route/DNS observation and recovery; no unexplained semantic changes. |
 | 5 — architecture/performance | Planned | Split AppState/settings/service responsibilities with MVVM/StateFlow, bounded work and durable data. Profile CPU/RAM/battery on ARM64. Rust candidate remains opt-in until runtime parity. |
@@ -44,3 +44,5 @@ Baseline: published signed v2.1.4, commit `c5fdf42a57a5b5eeb179178fcc5a777c5ea07
 | 7 — signed release | Planned | Existing author certificate and exact main SHA, full CI, signed APK acceptance, physical ARM64 checks and backup migration. No stable promotion without acceptance. |
 
 Patch 1 deliberately keeps TCP/ICMP and HEAD VPN behavior, existing probe URL/limits, ranking policy and VPN/TUN/DNS semantics. Cancellation, freshness metadata and full runtime tests are later gates, not claimed complete.
+
+Patch 2 first delivery: token-owned cooperative cancellation, progress and bounded in-memory batch history with method/time, bounded probe-only DNS, preserve unmeasured ping values and other servers during HEAD VPN. Already-started network calls drain under existing limits; cancellation does not interrupt the live VPN. Game/speed show only the current batch. Per-server durable method-specific statistics and precise stale-plan publication checks remain follow-up acceptance work.

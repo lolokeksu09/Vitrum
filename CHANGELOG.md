@@ -2,6 +2,8 @@
 
 ## Unreleased — post-2.1.4 modernization
 
+- Track probe batches by owner, display progress and cancellation, retain last 20 batch summaries in memory, bound DNS workers and keep unmeasured ping values. HEAD VPN no longer clears unrelated pings.
+
 - Share isolated Xray runtime between latency, game and throughput probes. Include JSON auto plans in game and speed candidates, retain throughput limits and bounded parallelism, report setup failures without treating them as measured loss. Physical acceptance pending.
 
 ## Vitrum 2.1.4 — auto-server latency fix (signed pre-release)

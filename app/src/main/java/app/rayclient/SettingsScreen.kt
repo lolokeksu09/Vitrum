@@ -734,6 +734,7 @@ internal fun MainActivity.SettingsService(section: Int = 0) {
     val ui by model.state.collectAsStateWithLifecycle()
     val diagnostic = diagnosticViewModel
     val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
+    val probeTasks by diagnostic.probeTasks.collectAsStateWithLifecycle()
     val speedBusy by diagnostic.speedBusy.collectAsStateWithLifecycle()
     var directCheck by remember { mutableStateOf<DiagnosticKind?>(null) }
     var showLog by remember { mutableStateOf(false) }
@@ -864,6 +865,7 @@ internal fun MainActivity.SettingsService(section: Int = 0) {
                 var confirmedCandidates by remember { mutableStateOf<List<Server>>(emptyList()) }
                 FilledTonalButton({ confirmedCandidates = cands.toList(); askAll = true }, enabled = !diagnostics.speedAllBusy && cands.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (diagnostics.speedAllBusy) I18n.tr("Проверяю серверы…") else I18n.tr("Скорость всех серверов")) }
                 Text(I18n.tr("Серверы проверяются по очереди без подключения к VPN: до ${cands.size} (избранные и лучшие по рейтингу), каждому не больше ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ProbeTaskNotice(probeTasks, setOf(ProbeKind.SPEED), diagnostic::cancelProbe)
                 val ranked = SpeedTest.rank(diagnostics.speedResults)
                 ranked.forEach { (id, r) ->
                     val sv = ui.servers.firstOrNull { it.id == id }

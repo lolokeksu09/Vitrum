@@ -59,6 +59,7 @@ internal fun MainActivity.GameDialog() {
     }
     val model = gameViewModel
     val ui by model.state.collectAsStateWithLifecycle()
+    val probeTasks by model.probeTasks.collectAsStateWithLifecycle()
     val live = ui.live
     val res = ui.results
     var targetDraft by remember(ui.target) { mutableStateOf(ui.target) }
@@ -142,6 +143,7 @@ internal fun MainActivity.GameDialog() {
                         Button({ model.test() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.busy && ui.hasServers && !targetChanged && targetValid, shape = RoundedCornerShape(14.dp)) {
                                 if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                                 Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Запустить тест")) }
+                        ProbeTaskNotice(probeTasks, setOf(ProbeKind.GAME), model::cancelProbe)
                         res.forEachIndexed { i, r ->
                             val isSelected = ui.selectedId == r.id
                             Row(

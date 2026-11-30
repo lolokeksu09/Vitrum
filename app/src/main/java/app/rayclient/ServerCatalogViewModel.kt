@@ -120,6 +120,8 @@ internal class ServerCatalogViewModel(
     fun deleteSubscription(id: String) = repository.deleteSubscription(id)
     fun deleteServer(id: String) = repository.deleteServer(id)
     fun toggleFavorite(id: String) = repository.toggleFavorite(id)
+    val probeTasks = Pinger.taskState
+    fun cancelProbe(id: Long) { Pinger.cancelTask(id) }
     fun pingAll() = repository.pingAll()
     fun requestAdd() = repository.requestAdd()
     fun addInput(text: String, name: String = "") = repository.addInput(text, name)

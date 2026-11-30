@@ -2,8 +2,6 @@ package app.rayclient
 
 import android.content.Context
 import java.io.File
-import java.net.Inet4Address
-import java.net.InetAddress
 
 /**
  * One isolated Xray lifetime for each ordinary batch or auto plan.
@@ -18,10 +16,6 @@ internal class ServerProbeEngine(
     internal class Target(val server: Server, val plan: AutoPlan?)
     internal class Endpoint(val target: Target, val connector: Connector, val protocol: String)
     private data class Ordinary(val target: Target, val parsed: ParsedLink, val ip: String)
-
-    private fun resolve(host: String): String = InetAddress.getAllByName(host).let { addresses ->
-        (addresses.firstOrNull { it is Inet4Address } ?: addresses.first()).hostAddress!!
-    }
 
     private fun capture(server: Server) = Target(server,
         if (server.isAuto) AutoStore.get(context, server.link) else null)
@@ -84,14 +78,19 @@ internal class ServerProbeEngine(
         // latency/game keep shared IPs sequential and bound auto-plan processes to two.
         ProbeDispatch.run(targets, { it.server.isAuto }, workers,
             ordinary = { batch, parallelism ->
-                val items = batch.mapNotNull { target ->
+                val parsed = batch.mapNotNull { target ->
                     if (!current(target)) return@mapNotNull null
                     runCatching {
                         val parsed = Links.parse(target.server.link)
-                        Ordinary(target, parsed, resolve(parsed.host))
+                        target to parsed
                     }.getOrElse { fail(target, "адрес не найден"); null }
                 }
-                if (items.isNotEmpty()) {
+                val addresses = ProbeDns.shared.resolve(parsed.map { it.second.host }.toSet(), 8000) { batch.any(::current) }
+                val items = parsed.mapNotNull { (target, link) ->
+                    if (!current(target)) null else addresses[link.host]?.let { Ordinary(target, link, it) }
+                        ?: run { fail(target, "адрес не найден"); null }
+                }
+                if (items.isNotEmpty() && batch.any(::current)) {
                     val started = withProcess({ dir ->
                         ConfigBuilder.buildProbe(items.map { it.parsed to it.ip }, dir.absolutePath)
                     }) { dir, handle ->
@@ -113,7 +112,7 @@ internal class ServerProbeEngine(
                 val plan = target.plan
                 if (plan == null) { fail(target, "конфигурация авто-сервера не найдена"); return@auto }
                 try {
-                    val ips = AutoSub.resolveAll(AutoSub.domains(plan), 8000, ::resolve)
+                    val ips = ProbeDns.shared.resolve(AutoSub.domains(plan), 8000) { current(target) }
                     val pinned = AutoSub.pinAddresses(plan) { ips[it] }
                     if (pinned == null) { fail(target, "адрес не найден"); return@auto }
                     if (!current(target)) return@auto
