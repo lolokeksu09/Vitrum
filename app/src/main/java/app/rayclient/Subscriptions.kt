@@ -189,16 +189,14 @@ internal fun AppState.deleteSub(s: Sub) {
     if (frozen) return
     val affectedServerIds = servers.filter { it.subId == s.id }.mapTo(mutableSetOf()) { it.id }
     if (!mayDeleteServers(affectedServerIds)) return
-    if (!AutoStore.removeSub(context(), s.id)) {
-        message = "Не удалось сохранить удаление авто-серверов: данные не изменены"
+    if (subs.none { it.id == s.id }) return
+    if (!commitAutoCatalog(s.id, emptyList(), autoCatalogSnapshot().remove(s.id, deleteSubscription = true))) {
+        message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+            else "Не удалось сохранить удаление авто-серверов: данные не изменены"
         return
     }
     refreshEpoch.invalidate(s.id)
     SubscriptionRefreshUi.clear(s.id)
-    servers.removeAll { it.subId == s.id }; subs.removeAll { it.id == s.id }
-    networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-    if (servers.none { it.id == selectedId }) selectedId = servers.firstOrNull()?.id
-    save()
     }
 }
 
@@ -256,18 +254,12 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
             message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
             return null
         }
-        val known = servers.filter { it.subId == s.id && it.isAuto }.associate { it.link to it.id }
-        val keepSel = selectedBefore?.link
-        if (!AutoStore.replace(ctx!!, s.id, parsed.configs)) {
-            message = "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
+        val next = autoCatalogSnapshot().refresh(s.id, parsed.configs) { UUID.randomUUID().toString() }
+        if (!commitAutoCatalog(s.id, parsed.configs, next)) {
+            message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+                else "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
             return null
         }
-        servers.removeAll { it.subId == s.id && it.isAuto }
-        val refreshedAuto = parsed.configs.map { Server(known[it.key] ?: UUID.randomUUID().toString(), it.name, it.key, s.id) }
-        servers.addAll(0, refreshedAuto.filter { a -> servers.none { it.link == a.link } })
-        selectedId = servers.firstOrNull { it.link == keepSel }?.id ?: selectedId?.takeIf { id -> servers.any { it.id == id } } ?: servers.firstOrNull()?.id
-        networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-        save()
         if (parsed.configs.isEmpty()) message = "В ответе /json нет конфигов с балансировщиком"
         else if (parsed.skipped > 0) message = "Пропущено конфигов, которые приложение не поддерживает: ${parsed.skipped}"
         parsed.configs.size
@@ -288,20 +280,18 @@ internal fun AppState.setJson(s: Sub, on: Boolean) {
             message = "Сначала отключите VPN, чтобы удалить выбранный сервер."
             return
         }
-        if (!AutoStore.removeSub(context(), s.id)) {
-            message = "Не удалось сохранить отключение авто-серверов: настройки не изменены"
+        if (!commitAutoCatalog(s.id, emptyList(), autoCatalogSnapshot().remove(s.id, deleteSubscription = false))) {
+            message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+                else "Не удалось сохранить отключение авто-серверов: настройки не изменены"
             return
         }
+    } else {
+        val before = subs[i]
+        subs[i] = before.copy(json = true)
+        if (!trySave()) { subs[i] = before; return }
     }
     refreshEpoch.invalidate(s.id)
     SubscriptionRefreshUi.clear(s.id)
-    subs[i] = subs[i].copy(json = on)
-    if (!on) {
-        servers.removeAll { it.subId == s.id && it.isAuto }
-        if (servers.none { it.id == selectedId }) selectedId = servers.firstOrNull()?.id
-        networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-    }
-    save()
     if (on) refreshSub(subs[i])
     }
 }

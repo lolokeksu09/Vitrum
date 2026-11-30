@@ -284,6 +284,54 @@ object AppState {
         return true
     }
 
+    /** AppState -> AutoStore lock order; no catalog publication before disk commit. */
+    internal fun autoCatalogSnapshot() = AutoCatalogSnapshot(servers.toList(), subs.toList(), selectedId, networkServerPolicy)
+
+    @Synchronized internal fun commitAutoCatalog(subId: String, refs: List<AutoRef>, next: AutoCatalogSnapshot): Boolean {
+        if (frozen || !Demo.allowsPersistence || lockedKeys.isNotEmpty()) return false
+        return try {
+            val saved = AutoStore.replaceCatalog(context(), subId, refs) { plainPlans ->
+                val sealed = Vault.sealFields(mapOf(
+                    "servers" to AppStatePersistence.encodeServers(next.servers),
+                    "subs" to AppStatePersistence.encodeSubscriptions(next.subs),
+                    "networkServerPolicy" to next.networkPolicy.toJson().toString(),
+                    AutoStore.PREF_KEY to plainPlans
+                ), lockedKeys) ?: return@replaceCatalog false
+                val prepared = LinkedHashMap<String, String?>().apply {
+                    putAll(sealed)
+                    put("selected", next.selectedId)
+                }
+                val storage = prefs()
+                val old = storage.all
+                if (prepared.keys.any { key -> old.containsKey(key) && old[key] !is String }) return@replaceCatalog false
+                val previous = prepared.keys.associateWith { old[it] as? String }
+                val result = CatalogCommit.write(previous, prepared) { values ->
+                    val editor = storage.edit()
+                    values.forEach { (key, value) ->
+                        if (value == null) editor.remove(key) else editor.putString(key, value)
+                    }
+                    editor.commit()
+                }
+                if (result == CatalogCommit.Result.UNCERTAIN) frozen = true
+                result == CatalogCommit.Result.COMMITTED
+            }
+            if (!saved) return false
+            // Do not change settings or active-profile identity in this catalog transaction.
+            androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                servers.clear(); servers.addAll(next.servers)
+                subs.clear(); subs.addAll(next.subs)
+                selectedId = next.selectedId
+                networkServerPolicy = next.networkPolicy
+            }
+            true
+        } catch (_: Exception) {
+            // If publication throws after successful persistence, require restart rather
+            // than letting stale in-memory state overwrite the confirmed snapshot.
+            frozen = true
+            false
+        }
+    }
+
     fun routingOptions(): RoutingOptions = routingOptions(RoutingConfigSnapshot.capture())
 
     internal fun routingOptions(input: RoutingConfigSnapshot): RoutingOptions {

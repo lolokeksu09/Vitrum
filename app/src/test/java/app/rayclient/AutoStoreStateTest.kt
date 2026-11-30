@@ -33,6 +33,87 @@ class AutoStoreStateTest {
         assertEquals("two", s.subOf["other"])
     }
 
+    @Test fun combinedCommitPublishesPlansOnlyAfterCatalogIsWritten() {
+        val s = AutoStoreState()
+        val old = ref("old")
+        assertTrue(s.replace("one", listOf(old)) { _, _ -> true })
+        val previous = mapOf("servers" to "old", "autoPlans" to "old plans", "selected" to "old")
+        val next = mapOf("servers" to "new", "autoPlans" to "new plans", "selected" to "new")
+        var persisted = previous
+        assertTrue(s.replace("one", listOf(ref("new"))) { _, _ ->
+            CatalogCommit.write(previous, next) {
+                assertSame(old.plan, s.plans["old"])
+                persisted = it
+                true
+            } == CatalogCommit.Result.COMMITTED
+        })
+        assertEquals(next, persisted)
+        assertEquals(setOf("new"), s.plans.keys)
+    }
+
+    @Test fun failedCombinedCommitRestoresOldPreferenceMemoryAndPlans() {
+        val s = AutoStoreState()
+        val old = ref("old")
+        assertTrue(s.replace("one", listOf(old)) { _, _ -> true })
+        val previous = mapOf("servers" to "old", "autoPlans" to null, "selected" to "old")
+        val next = mapOf("servers" to "new", "autoPlans" to "new plans", "selected" to "new")
+        var persisted = previous
+        var attempts = 0
+        assertFalse(s.replace("one", listOf(ref("new"))) { _, _ ->
+            CatalogCommit.write(previous, next) { persisted = it; ++attempts == 2 } == CatalogCommit.Result.COMMITTED
+        })
+        assertEquals(2, attempts)
+        assertEquals(previous, persisted)
+        assertSame(old.plan, s.plans["old"])
+        assertFalse(s.plans.containsKey("new"))
+    }
+
+    @Test fun failedCommitAndRollbackAreNotAccepted() {
+        val previous = mapOf("servers" to "old")
+        val next = mapOf("servers" to "new")
+        var attempts = 0
+        assertEquals(CatalogCommit.Result.UNCERTAIN, CatalogCommit.write(previous, next) {
+            attempts++
+            error("storage failure")
+        })
+        assertEquals(2, attempts)
+    }
+
+    @Test fun catalogRefreshRetainsStableIdsAndRemovesInvalidNetworkAssignments() {
+        val old = Server("old-id", "Old", "vitrum-auto://one/old", "one")
+        val gone = Server("gone-id", "Gone", "vitrum-auto://one/gone", "one")
+        val manual = Server("manual", "Manual", "manual-link", null)
+        val sub = Sub("one", "https://example.com/sub", "One", 0).copy(json = true)
+        val snapshot = AutoCatalogSnapshot(listOf(old, gone, manual), listOf(sub), old.id,
+            NetworkServerPolicy(wifiServerId = old.id, mobileServerId = gone.id))
+        val next = snapshot.refresh("one", listOf(ref(old.link), ref("vitrum-auto://one/new"))) { "new-id" }
+        assertEquals(listOf("old-id", "new-id", "manual"), next.servers.map { it.id })
+        assertEquals("old-id", next.selectedId)
+        assertEquals("old-id", next.networkPolicy.wifiServerId)
+        assertNull(next.networkPolicy.mobileServerId)
+        assertEquals(listOf(old, gone, manual), snapshot.servers)
+        assertEquals("gone-id", snapshot.networkPolicy.mobileServerId)
+    }
+
+    @Test fun disablingAndDeletingJsonStageCatalogWithoutMutatingOriginal() {
+        val auto = Server("auto", "Auto", "vitrum-auto://one/old", "one")
+        val ordinary = Server("ordinary", "Ordinary", "ordinary-link", "one")
+        val manual = Server("manual", "Manual", "manual-link", null)
+        val sub = Sub("one", "https://example.com/sub", "One", 0).copy(json = true)
+        val snapshot = AutoCatalogSnapshot(listOf(auto, ordinary, manual), listOf(sub), auto.id, NetworkServerPolicy(wifiServerId = auto.id))
+        val disabled = snapshot.remove("one", false)
+        assertEquals(listOf(ordinary, manual), disabled.servers)
+        assertEquals(ordinary.id, disabled.selectedId)
+        assertFalse(disabled.subs.single().json)
+        assertNull(disabled.networkPolicy.wifiServerId)
+        val deleted = snapshot.remove("one", true)
+        assertEquals(listOf(manual), deleted.servers)
+        assertEquals(manual.id, deleted.selectedId)
+        assertTrue(deleted.subs.isEmpty())
+        assertTrue(snapshot.subs.single().json)
+        assertEquals(auto.id, snapshot.selectedId)
+    }
+
     @Test fun failedDeletionKeepsExistingServer() {
         val s = AutoStoreState()
         assertTrue(s.replace("one", listOf(ref("old"))) { _, _ -> true })

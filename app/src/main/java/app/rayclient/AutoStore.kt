@@ -94,19 +94,18 @@ object AutoStore {
         return state.plans[link]
     }
 
-    /** false = old persisted and in-memory snapshots are preserved. */
-    @Synchronized fun replace(c: Context, subId: String, refs: List<AutoRef>): Boolean {
+    /**
+     * Caller holds AppState before acquiring this monitor. Only a confirmed shared
+     * catalog/plan commit publishes the replacement plan map.
+     */
+    @Synchronized internal fun replaceCatalog(
+        c: Context, subId: String, refs: List<AutoRef>,
+        persist: (String) -> Boolean
+    ): Boolean {
         load(c)
         if (unreadable) return false
-        return state.replace(subId, refs) { plans, owners -> persist(c, plans, owners) }
-    }
-
-    @Synchronized fun removeSub(c: Context, subId: String): Boolean = replace(c, subId, emptyList())
-
-    private fun persist(c: Context, plans: Map<String, AutoPlan>, owners: Map<String, String>): Boolean = try {
-        val sealed = Vault.seal(encode(plans, owners))
-        if (sealed == null) false else prefs(c).edit().putString(PREF_KEY, sealed).commit()
-    } catch (_: Exception) {
-        false
+        return state.replace(subId, refs) { plans, owners ->
+            persist(encode(plans, owners))
+        }
     }
 }
