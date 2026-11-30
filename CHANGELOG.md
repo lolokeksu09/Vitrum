@@ -1,6 +1,10 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.4 — auto-server latency fix (release candidate)
+## Unreleased — post-2.1.4 modernization
+
+- Share isolated Xray runtime between latency, game and throughput probes. Include JSON auto plans in game and speed candidates, retain throughput limits and bounded parallelism, report setup failures without treating them as measured loss. Physical acceptance pending.
+
+## Vitrum 2.1.4 — auto-server latency fix (signed pre-release)
 
 - Measure JSON subscription auto-servers through their sanitized Xray balancers rather than silently skipping them.
 - Use comparable HTTP HEAD measurements for mixed catalogs when TCP/ICMP is selected; keep HEAD VPN mode unchanged. Limit parallel auto probes to two and clean temporary configurations.

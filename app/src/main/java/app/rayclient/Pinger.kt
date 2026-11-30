@@ -2,8 +2,6 @@ package app.rayclient
 
 import android.content.Context
 import androidx.work.*
-import java.io.File
-import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
@@ -21,8 +19,6 @@ object Pinger {
     private fun current(sv: Server): Boolean = !AppState.frozen && AppState.servers.any { it.id == sv.id && it.link == sv.link }
 
     fun connector(path: String) = Connector { t -> LocalConn(path, t) }
-
-    private fun resolve(host: String): String = InetAddress.getAllByName(host).let { a -> (a.firstOrNull { it is Inet4Address } ?: a.first()).hostAddress!! }
 
     /** «Через сам сервер» в фоновом потоке. */
     fun viaServers(list: List<Server> = AppState.servers.toList(), fast: Boolean = false, onDone: ((String?) -> Unit)? = null) {
@@ -46,20 +42,29 @@ object Pinger {
         val list = list0.filter { current(it) }
         val ctx = AppState.context()
         val url = AppState.pingUrl
-        val strategy = AppState.balancerStrategy
+        val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, ::current)
+        val successful = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         try {
             list.forEach { AppState.pings[it.id] = -2; AppState.pingNotes.remove(it.id) }
-            val (auto, ordinary) = list.partition { AutoSub.isAuto(it.link) }
-            runOrdinaryBatch(ctx, ordinary, fast, url)
-            // Bound native processes independently of the ordinary request pool.
-            ProbeWorkers.forEach(auto, minOf(AppState.pingWorkers(2), 2)) { sv ->
-                measureAuto(ctx, sv, fast, url, strategy)
+            engine.run(list, AppState.pingWorkers(6), onFailure = { target, note ->
+                AppState.pingNotes[target.server.id] = note
+                AppState.pings[target.server.id] = -1
+            }) { endpoint ->
+                val r = HeadProbe.head(url, endpoint.connector, if (fast) 3500 else 8000, !fast)
+                val target = endpoint.target
+                if (engine.current(target)) {
+                    val sv = target.server
+                    AppState.pingNotes[sv.id] = if (endpoint.protocol == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
+                    AppState.pings[sv.id] = r.ms
+                    if (r.ms > 0) successful.add(sv.id)
+                    if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms)
+                }
             }
         } catch (_: Exception) {
             AppState.message = "Не удалось запустить проверку"
         } finally {
             runCatching { Health.save(ctx) }
-            val best = list.filter { current(it) && (AppState.pings[it.id] ?: -1) > 0 }
+            val best = list.filter { current(it) && it.id in successful && (AppState.pings[it.id] ?: -1) > 0 }
                 .maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
             list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach { AppState.pings[it.id] = -1 }
             AppState.pingBusy = false; release()
@@ -67,180 +72,75 @@ object Pinger {
         }
     }
 
-    private fun runOrdinaryBatch(ctx: Context, list: List<Server>, fast: Boolean, url: String) {
-        if (list.isEmpty()) return
-        var pid = 0
-        val dir = File(ctx.filesDir, "probe-ping")
-        val cfg = File(ctx.filesDir, "ping-config.json")
-        val log = File(ctx.filesDir, "ping.log")
-        try {
-            dir.deleteRecursively(); dir.mkdirs()
-            val items = list.mapNotNull { sv ->
-                runCatching { val p = Links.parse(sv.link); Triple(sv.id, p, resolve(p.host)) }
-                    .getOrNull().also { if (it == null && current(sv)) { AppState.pingNotes[sv.id] = "адрес не найден"; AppState.pings[sv.id] = -1 } }
-            }
-            if (items.isEmpty()) return
-            cfg.writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath))
-            log.writeText("")
-            pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
-            val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
-            if (!awaitProbeSocket(pid, File(paths[0]))) {
-                list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach {
-                    AppState.pingNotes[it.id] = "проверка не запустилась"; AppState.pings[it.id] = -1
-                }
-                AppState.message = "Не удалось запустить проверку"; return
-            }
-            val byId = list.associateBy { it.id }
-            HeadProbe.runAll(items.map { it.third }, paths.map { connector(it) }, url, AppState.pingWorkers(6), if (fast) 3500 else 8000, !fast) { i, r ->
-                val measured = byId[items[i].first] ?: return@runAll
-                if (!current(measured)) return@runAll
-                AppState.pingNotes[items[i].first] = if (items[i].second.proto == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
-                AppState.pings[items[i].first] = r.ms
-                if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(measured.link, r.ms >= 0, r.ms)
-            }
-        } catch (_: Exception) {
-            list.filter { current(it) && AppState.pings[it.id] == -2 }.forEach {
-                AppState.pingNotes[it.id] = "проверка не запустилась"; AppState.pings[it.id] = -1
-            }
-        } finally {
-            runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
-            runCatching { dir.deleteRecursively(); cfg.delete(); log.delete() }
-        }
-    }
-
-    private fun awaitProbeSocket(handle: Int, socket: File): Boolean {
-        if (handle <= 0) return false
-        repeat(40) {
-            if (!Native.isRunning(handle)) return false
-            if (socket.exists()) return true
-            Thread.sleep(150)
-        }
-        return false
-    }
-
-    private fun measureAuto(ctx: Context, sv: Server, fast: Boolean, url: String, strategy: Int) {
-        if (!current(sv)) return
-        val plan = AutoStore.get(ctx, sv.link)
-        fun stillCurrent() = current(sv) && AutoStore.get(ctx, sv.link) === plan
-        fun publish(r: HeadResult, measured: Boolean = false) {
-            if (!stillCurrent()) return
-            AppState.pingNotes[sv.id] = r.note
-            AppState.pings[sv.id] = r.ms
-            if (measured && r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms)
-        }
-        if (plan == null) { publish(HeadResult(-1, "конфигурация авто-сервера не найдена")); return }
-        var dir: File? = null
-        var pid = 0
-        try {
-            val ips = AutoSub.resolveAll(AutoSub.domains(plan), 8000) { host -> resolve(host) }
-            val pinned = AutoSub.pinAddresses(plan) { ips[it] }
-            if (pinned == null) { publish(HeadResult(-1, "адрес не найден")); return }
-            if (!stillCurrent()) return
-            val work = java.nio.file.Files.createTempDirectory(ctx.filesDir.toPath(), "pa-").toFile()
-            dir = work
-            val socket = File(work, "p.sock")
-            val cfg = File(work, "config.json").apply {
-                writeText(ConfigBuilder.buildAutoProbe(pinned, socket.absolutePath, strategy))
-            }
-            val log = File(work, "xray.log").apply { writeText("") }
-            pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
-            if (!awaitProbeSocket(pid, socket)) {
-                publish(HeadResult(-1, "проверка не запустилась")); return
-            }
-            publish(HeadProbe.head(url, connector(socket.absolutePath), if (fast) 3500 else 8000, !fast), measured = true)
-        } catch (_: Exception) {
-            publish(HeadResult(-1, "проверка не запустилась"))
-        } finally {
-            runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
-            runCatching { dir?.deleteRecursively() }
-        }
-    }
-
-    /** Серверы-кандидаты для игрового теста: избранные, затем лучшие по рейтингу, не больше 10. */
+    /** Candidates include JSON auto plans, with the same favorite/rating limit for both tests. */
     fun gameCandidates(): List<Server> {
-        val servers = AppState.servers.toList().filter { !AutoSub.isAuto(it.link) }
         val favorites = AppState.favs.toSet()
         val pings = AppState.pings.toMap()
-        return ProbeCandidateOrder.choose(servers, { it.link in favorites },
+        return ProbeCandidateOrder.choose(AppState.servers.toList(), { it.link in favorites },
             { Health.rank(it.link, pings[it.id]?.takeIf { p -> p > 0 }) }, 10)
     }
 
-    /**
-     * Игровой тест: по каждому серверу 12 замеров по уже открытому туннелю (задержка, джиттер, потери). Результаты появляются по мере готовности.
-     * Портов не открывается: временный Xray со своим сокетом на сервер.
-     */
+    /** Shared isolated probe runtime; a failed setup is not a measured network loss. */
     fun gameTest(list: List<Server> = gameCandidates()) {
         if (AppState.gameBusy) return
         if (!acquire()) { AppState.message = "Подождите: идёт другой замер"; return }
         AppState.gameBusy = true; AppState.gameResults = emptyList()
         val target = GameStats.parseTarget(AppState.gameTarget) ?: Target("cp.cloudflare.com", 80, "/generate_204")
-        Thread {
-            val ctx = AppState.context(); var pid = 0
-            val dir = File(ctx.filesDir, "probe-game").apply { deleteRecursively(); mkdirs() }
-            try {
-                val items = list.mapNotNull { sv -> runCatching { val p = Links.parse(sv.link); Triple(sv, p, resolve(p.host)) }.getOrNull() }
-                if (items.isEmpty()) return@Thread
-                val cfg = File(ctx.filesDir, "game-config.json").apply { writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath)) }
-                val log = File(ctx.filesDir, "game.log").apply { writeText("") }
-                pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
-                val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
-                var up = false
-                repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
-                if (!up) { AppState.message = "Не удалось запустить тест"; return@Thread }
-                val rows = java.util.Collections.synchronizedList(mutableListOf<GameRow>())
-                val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
-                try {
-                    pool.invokeAll(items.mapIndexed { i, it -> java.util.concurrent.Callable {
-                        val row = GameStats.row(it.first.id, it.first.name, Series_.run(connector(paths[i]), target, 12, 2500))
-                        if (current(it.first)) {
-                            synchronized(rows) { rows += row; AppState.gameResults = rows.sortedBy { r -> r.score } }
-                            if (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0) Health.add(it.first.link, row.loss < 50, row.avg)
+        val ctx = AppState.context()
+        val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, ::current)
+        try {
+            Thread {
+                val rows = LinkedHashMap<String, GameRow>()
+                fun publish(t: ServerProbeEngine.Target, row: GameRow) {
+                    synchronized(rows) {
+                        if (engine.current(t)) {
+                            rows[t.server.id] = row
+                            AppState.gameResults = rows.values.sortedBy { it.score }
                         }
-                    } })
-                } finally { pool.shutdown() }
-            } finally {
-                runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
-                runCatching { dir.deleteRecursively() }; runCatching { Health.save(ctx) }
-                runCatching { File(ctx.filesDir, "game-config.json").delete(); File(ctx.filesDir, "game.log").delete() }
-                AppState.gameBusy = false; release()
-            }
-        }.start()
+                    }
+                }
+                try {
+                    engine.run(list.take(10), 8, onFailure = { t, note ->
+                        publish(t, GameStats.row(t.server.id, t.server.name, Series(-1, emptyList(), note)))
+                    }) { endpoint ->
+                        val t = endpoint.target
+                        val row = GameStats.row(t.server.id, t.server.name, Series_.run(endpoint.connector, target, 12, 2500))
+                        publish(t, row)
+                        if (engine.current(t) && (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0))
+                            Health.add(t.server.link, row.loss < 50 && row.avg >= 0, row.avg)
+                    }
+                } catch (_: Exception) {
+                    AppState.message = "Не удалось запустить тест"
+                } finally {
+                    runCatching { Health.save(ctx) }
+                    AppState.gameBusy = false; release()
+                }
+            }.start()
+        } catch (_: Exception) { AppState.gameBusy = false; release() }
     }
 
-    /**
-     * Скорость загрузки по серверам (до 10: избранные и лучшие по рейтингу), по очереди, чтобы они не делили канал. На каждый сервер не больше
-     * [SpeedTest.ALL_MAX_BYTES] за [SpeedTest.ALL_SECONDS] секунд. Портов не открывается: временный Xray со своим сокетом на сервер.
-     */
+    /** Sequential, with the existing explicit traffic/time cap for each candidate. */
     fun speedAll(url: String, list: List<Server> = gameCandidates()) {
         if (AppState.speedAllBusy) return
         if (!acquire()) { AppState.message = "Подождите: идёт другой замер"; return }
         AppState.speedAllBusy = true; AppState.speedResults.clear()
-        Thread {
-            val ctx = AppState.context(); var pid = 0
-            val dir = File(ctx.filesDir, "probe-speed").apply { deleteRecursively(); mkdirs() }
-            try {
-                val items = list.mapNotNull { sv -> runCatching { val p = Links.parse(sv.link); Triple(sv, p, resolve(p.host)) }.getOrNull() }
-                if (items.isEmpty()) { AppState.message = "Нет серверов для проверки"; return@Thread }
-                val cfg = File(ctx.filesDir, "speed-config.json").apply { writeText(ConfigBuilder.buildProbe(items.map { it.second to it.third }, dir.absolutePath)) }
-                val log = File(ctx.filesDir, "speed.log").apply { writeText("") }
-                pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
-                val paths = items.indices.map { File(dir, "p$it.sock").absolutePath }
-                var up = false
-                repeat(40) { if (!up) { up = File(paths[0]).exists(); if (!up) Thread.sleep(150) } }
-                if (!up) { AppState.message = "Не удалось запустить проверку"; return@Thread }
-                items.forEachIndexed { i, it ->
-                    if (current(it.first)) {
-                        val result = SpeedTest.measure(connector(paths[i]), url, SpeedTest.ALL_SECONDS, SpeedTest.ALL_MAX_BYTES)
-                        if (current(it.first)) AppState.speedResults[it.first.id] = result
+        val engine = ServerProbeEngine(AppState.context(), AppState.balancerStrategy, ::current)
+        try {
+            Thread {
+                try {
+                    engine.run(list.take(10), 1, onFailure = { t, note ->
+                        if (engine.current(t)) AppState.speedResults[t.server.id] = SpeedResult(0L, 0L, 0L, note)
+                    }) { endpoint ->
+                        val result = SpeedTest.measure(endpoint.connector, url, SpeedTest.ALL_SECONDS, SpeedTest.ALL_MAX_BYTES)
+                        if (engine.current(endpoint.target)) AppState.speedResults[endpoint.target.server.id] = result
                     }
+                } catch (_: Exception) {
+                    AppState.message = "Не удалось запустить проверку"
+                } finally {
+                    AppState.speedAllBusy = false; release()
                 }
-            } finally {
-                runCatching { stopNativeProcessIfStarted(pid) { Native.stop(it) } }
-                runCatching { dir.deleteRecursively() }
-                runCatching { File(ctx.filesDir, "speed-config.json").delete(); File(ctx.filesDir, "speed.log").delete() }
-                AppState.speedAllBusy = false; release()
-            }
-        }.start()
+            }.start()
+        } catch (_: Exception) { AppState.speedAllBusy = false; release() }
     }
 
     /** «Через VPN»: замер идёт через уже работающий туннель, поэтому только для подключённого сервера. */
