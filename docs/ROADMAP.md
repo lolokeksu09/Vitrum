@@ -103,3 +103,7 @@ Next functional slice: additive optional method ID in existing bounded health.js
 ### Catalog transaction integration
 
 #217 merged `588cdb6c9b7d7155e86df42033b645ed3915dc09`; checks 46433772364 and 46433772377 passed. #218 standalone checks 46434961933 and 46434961987 passed. Integrated #217 and extended #218 with shared ordinary catalog commit (import/delete, refresh, URL move, JSON enable), stable selection, duplicate-link removal and failure status. Two additional projection regressions; integrated-head CI pending. No new APK. Remaining: ordered IO ownership, favorites/sort/selection and other direct AppState writers, actual Keystore/disk failure acceptance.
+
+### Ordered catalog IO follow-up
+
+Stacked on integrated #218 head `e81ef698c235cef02e50d4558f21ffe57014fdfe` while its checks run; merge only after #218 and exact integrated checks. Move catalog UI edits and refresh requests to one process-scoped bounded FIFO worker (32 pending operations); keep accepted edits across Activity recreation, not process death. Sort and favorites use the reversible settings mutation boundary. URL move confirmation is revalidated at execution. Do not retain Activity or write command secrets to disk. Network downloads remain existing worker paths and share the existing AppState monitor; this is not global serialization, process-durable jobs or a guarantee of zero UI lock contention. Two focused queue regressions; CI pending. VPN server selection and other direct writers remain follow-up work.
