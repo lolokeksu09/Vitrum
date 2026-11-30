@@ -9,19 +9,26 @@ import java.net.SocketTimeoutException
 
 /** Limit bytes before allocation, including streams with no Content-Length. */
 internal object BoundedNetworkInput {
-    fun readUtf8(input: InputStream, maxBytes: Int): String {
+    fun readUtf8(input: InputStream, maxBytes: Int): String = readUtf8(input, maxBytes) {}
+
+    fun readUtf8(input: InputStream, maxBytes: Int, check: () -> Unit): String {
         require(maxBytes > 0 && maxBytes < Int.MAX_VALUE)
         val out = ByteArrayOutputStream(minOf(maxBytes, 8192))
         val buffer = ByteArray(minOf(maxBytes, 8192))
         var remaining = maxBytes
         while (remaining > 0) {
+            check()
             val n = input.read(buffer, 0, minOf(buffer.size, remaining))
+            check()
             if (n < 0) return out.toString(Charsets.UTF_8.name())
             if (n == 0) throw IOException("empty network read")
             out.write(buffer, 0, n)
             remaining -= n
         }
-        if (input.read() != -1) throw IOException("network response exceeds limit")
+        check()
+        val extra = input.read()
+        check()
+        if (extra != -1) throw IOException("network response exceeds limit")
         return out.toString(Charsets.UTF_8.name())
     }
 

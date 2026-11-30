@@ -5,6 +5,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+import java.util.concurrent.CancellationException
+import java.io.InputStream
 
 // ---------- добавление / подписки ----------
 private fun AppState.catalogSaveError() {
@@ -92,7 +94,15 @@ private fun AppState.current(s: Sub, epoch: Long, requireJson: Boolean = false):
         subs.any { it.id == s.id && it.url == s.url && (!requireJson || it.json) }
 
 /** Общий срок на чтение ответа: таймаут чтения действует на каждый кусок, и медленная отдача по байту держала бы замок почти бесконечно. */
-private const val RESPONSE_MS = 60_000L
+private const val RESPONSE_MS = 60_000
+
+private fun readResponse(input: InputStream, limit: Int, allowed: () -> Boolean = { true }): String {
+    val deadline = BoundedNetworkInput.deadline(System.nanoTime(), RESPONSE_MS)
+    return BoundedNetworkInput.readUtf8(input, limit) {
+        if (!allowed()) throw CancellationException()
+        deadline()
+    }
+}
 
 internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }) {
     synchronized(subLock) {
@@ -103,6 +113,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
         fun status(phase: SubscriptionRefreshPhase) = synchronized(AppState) {
             if (allowed() && current(s, epoch)) SubscriptionRefreshUi.set(s.id, phase)
         }
+        fun stillCurrent() = allowed() && synchronized(AppState) { current(s, epoch) }
         status(SubscriptionRefreshPhase.DOWNLOADING)
         var connection: HttpURLConnection? = null
         try {
@@ -112,11 +123,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             val ctype = conn.contentType ?: "?"
             val headers = { n: String -> conn.getHeaderField(n)?.trim().orEmpty() }
             fun decB64(v: String) = if (v.startsWith("base64:")) runCatching { String(java.util.Base64.getDecoder().decode(v.removePrefix("base64:"))) }.getOrDefault("") else v
-            val body = conn.inputStream.use { ins ->
-                val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0; val until = System.currentTimeMillis() + RESPONSE_MS
-                while (true) { val n = ins.read(buf); if (n < 0) break; total += n; if (total > 2_000_000) error("ответ подписки слишком большой"); if (System.currentTimeMillis() > until) error("ответ приходит слишком долго"); out.write(buf, 0, n) }
-                out.toString("UTF-8").trim()
-            }
+            val body = conn.inputStream.use { readResponse(it, 2_000_000, ::stillCurrent).trim() }
             val text = if ("://" in body) body else runCatching {
                 val x = body.filterNot { it.isWhitespace() }.replace('-', '+').replace('_', '/'); String(java.util.Base64.getDecoder().decode(x + "=".repeat((4 - x.length % 4) % 4)))
             }.getOrDefault(body)
@@ -127,12 +134,11 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             // адреса поддержки и запасной берём только из заголовков ответа: комментарий в тексте подписки может написать любой автор текста
             val meta = SubMetaParser.parse({ n -> if (n == "fallback-url") headers(n) else hdr(n) }, s.url)
             val title = decB64(hdr("profile-title")); val announce = decB64(hdr("announce")); val support = SubMetaParser.httpsUrl(headers("support-url")) ?: ""; val routingHdr = headers("routing")
+            val candidates = SubscriptionImport.parse(text, ::stillCurrent)
             val freshCount = synchronized(AppState) {
             if (!allowed() || !current(s, epoch)) return
             // сервер с той же ссылкой сохраняет id: по нему лежат замеры, а выбранный сервер не теряется
-            val known = servers.filter { it.subId == s.id && !it.isAuto }.associate { it.link to it.id }
-            val fresh = text.lines().map { it.trim() }.filter { Links.isSupported(it) }.mapNotNull { l ->
-                runCatching { Server(known[l] ?: UUID.randomUUID().toString(), Links.parse(l).name, l, s.id) }.getOrNull() }.distinctBy { it.link }
+            val fresh = SubscriptionImport.materialize(candidates, servers, s.id) { UUID.randomUUID().toString() }
             if (fresh.isEmpty()) { status(SubscriptionRefreshPhase.UNSUPPORTED); message = SubscriptionErrorText.unsupportedResponse(ctype); return }
             val selectedBefore = servers.firstOrNull { it.id == selectedId }
             val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
@@ -173,10 +179,12 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                 }
             } else status(SubscriptionRefreshPhase.DONE)
 
+        } catch (_: CancellationException) {
+            return
         } catch (e: Exception) {
-            if (!allowed() || !synchronized(AppState) { current(s, epoch) }) return
+            if (!stillCurrent()) return
             val fb = s.fallback
-            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch, allowed) } else { status(SubscriptionRefreshPhase.FAILED); message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}" }
+            if (urlOverride == null && fb.startsWith("https://")) { connection?.disconnect(); connection = null; message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch, allowed) } else { status(SubscriptionRefreshPhase.FAILED); message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}" }
         } finally {
             connection?.disconnect()
             synchronized(AppState) {
@@ -191,11 +199,8 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
 /** Читает ответ не больше limit байт (чужой файл не должен забить память и диск). */
 private fun readLimited(u: URL, limit: Int): String = (u.openConnection() as HttpURLConnection).run {
     connectTimeout = 15000; readTimeout = 20000
-    inputStream.use { ins ->
-        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0; val until = System.currentTimeMillis() + RESPONSE_MS
-        while (true) { val n = ins.read(buf); if (n < 0) break; total += n; if (total > limit) error("файл слишком большой"); if (System.currentTimeMillis() > until) error("ответ приходит слишком долго"); out.write(buf, 0, n) }
-        out.toString("UTF-8")
-    }
+    try { inputStream.use { readResponse(it, limit) } }
+    finally { disconnect() }
 }
 
 internal fun AppState.refreshAllSubs() = subs.toList().forEach { refreshSub(it) }
@@ -300,10 +305,8 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         conn.setRequestProperty("User-Agent", userAgent())
         if (!allowed()) return null
         if (conn.responseCode != 200) { message = "JSON-режим: сервис ответил ${conn.responseCode}"; return null }
-        val body = conn.inputStream.use { ins ->
-            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0; val until = System.currentTimeMillis() + RESPONSE_MS
-            while (true) { val n = ins.read(buf); if (n < 0) break; total += n; if (total > 6_000_000) error("ответ слишком большой"); if (System.currentTimeMillis() > until) error("ответ приходит слишком долго"); out.write(buf, 0, n) }
-            out.toString("UTF-8")
+        val body = conn.inputStream.use {
+            readResponse(it, 6_000_000) { allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) } }
         }
         val parsed = AutoSub.parse(body, s.id)
         synchronized(AppState) {
@@ -326,7 +329,8 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         else if (parsed.skipped > 0) message = "Пропущено конфигов, которые приложение не поддерживает: ${parsed.skipped}"
         parsed.configs.size
         }
-    } catch (e: Exception) { if (allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) }) message = "JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"; null }
+    } catch (_: CancellationException) { null }
+    catch (e: Exception) { if (allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) }) message = "JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"; null }
     finally { connection?.disconnect() }
 }
 
