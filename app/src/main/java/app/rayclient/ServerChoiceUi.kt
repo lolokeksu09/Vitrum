@@ -10,26 +10,25 @@ import androidx.compose.ui.unit.dp
 
 /** Use the same selection policy for the server list and diagnostic results. */
 internal fun MainActivity.chooseServerFromUi(targetId: String): ServerChoiceDecision? {
-    if (AppState.servers.none { it.id == targetId }) {
-        AppState.message = I18n.tr("Сервер больше не доступен")
-        return null
-    }
-    val decision = ServerChoicePolicy.decide(
-        targetId, AppState.selectedId, RayVpnService.connected,
-        RayVpnService.busy || RayVpnService.switching || AppState.quickBusy,
-        RayVpnService.blocked
-    )
-    if (decision == ServerChoiceDecision.SELECT) {
-        NetworkServerAutomation.noteManualSelection(this)
+    val decision = synchronized(AppState) {
+        if (AppState.frozen) return null
+        val target = AppState.servers.firstOrNull { it.id == targetId } ?: run {
+            AppState.message = I18n.tr("Сервер больше не доступен")
+            return null
+        }
+        val choice = ServerChoicePolicy.decide(
+            target.id, AppState.selectedId, RayVpnService.connected,
+            RayVpnService.busy || RayVpnService.switching || AppState.quickBusy,
+            RayVpnService.blocked
+        )
+        if (choice == ServerChoiceDecision.SELECT && !IdleServerSelection.commit(target)) return null
+        choice
     }
     when (decision) {
         ServerChoiceDecision.REQUEST_SWITCH -> startService(Intent(this, RayVpnService::class.java)
             .setAction(RayVpnService.ACTION_SWITCH)
             .putExtra(RayVpnService.EXTRA_SWITCH_SERVER_ID, targetId))
-        ServerChoiceDecision.SELECT -> {
-            AppState.selectedId = targetId
-            AppState.save()
-        }
+        ServerChoiceDecision.SELECT -> NetworkServerAutomation.noteManualSelection(this)
         ServerChoiceDecision.NO_CHANGE, ServerChoiceDecision.REQUIRE_DISCONNECT -> Unit
     }
     return decision

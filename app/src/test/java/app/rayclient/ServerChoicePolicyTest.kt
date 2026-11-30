@@ -139,3 +139,29 @@ class SubscriptionRefreshPolicyTest {
         ))
     }
 }
+
+class IdleSelectionPolicyTest {
+    private val target = Server("b", "B", "link-b", null)
+
+    @Test fun rejectedSaveDoesNotAuthorizeSelection() {
+        var saves = 0
+        assertEquals(false, IdleSelectionPolicy.commit(target, target, "a", false, false, false, false) {
+            saves++
+            false
+        })
+        assertEquals(1, saves)
+        assertEquals(true, IdleSelectionPolicy.commit(target, target, "a", false, false, false, false) { it == "b" })
+    }
+
+    @Test fun staleTargetAndProtectedVpnNeverSubmitSave() {
+        val fail: (String) -> Boolean = { error("must not save") }
+        val changed = Server("b", "B", "other-link", null)
+        assertEquals(false, IdleSelectionPolicy.commit(target, changed, "a", false, false, false, false, fail))
+        assertEquals(false, IdleSelectionPolicy.commit(target, null, "a", false, false, false, false, fail))
+        assertEquals(false, IdleSelectionPolicy.commit(target, target, "a", true, false, false, false, fail))
+        assertEquals(false, IdleSelectionPolicy.commit(target, target, "a", false, true, false, false, fail))
+        assertEquals(false, IdleSelectionPolicy.commit(target, target, "a", false, false, true, false, fail))
+        assertEquals(false, IdleSelectionPolicy.commit(target, target, "a", false, false, false, true, fail))
+        assertEquals(true, IdleSelectionPolicy.commit(target, target, "b", false, false, false, false, fail))
+    }
+}

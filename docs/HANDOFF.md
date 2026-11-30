@@ -107,3 +107,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #217 merged `588cdb6c9b7d7155e86df42033b645ed3915dc09`; both exact-head checks passed. #218 standalone checks passed; integrated with main and ordinary catalog follow-up; new checks pending. Existing 2.1.7 APK unchanged.
 
 - #218 and #219 merged after both exact-head checks each passed; merge trees match tested heads. Catalog transactions and ordered catalog UI IO are integrated. Next shared refresh owner: bounded separate download worker, generation leases and periodic stop guards. No new APK; physical acceptance pending.
+
+- #220 merged `607b5c740d905b1716a9d8f641bfb5d8e238a41b`; both exact-head checks passed. Shared refresh ownership integrated. Next idle selection transaction and quick-start identity guard. Signed 2.1.7 unchanged.

@@ -39,7 +39,9 @@ internal data class HomeSource(
     val proof: EvidenceSnapshot?
 )
 internal data class QuickSelection(val selectedId: String?, val token: Long, val pool: List<Server>)
-internal data class QuickStart(val serverId: String, val token: Long)
+internal data class QuickStart(val serverId: String, val token: Long, val link: String) {
+    fun matches(server: Server?): Boolean = server?.id == serverId && server.link == link
+}
 
 internal interface HomeRepository {
     val snapshots: Flow<HomeSource>
@@ -117,15 +119,13 @@ internal object LegacyHomeRepository : HomeRepository {
             AppState.message = I18n.tr("Не нашёл отвечающих серверов")
             return null
         }
-        // IDs may survive a refresh; ensure the measured link is still the actual link.
-        if (AppState.servers.none { it.id == candidate.id && it.link == candidate.link }) return null
-        AppState.selectedId = candidate.id
-        AppState.save()
-        QuickStart(candidate.id, link.evidenceToken)
+        // IDs may survive a refresh; commit only the measured route and only after accepted save.
+        if (!IdleServerSelection.commit(candidate)) return null
+        QuickStart(candidate.id, link.evidenceToken, candidate.link)
     }
     override fun cancelQuick() { AppState.quickBusy = false }
     override fun canStart(request: QuickStart): Boolean = HomeActionPolicy.canStart(request, connection()) &&
-        !AppState.frozen && AppState.servers.any { it.id == request.serverId }
+        !AppState.frozen && request.matches(AppState.servers.firstOrNull { it.id == request.serverId })
 
     override suspend fun readIp(connection: HomeConnection): String = withContext(Dispatchers.IO) {
         val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(connection.socketPath))
@@ -137,10 +137,16 @@ internal object LegacyHomeRepository : HomeRepository {
     }
     override fun checkAccess() = ConnectionEvidence.check()
     override fun toggleKillSwitch() {
-        if (AppState.frozen) return
-        AppState.killSwitch = !AppState.killSwitchEffective()
-        AppState.scenarioKs = 0
-        AppState.save()
+        synchronized(AppState) {
+            try {
+                SettingsMutation.apply(AppState.frozen, Demo.active, {
+                    set(AppState::killSwitch, !AppState.killSwitchEffective())
+                    set(AppState::scenarioKs, 0)
+                }) { AppState.trySave() }
+            } catch (_: Exception) {
+                AppState.message = "Не удалось подтвердить сохранение. Перезапустите приложение."
+            }
+        }
     }
     override fun requestAdd() { AppState.showAdd = true }
     override fun showShield() { AppState.showShield = true }
