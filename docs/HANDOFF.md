@@ -113,3 +113,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #221 merged `93e9be37edf6b25ab9e83efdb6d3a4a53fd2f816` after both checks passed. #222 profile transaction checks pending; next app picker draft stacked on #222. Existing signed 2.1.7 unchanged.
 
 - #222 merged `547194e1f3b26f21c37fb8179b87524fa3fb01a3` after both checks passed. #223 compile failure in GameScreen fixed; repeat checks pending. Scenario/schedule guard slice stacked on the corrected #223 head. Signed 2.1.7 unchanged.
+
+- #223 and #224 merged after both exact-head checks each passed; merge trees matched checked heads. App picker and automation guards integrated. Next diagnostic/game/shield decomposition and reversible settings changes. Signed 2.1.7 unchanged.

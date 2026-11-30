@@ -62,3 +62,7 @@ The game dialog uses the same draft with a distinct entry marker, preventing dup
 ## Scenario and schedule guards
 
 Scenario template uses SettingsMutation as a compound edit. A rejected profile or idle policy selection aborts the scenario VPN action. Connectivity callback scheduling has one main-handler owner, and service destruction rejects stale callbacks. Schedule execution checks current settings and cancellation immediately before dispatch under AppState monitor; WorkManager timing remains inexact. This is not a guarantee of cancellation after an Android service intent has been delivered. Device lifecycle, network transition and scheduling acceptance remain open.
+
+## Diagnostic feature decomposition
+
+DiagnosticRepository/DiagnosticViewModel, ShieldRepository/ShieldViewModel and GameRepository/GameViewModel now have distinct files; existing factory and interfaces remain. Game settings and shield recommendations use SettingsMutation, preserving live values on rejected submission. Game discovery reports only newly added unique packages; target changes clear measurements only after accepted save. ProbeSession includes selected link in memory to reject speed results for a replacement link. Existing shield scoring and VPN routing semantics are unchanged. Existing blocking workers and full device acceptance remain follow-up.

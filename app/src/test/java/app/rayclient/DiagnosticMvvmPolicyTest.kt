@@ -11,6 +11,24 @@ class DiagnosticMvvmPolicyTest {
         assertFalse(DiagnosticRequestPolicy.sameSession(session, session.copy(token = 8)))
         assertFalse(DiagnosticRequestPolicy.sameSession(session, session.copy(since = 2000)))
     }
+    @Test fun speedResultCannotBePublishedForReplacedLinkWithSameId() {
+        val original = session.copy(link = "synthetic-old")
+        assertTrue(DiagnosticRequestPolicy.sameSession(original, original.copy()))
+        assertFalse(DiagnosticRequestPolicy.sameSession(original, original.copy(link = "synthetic-new")))
+    }
+
+    @Test fun gameDiscoveryPreservesExistingAppsAndCountsOnlyNewUniquePackages() {
+        val old = listOf("existing.pkg", "game.pkg")
+        val next = GameAppSelection.merge(old, listOf("game.pkg", "new.pkg", "new.pkg", ""))
+        assertEquals(listOf("existing.pkg", "game.pkg", "new.pkg"), next)
+        assertEquals(1, next.size - old.size)
+        var live = old
+        assertFalse(SettingsMutation.apply(false, change = { set({ live }, { live = it }, next) }) { false })
+        assertEquals(old, live)
+        assertTrue(SettingsMutation.apply(false, change = { set({ live }, { live = it }, next) }) { true })
+        assertEquals(next, live)
+    }
+
     @Test fun stoppedOrRecreatedProbeSocketIsNotCurrent() {
         assertFalse(DiagnosticRequestPolicy.sameSession(session, session.copy(ready = false)))
         assertFalse(DiagnosticRequestPolicy.sameSession(session, session.copy(path = "/other")))
