@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Vitrum 2.1.7 — Rust migration candidate (not published)
+
+- Default ARM64 Release process management uses Rust JNI; exclude legacy C process library from Rust APKs.
+- Keep an explicit C rollback build, isolated Clone and Xray-core unchanged.
+- Physical-device acceptance required before signing and publication; no performance gain claimed.
+
 ## Vitrum 2.1.6 — signed pre-release
 
 - Consolidate 44 scalar settings updates through one typed change boundary without changing validation or effects; decode nested profile JSON directly.

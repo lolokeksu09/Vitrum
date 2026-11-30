@@ -68,3 +68,7 @@ The published `lite-v1.0.0` is a separate package and signing lineage from the m
 ## Release integrity
 
 Git tags and release assets are part of the software supply chain. On 2026-11-09, the public Releases API reported `immutable=false` for the current releases. Until repository release immutability is enabled, the maintainer must treat tag protection, asset hash verification and controlled release permissions as required safeguards.
+
+## Rust transition (2.1.7 candidate)
+
+Default Release uses the Rust process runtime, with the original author key unchanged. Build the pinned ARM64 runtime first with `bash tools/setup-rust-android.sh` and `bash tools/build-rust-candidate.sh`. Explicit local rollback build: `./gradlew :app:assembleRelease -PvitrumReleaseBackend=c`. Never publish the rollback using the Rust release workflow or reuse an existing release tag. The official workflow refuses to sign/publish while `docs/releases/rust-promotion.json` is pending; only recorded hardware results may change it. After pre-signing acceptance, author-signed qualification and exact APK physical acceptance are still required before stable promotion. Debug and x86_64 smoke are not native ARM64 acceptance.

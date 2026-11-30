@@ -64,6 +64,7 @@ jobs:
             test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$source_sha" || { echo "::error::Existing tag points to another source"; exit 1; }
           fi
           bash tools/assert-new-release.sh "$RELEASE_TAG"
+          python3 tools/verify-rust-promotion.py docs/releases/rust-promotion.json
           echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with:
@@ -81,6 +82,10 @@ jobs:
         run: tools/FETCH_BINARIES.sh --linux
       - name: Unit tests and Debug + Clone builds
         run: ./gradlew :app:testCloneUnitTest :app:assembleDebug :app:assembleClone :app:assembleCloneAndroidTest --no-daemon --console=plain
+      - name: Prepare pinned Rust and Android NDK
+        run: bash tools/setup-rust-android.sh
+      - name: Build ARM64 Rust native runtime
+        run: bash tools/build-rust-candidate.sh
       - name: Release APK (R8) — only the existing author key
         env:
           KS_B64: ${{ secrets.VITRUM_KS_BASE64 }}
@@ -99,7 +104,7 @@ jobs:
           printf '%s' "$KS_B64" | base64 -d > keystore/vitrum-release.jks
           VITRUM_KS_PASS="$KS_PASS_SECRET" ./gradlew :app:assembleRelease --no-daemon --console=plain
           python3 tools/check-workdatabase-r8.py app/build/outputs/apk/release/app-release.apk
-          python3 tools/verify-rust-apk.py absent app/build/outputs/apk/release/app-release.apk
+          python3 tools/verify-rust-apk.py candidate app/build/outputs/apk/release/app-release.apk
           OUT="release-apk/Vitrum-release-author.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT"
           CERTS="$("$BT/apksigner" verify --print-certs "$OUT")"
@@ -166,6 +171,8 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           bash tools/release-artifacts.sh verify "$SOURCE_SHA" apk-debug/app-debug.apk apk-release/Vitrum-release-author.apk apk-release/provenance.txt
+          python3 tools/verify-rust-apk.py candidate apk-release/Vitrum-release-author.apk
+          python3 tools/verify-rust-promotion.py docs/releases/rust-promotion.json
           git fetch origin refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor "$SOURCE_SHA" origin/main
           tags="$(git ls-remote --tags origin "refs/tags/$TAG")"

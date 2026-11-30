@@ -49,7 +49,9 @@ jobs:
           path: app/build/test-results/testCloneUnitTest/*.xml
           if-no-files-found: error
       - name: Verify release integrity guards
-        run: bash tools/test-release-guards.sh
+        run: |
+          bash tools/test-release-guards.sh
+          python3 tools/verify-rust-promotion.py --self-test
       - name: Check translation coverage (no new missing entries)
         run: python3 tools/i18n/dict_cov.py --check
       - name: Validate Android 16 UI matrix shell syntax
@@ -57,7 +59,7 @@ jobs:
       - name: Compile Debug and Clone APKs
         run: ./gradlew :app:assembleDebug :app:assembleClone --no-daemon --build-cache --console=plain
       - name: Compile release (unsigned) and Clone instrumentation tests
-        run: ./gradlew :app:assembleRelease :app:assembleCloneAndroidTest --no-daemon --no-build-cache --console=plain
+        run: ./gradlew :app:assembleRelease :app:assembleCloneAndroidTest -PvitrumReleaseBackend=c --no-daemon --no-build-cache --console=plain
       - name: Check that R8 retains WorkManager's database constructor
         run: |
           set -euo pipefail

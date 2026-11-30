@@ -15,6 +15,8 @@ with zipfile.ZipFile(apk) as archive:
         if matching:
             raise SystemExit("Unexpected Rust libraries in regular APK")
     elif mode in ("candidate", "device-test"):
+        if any(n.startswith("lib/") and n.rsplit("/", 1)[-1] == "libspawn.so" for n in entries):
+            raise SystemExit("Rust APK must not package the obsolete C backend")
         expected = ["lib/arm64-v8a/" + name for name in names]
         if mode == "device-test":
             expected.append("lib/arm64-v8a/" + fixture)

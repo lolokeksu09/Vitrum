@@ -4,6 +4,8 @@ on:
     paths:
       - 'native/vitrum-process/**'
       - 'tools/build-rust-candidate.sh'
+      - 'tools/setup-rust-android.sh'
+      - 'tools/verify-rust-promotion.py'
       - 'tools/verify-rust-apk.py'
       - 'tools/verify-clone-apk.sh'
       - 'tools/verify-clone-shortcuts.py'
@@ -23,21 +25,10 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
-      - name: Install pinned Rust toolchain
-        run: |
-          rustup toolchain install 1.85.1 --profile minimal
-          rustup target add aarch64-linux-android --toolchain 1.85.1
-          rustup override set 1.85.1
+      - name: Prepare pinned Rust and Android NDK
+        run: bash tools/setup-rust-android.sh
       - name: Test child ownership and descriptor inheritance on Linux
         run: cargo test --manifest-path native/vitrum-process/Cargo.toml --locked
-      - name: Install Android NDK
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          MANAGER="$(find "$SDK/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
-          test -n "$MANAGER" || { echo "::error::Android sdkmanager unavailable"; exit 1; }
-          "$MANAGER" "ndk;27.2.12479018"
-          test -x "$SDK/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
-          echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Build candidate ARM64 libraries and validate JNI symbols
         run: bash tools/build-rust-candidate.sh
       - uses: actions/setup-java@v6
@@ -103,8 +94,8 @@ jobs:
             exit 1
           fi
           grep -F 'Rust release qualification is unsigned until device acceptance' "$RUNNER_TEMP/rust-signing-guard.txt"
-      - name: Build unsigned Rust release qualification
-        run: ./gradlew :app:assembleRelease -PvitrumRustReleaseQualification=true --no-daemon --no-build-cache --console=plain
+      - name: Build default unsigned Rust Release
+        run: ./gradlew :app:assembleRelease --no-daemon --no-build-cache --console=plain
       - name: Verify release qualification package
         run: |
           set -euo pipefail

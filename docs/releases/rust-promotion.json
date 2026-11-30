@@ -1,0 +1,17 @@
+{
+  "status": "pending",
+  "tests": {
+    "arm64_4k": false,
+    "arm64_16k": false,
+    "optimized_clone": false,
+    "tun": false,
+    "reconnect": false,
+    "network_transition": false,
+    "failover": false,
+    "kill_switch": false,
+    "dns_routes": false,
+    "process_cleanup": false,
+    "resource_comparison": false
+  },
+  "evidence": []
+}

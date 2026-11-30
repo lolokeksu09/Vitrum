@@ -25,8 +25,8 @@ run() {
 case "${1:-all}" in
   tests) run tests :app:testCloneUnitTest :app:assembleClone :app:assembleCloneAndroidTest ;;
   debug) run debug :app:assembleDebug ;;
-  release) run release :app:assembleRelease ;;
-  all) run tests :app:testCloneUnitTest :app:assembleClone :app:assembleCloneAndroidTest :app:assembleDebug && run release :app:assembleRelease ;;
+  release) bash tools/setup-rust-android.sh && bash tools/build-rust-candidate.sh && run release :app:assembleRelease || status=$? ;;
+  all) run tests :app:testCloneUnitTest :app:assembleClone :app:assembleCloneAndroidTest :app:assembleDebug && { bash tools/setup-rust-android.sh && bash tools/build-rust-candidate.sh && run release :app:assembleRelease || status=$?; } ;;
 esac
 printf 'exit=%s\n' "$status" > "$OUT/done"
 exit "$status"

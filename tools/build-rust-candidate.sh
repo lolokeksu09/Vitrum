@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-NDK="${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to an installed Android NDK}"
+NDK="${ANDROID_NDK_HOME:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}/ndk/27.2.12479018}"
 BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 CC="$BIN/aarch64-linux-android26-clang"
 test -x "$CC"

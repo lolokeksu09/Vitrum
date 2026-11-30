@@ -6,6 +6,10 @@ plugins {
 val rustCandidate = providers.gradleProperty("vitrumRustCandidate").orNull == "true"
 val optimizedRustClone = providers.gradleProperty("vitrumRustOptimizedClone").orNull == "true"
 val rustReleaseQualification = providers.gradleProperty("vitrumRustReleaseQualification").orNull == "true"
+val releaseBackend = providers.gradleProperty("vitrumReleaseBackend").orElse("rust").get()
+require(releaseBackend in setOf("rust", "c")) { "vitrumReleaseBackend must be rust or c" }
+val rustRelease = releaseBackend == "rust"
+require(!rustReleaseQualification || rustRelease) { "Qualification requires Rust Release" }
 require(!optimizedRustClone || rustCandidate) { "Optimized Rust Clone requires vitrumRustCandidate=true" }
 require(!rustReleaseQualification || (!rustCandidate && !optimizedRustClone)) {
     "Rust release qualification must run separately from Clone qualification"
@@ -23,8 +27,8 @@ android {
         applicationId = "app.rayclient"
         minSdk = 26
         targetSdk = 35
-        versionCode = 291
-        versionName = "2.1.6"
+        versionCode = 292
+        versionName = "2.1.7"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "RUST_PROCESS_RUNTIME", "false")
@@ -51,25 +55,44 @@ android {
             }
         }
         release {
-            buildConfigField("boolean", "RUST_PROCESS_RUNTIME", rustReleaseQualification.toString())
+            buildConfigField("boolean", "RUST_PROCESS_RUNTIME", rustRelease.toString())
             isMinifyEnabled = true; isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
-    // Candidate libraries are opt-in. The Release qualification path is unsigned only.
+    // Release uses Rust by default; C remains an explicit rollback and UI-test build.
     if (rustCandidate) {
         sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
         if (!optimizedRustClone) {
             sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-device-fixture/jniLibs").get().asFile)
         }
     }
-    if (rustReleaseQualification) {
+    if (rustRelease) {
         sourceSets.getByName("release").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+// Fail a direct Release build instead of silently packaging a missing backend.
+if (rustRelease) {
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        doFirst {
+            val dir = layout.buildDirectory.dir("rust-candidate/jniLibs/arm64-v8a").get().asFile
+            require(listOf("libvitrum_process.so", "libspawn_rust_jni.so").all {
+                dir.resolve(it).isFile && dir.resolve(it).length() > 0
+            }) { "Build ARM64 Rust libraries first: bash tools/build-rust-candidate.sh" }
+        }
+    }
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        if (rustRelease) variant.packaging.jniLibs.excludes.add("**/libspawn.so")
+    }
+    onVariants(selector().withBuildType("clone")) { variant ->
+        if (rustCandidate) variant.packaging.jniLibs.excludes.add("**/libspawn.so")
+    }
 }
 kotlin {
     compilerOptions {
