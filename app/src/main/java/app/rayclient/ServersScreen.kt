@@ -280,6 +280,22 @@ internal fun MainActivity.ServersTab() {
                             Text(I18n.tr("Задержка") + ": " + (row.ping?.takeIf { it >= 0 }?.let { "$it " + I18n.tr("мс") } ?: "—"))
                             Text(I18n.tr("Стабильность") + ": " + (if (row.sampleCount >= 3) "${(row.uptime * 100).roundToInt()}% · ${row.sampleCount}" else I18n.tr("Нет данных")),
                                 style = MaterialTheme.typography.bodySmall)
+                            row.methodStats.forEach { stat ->
+                                val method = when (stat.method) {
+                                    HealthMethod.HEAD -> "HEAD"
+                                    HealthMethod.QUICK -> I18n.tr("Быстрый HEAD")
+                                    HealthMethod.MONITOR -> I18n.tr("Мониторинг серверов")
+                                    HealthMethod.GAME -> I18n.tr("Игровой HTTP-тест")
+                                    HealthMethod.UNKNOWN -> I18n.tr("Метод неизвестен")
+                                }
+                                val latency = if (stat.uptime > 0) " · " + stat.medianMs + " " + I18n.tr("мс") else ""
+                                val last = java.text.DateFormat.getDateTimeInstance(
+                                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, I18n.locale
+                                ).format(java.util.Date(stat.lastAt))
+                                Text("$method: ${(stat.uptime * 100).roundToInt()}% · ${stat.n}$latency · $last",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             row.note?.takeIf { it.isNotBlank() && (row.ping ?: 0) < 0 }?.let { Text(I18n.tr(it), style = MaterialTheme.typography.bodySmall, color = Pal.Amber) }
                         }
                     }

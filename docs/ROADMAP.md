@@ -79,3 +79,19 @@ R1 merged #201 as `ff9cb58840bfbc50b04891945d2fc3c926a79c69`; exact head fbddbaa
 ### R8 integration candidate — 2026-11-30
 
 R1 #201 merged ff9cb588; R2 #202 merged 378b2388 after exact integrated head 01463ba passed PR checks and Android 13 startup. R3–R7 are integrated in a single release-preparation PR to avoid repetitive serial CI; preserve all source commits and run full checks on the combined head before any merge. Independent PRs #203–#207 remain open until the combined gate passes. R6 first compile failed on file-private NetworkServerPicker; corrected in 7f51c742. R8 proposes version 2.1.6 / 291; no publication or stable promotion yet. Remaining acceptance: actual ARM64 VPN/restore, durable method-specific statistics, general AppState transaction, deeper lifecycle/state migration, Rust parity and profiling. This is the first refactoring delivery, not completion of every roadmap objective.
+
+## Post-2.1.7 closure audit — 2026-11-30
+
+Baseline signed pre-release v2.1.7 (292), source `178746a4efe0e47e13f6705f1148f85e535e2519`, build 46428992498, APK SHA-256 `e24616299f6c6bf58c2e52d62645c31043788e3c7622d1194e5fbbc470fee886`. Stable remains 2.1.1. Historical snapshots remain references, not extra active backlogs.
+
+| Area | Delivered at baseline | Remaining work |
+|---|---|---|
+| Release/governance | Immutable source binding, author signer, digest and pre-release publication | Repository settings/protection, immutable releases, verified action/wrapper pinning, SBOM, translation debt |
+| Data/persistence | Encrypted v2 backup, staged restore/rollback and protected-field preparation | General AppState transaction and AutoStore/catalog atomicity; device Keystore/power-loss/restore acceptance |
+| VPN engine | Session ownership, isolated process lifetime and Rust Release without legacy libspawn.so | Actual ARM64 TUN/Failover/reconnect/kill switch/DNS/routes and 16 KiB, C source retirement only after parity; dynamic core evaluation is not an approved rollout |
+| MVVM | Six screen slices, lifecycle StateFlow, repositories | Retire compatibility AppState by feature; structured cancellation of underlying blocking workers; lifecycle/device acceptance |
+| Functional/performance | Shared probes, bounded history/geodata/network inputs | Durable method statistics, precise stale plan checks, actual rejected GeoIP sample, CPU/RAM/battery profiling |
+| UI/UX | Adaptive screen primitives and 17 prior emulator captures, Settings decomposition | Full TalkBack, real physical light/dark/RU/EN/font matrix, exact 2.1.7 navigation/visual QA |
+| R8/publication | Signed 2.1.6 and Rust 2.1.7 pre-releases | Signed APK upgrade/backup/physical acceptance and stable promotion; no previous tag or APK overwrite |
+
+Next functional slice: additive optional method ID in existing bounded health.json rows for HEAD, QUICK, MONITOR and GAME, legacy/unknown IDs remain unknown. Server comparison shows method, sample count, success fraction, median successful latency and last sample time for the same 24-hour snapshot. Aggregate ranking and network behavior unchanged. Batch best-server selection revalidates the captured auto-plan after workers complete. This is not yet TCP/ICMP/VPN or speed history, nor a globally atomic stale-publication guard. Three new JVM cases; exact-head CI pending. No TV/Lite changes. Do not mark the remaining gates PASS without evidence.

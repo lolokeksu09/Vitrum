@@ -28,7 +28,7 @@ object Pinger {
     fun viaServers(list: List<Server> = AppState.servers.toList(), fast: Boolean = false, onDone: ((String?) -> Unit)? = null) {
         val id = begin(if (fast) ProbeKind.QUICK else ProbeKind.HEAD, list) ?: run { onDone?.invoke(null); return }
         AppState.pingBusy = true
-        try { Thread { runBatchAcquired(id, list, fast, onDone) }.start() }
+        try { Thread { runBatchAcquired(id, list, fast, if (fast) HealthMethod.QUICK else HealthMethod.HEAD, onDone) }.start() }
         catch (_: Exception) { AppState.pingBusy = false; tasks.finish(id); onDone?.invoke(null) }
     }
 
@@ -39,15 +39,15 @@ object Pinger {
     fun runBatch(list0: List<Server>, fast: Boolean, onDone: ((String?) -> Unit)? = null) {
         val id = begin(ProbeKind.MONITOR, list0) ?: run { onDone?.invoke(null); return }
         AppState.pingBusy = true
-        runBatchAcquired(id, list0, fast, onDone)
+        runBatchAcquired(id, list0, fast, HealthMethod.MONITOR, onDone)
     }
 
-    private fun runBatchAcquired(id: Long, list0: List<Server>, fast: Boolean, onDone: ((String?) -> Unit)?) {
+    private fun runBatchAcquired(id: Long, list0: List<Server>, fast: Boolean, method: HealthMethod, onDone: ((String?) -> Unit)?) {
         val list = list0.filter { current(it) }
         val ctx = AppState.context()
         val url = AppState.pingUrl
         val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, { active(id) && current(it) })
-        val successful = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val successful = java.util.concurrent.ConcurrentHashMap<String, ServerProbeEngine.Target>()
         try {
             engine.run(list, AppState.pingWorkers(6), onFailure = { target, note ->
                 tasks.complete(id, target.server.id, BatchProbeOutcome.FAILURE) {
@@ -65,8 +65,8 @@ object Pinger {
                         if (engine.current(target)) {
                             AppState.pingNotes[sv.id] = if (endpoint.protocol == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
                             AppState.pings[sv.id] = r.ms
-                            if (r.ms > 0) successful.add(sv.id)
-                            if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms)
+                            if (r.ms > 0) successful[sv.id] = target
+                            if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms, method = method)
                         }
                     }
                 }
@@ -75,7 +75,7 @@ object Pinger {
             AppState.message = "Не удалось запустить проверку"
         } finally {
             runCatching { Health.save(ctx) }
-            val best = list.filter { current(it) && it.id in successful && (AppState.pings[it.id] ?: -1) > 0 }
+            val best = list.filter { successful[it.id]?.let(engine::current) == true && (AppState.pings[it.id] ?: -1) > 0 }
                 .maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
             AppState.pingBusy = false
             val finished = tasks.finish(id)
@@ -121,7 +121,7 @@ object Pinger {
                         tasks.complete(id, t.server.id, outcome(row.avg >= 0)) {
                             publish(t, row)
                             if (engine.current(t) && (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0))
-                                Health.add(t.server.link, row.loss < 50 && row.avg >= 0, row.avg)
+                                Health.add(t.server.link, row.loss < 50 && row.avg >= 0, row.avg, method = HealthMethod.GAME)
                         }
                     }
                 } catch (_: Exception) {

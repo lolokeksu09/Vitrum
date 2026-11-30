@@ -22,7 +22,8 @@ internal data class CatalogRow(
     val note: String?,
     val sampleCount: Int,
     val uptime: Double,
-    val medianMs: Int
+    val medianMs: Int,
+    val methodStats: List<MethodStat> = emptyList()
 )
 internal data class CatalogGroup(val subscription: Sub, val count: Int, val rows: List<CatalogRow>,
     val autoCount: Int = 0, val refresh: SubscriptionRefreshStatus? = null)
@@ -77,7 +78,7 @@ internal object CatalogProjection {
             val health = stats(s.link)
             return CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
                 s.subId?.let { names[it] }, source.pings[s.id], source.pingNotes[s.id],
-                health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0)
+                health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0, health?.methods.orEmpty())
         }
         val rows = sorted.map(::row)
         val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }

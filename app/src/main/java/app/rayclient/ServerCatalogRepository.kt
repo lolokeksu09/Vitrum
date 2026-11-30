@@ -85,7 +85,7 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }.getOrDefault(false)
 
-    override fun stats(link: String) = Health.stats(link)
+    override fun stats(link: String) = Health.catalogStats(link)
     override fun rank(link: String, ping: Int?) = Health.rank(link, ping)
 
     override fun setSort(sort: CatalogSort) {
