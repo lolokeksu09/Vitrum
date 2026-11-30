@@ -5,7 +5,14 @@ plugins {
 }
 val rustCandidate = providers.gradleProperty("vitrumRustCandidate").orNull == "true"
 val optimizedRustClone = providers.gradleProperty("vitrumRustOptimizedClone").orNull == "true"
+val rustReleaseQualification = providers.gradleProperty("vitrumRustReleaseQualification").orNull == "true"
 require(!optimizedRustClone || rustCandidate) { "Optimized Rust Clone requires vitrumRustCandidate=true" }
+require(!rustReleaseQualification || (!rustCandidate && !optimizedRustClone)) {
+    "Rust release qualification must run separately from Clone qualification"
+}
+require(!rustReleaseQualification || System.getenv("VITRUM_KS_PASS") == null) {
+    "Rust release qualification is unsigned until device acceptance"
+}
 
 android {
     namespace = "app.rayclient"
@@ -44,14 +51,18 @@ android {
             }
         }
         release {
+            buildConfigField("boolean", "RUST_PROCESS_RUNTIME", rustReleaseQualification.toString())
             isMinifyEnabled = true; isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
-    // Candidate libraries are opt-in and never included in the official Release.
+    // Candidate libraries are opt-in. The Release qualification path is unsigned only.
     if (rustCandidate) {
         sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
+    }
+    if (rustReleaseQualification) {
+        sourceSets.getByName("release").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging { jniLibs { useLegacyPackaging = true } }

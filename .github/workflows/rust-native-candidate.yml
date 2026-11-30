@@ -20,7 +20,7 @@ permissions:
 jobs:
   host-and-arm64:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - name: Install pinned Rust toolchain
@@ -95,3 +95,33 @@ jobs:
           name: Vitrum-Rust-Optimized-Clone
           path: ${{ runner.temp }}/rust-optimized/*
           if-no-files-found: error
+      - name: Reject signing during Rust release qualification
+        run: |
+          set -euo pipefail
+          if VITRUM_KS_PASS=qualification-sentinel ./gradlew :app:help -PvitrumRustReleaseQualification=true --no-daemon --console=plain > "$RUNNER_TEMP/rust-signing-guard.txt" 2>&1; then
+            echo "Qualification signing guard failed" >&2
+            exit 1
+          fi
+          grep -F 'Rust release qualification is unsigned until device acceptance' "$RUNNER_TEMP/rust-signing-guard.txt"
+      - name: Build unsigned Rust release qualification
+        run: ./gradlew :app:assembleRelease -PvitrumRustReleaseQualification=true --no-daemon --no-build-cache --console=plain
+      - name: Verify release qualification package
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$APK"
+          python3 tools/verify-rust-apk.py candidate "$APK"
+          python3 tools/check-workdatabase-r8.py "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$BT/aapt" dump badging "$APK" > "$RUNNER_TEMP/rust-release-badging.txt"
+          grep -F "package: name='app.rayclient' " "$RUNNER_TEMP/rust-release-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/rust-release-badging.txt"; then
+            echo "Release qualification must not be debuggable" >&2
+            exit 1
+          fi
+          if "$BT/apksigner" verify "$APK"; then
+            echo "Release qualification must not be signed" >&2
+            exit 1
+          fi
+          sha256sum "$APK"
+          # Do not publish or upload an installable release from this workflow.

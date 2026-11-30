@@ -1,6 +1,6 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.6 — refactoring candidate (publication pending)
+## Vitrum 2.1.6 — signed pre-release
 
 - Consolidate 44 scalar settings updates through one typed change boundary without changing validation or effects; decode nested profile JSON directly.
 - Capture routing settings together and preserve unchanged profile identity.
@@ -9,7 +9,7 @@
 - Stage protected backup restore fields together and attempt rollback on failed/throwing commits.
 - Split Settings Compose pages and scope diagnostic subscriptions to the relevant pages.
 - Extend opt-in Rust process ownership tests; production backend remains C JNI.
-- Integrated CI, official signing and physical-device acceptance pending. See [release scope](docs/releases/v2.1.6.md).
+- Integrated CI and official signing passed; published by run 46404913388. Physical-device release acceptance remains pending. See [release scope](docs/releases/v2.1.6.md).
 
 ## Vitrum 2.1.5 — signed pre-release
 
