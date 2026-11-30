@@ -40,7 +40,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     val ui by model.state.collectAsStateWithLifecycle()
     val editing by model.editing.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableIntStateOf(0) }
-    var pick by remember { mutableStateOf(false) }
+    val appsEditing by model.appsEditing.collectAsStateWithLifecycle()
     var routePreview by remember { mutableStateOf(false) }
     var routeQuery by remember { mutableStateOf("") }
     var routeCandidate by remember { mutableStateOf<String?>(null) }
@@ -227,7 +227,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.appMode(it) }
                 Text(I18n.tr(listOf("Приложения не исключаются из Android VPN. Маршрут определяется правилами.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (ui.appMode != 0) FilledTonalButton({ pick = true }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
+                if (ui.appMode != 0) FilledTonalButton({ model.openApps() }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
                 OutlinedButton({
                     routeQuery = ""
                     routeCandidate = null
@@ -474,7 +474,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             TextButton({ routePreview = false }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Закрыть")) }
         }
     )
-    if (pick) AppPicker { pick = false }
+    appsEditing?.takeIf { it.entry == AppsPickerEntry.ROUTING }?.let { AppPicker(it, model::toggleApp, model::saveApps, model::closeApps) }
     bankPlan?.let { confirmation ->
         val plan = confirmation.plan
         RayDialogFrame(
@@ -531,31 +531,57 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
 }
 
 @Composable
-internal fun MainActivity.AppPicker(onClose: () -> Unit) {
-    val model = routingViewModel
-    val ui by model.state.collectAsStateWithLifecycle()
+internal fun MainActivity.AppPicker(draft: RoutingAppsDraft, onToggle: (String, Boolean) -> Unit,
+                                    onSave: () -> Unit, onClose: () -> Unit) {
     val pm = packageManager
-    val list = remember {
-        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
-            .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+    var list by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(pm) {
+        try {
+            list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
+                    .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+                    .distinctBy { it.second }.sortedBy { it.first.lowercase() }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { failed = true }
     }
-    var q by remember { mutableStateOf("") }
+    AppPickerContent(draft, list, failed, onToggle, onSave, onClose)
+}
+
+@Composable
+internal fun AppPickerContent(draft: RoutingAppsDraft, list: List<Pair<String, String>>?, failed: Boolean,
+                              onToggle: (String, Boolean) -> Unit, onSave: () -> Unit, onClose: () -> Unit) {
+    var q by rememberSaveable { mutableStateOf("") }
+    val visible = remember(list, q) {
+        list.orEmpty().filter { q.isBlank() || it.first.contains(q, true) || it.second.contains(q, true) }
+    }
     RayDialogFrame(
         title = I18n.tr("Программы"),
-        onDismiss = { model.saveApps(); onClose() },
+        onDismiss = onClose,
         content = {
+            Text(I18n.tr("Изменения применятся при следующем подключении."), style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Поиск")) })
-            LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                items(list.filter { q.isBlank() || it.first.contains(q, true) || it.second.contains(q, true) }, key = { it.second }) { (name, pkg) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = pkg in ui.apps, role = Role.Checkbox) { checked -> model.toggleApp(pkg, checked) },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(pkg in ui.apps, onCheckedChange = null)
-                        Column { Text(name, maxLines = 1); Text(pkg, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+            if (draft.error.isNotEmpty()) Text(I18n.tr(draft.error), color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall)
+            when {
+                failed -> Text(I18n.tr("Не удалось загрузить список программ"), color = MaterialTheme.colorScheme.error)
+                list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                visible.isEmpty() -> Text(I18n.tr("Программы не найдены"), style = MaterialTheme.typography.bodyMedium)
+                else -> LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(visible, key = { it.second }) { (name, pkg) ->
+                        val checked = pkg in draft.selected
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox) { onToggle(pkg, it) },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked, onCheckedChange = null)
+                            Column { Text(name, maxLines = 1); Text(pkg, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                        }
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ model.saveApps(); onClose() }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Готово")) } }
+        confirmButton = { TextButton(onSave, Modifier.heightIn(min = 48.dp), enabled = list != null && !failed) { Text(I18n.tr("Готово")) } },
+        dismissButton = { TextButton(onClose, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
     )
 }
 
