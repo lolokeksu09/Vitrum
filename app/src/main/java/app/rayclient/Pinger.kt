@@ -60,16 +60,20 @@ object Pinger {
         runBatchAcquired(id, list0, fast, HealthMethod.MONITOR, onDone)
     }
 
-    internal fun runMonitor(list: List<Server>, allowed: () -> Boolean) {
-        if (!allowed()) return
-        val id = begin(ProbeKind.MONITOR, list) ?: return
+    internal fun runMonitor(list: List<Server>, allowed: () -> Boolean): Map<String, Int>? {
+        if (list.isEmpty() || !allowed()) return null
+        val id = begin(ProbeKind.MONITOR, list) ?: return null
+        var results: Map<String, Int>? = null
         AppState.pingBusy = true
-        runBatchAcquired(id, list, true, HealthMethod.MONITOR, null, allowed)
+        runBatchAcquired(id, list, true, HealthMethod.MONITOR, null, allowed,
+            onMonitor = { results = it })
+        return results
     }
 
     private fun runBatchAcquired(id: Long, list0: List<Server>, fast: Boolean, method: HealthMethod,
                                  onDone: ((String?) -> Unit)?, allowed: () -> Boolean = { true },
-                                 onSmart: ((SmartConnectResult?) -> Unit)? = null) {
+                                 onSmart: ((SmartConnectResult?) -> Unit)? = null,
+                                 onMonitor: ((Map<String, Int>?) -> Unit)? = null) {
         val list = list0.filter { current(it) }
         val ctx = AppState.context()
         val url = AppState.pingUrl
@@ -123,6 +127,10 @@ object Pinger {
             val accepted = finished?.cancelling == false && !AppState.frozen
             onDone?.invoke(best.takeIf { accepted })
             onSmart?.invoke(smart.takeIf { accepted })
+            if (onMonitor != null) {
+                val complete = accepted && finished?.completed == finished?.total && allowed()
+                onMonitor(if (complete) measured.associate { (target, ms) -> target.server.id to ms } else null)
+            }
         }
     }
 
@@ -316,12 +324,44 @@ class SubWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     }
 }
 
-/** Фоновый мониторинг: быстрый замер всех серверов, результаты копятся в истории. */
+/** Existing periodic worker; adapt only its catalog probes, never the active VPN watcher. */
 class MonitorWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
+    companion object {
+        private val adaptive = AdaptiveMonitor()
+        internal fun resetAdaptive() = adaptive.reset()
+    }
+
+    private fun scope(servers: List<Server>): MonitorScope? {
+        // Bound memory; an unavailable network identity disables skipping.
+        if (servers.size > 2000) return null
+        val network = runCatching {
+            applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
+                ?.activeNetwork?.networkHandle
+        }.getOrNull() ?: return null
+        return MonitorScope(network, AppState.pingUrl, AppState.balancerStrategy, ConnectionEvidence.token,
+            AppState.monitorMin.coerceAtLeast(15) * 60_000L, AppState.monitorWifi,
+            servers.filterNot { it.isAuto }.associate { it.id to it.link })
+    }
+
     override fun doWork(): Result {
         AppState.init(applicationContext)
-        if (isStopped || AppState.frozen || !AppState.monitor || AppState.servers.isEmpty()) return Result.success()
-        Pinger.runMonitor(AppState.servers.toList()) { !isStopped && AppState.monitor && !AppState.frozen && !Demo.active }
+        val allowed = { !isStopped && AppState.monitor && !AppState.frozen && !Demo.active }
+        val servers = AppState.servers.toList()
+        if (!allowed() || servers.isEmpty()) {
+            adaptive.reset()
+            return Result.success()
+        }
+        val before = scope(servers)
+        val saver = applicationContext.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+        val ids = adaptive.select(before, servers.map { it.id }, saver, android.os.SystemClock.elapsedRealtime()).toSet()
+        val due = servers.filter { it.id in ids }
+        if (due.isEmpty()) return Result.success()
+        val results = Pinger.runMonitor(due, allowed)
+        if (allowed() && before == scope(AppState.servers.toList())) {
+            adaptive.record(before, due.map { it.id }, results.orEmpty(), android.os.SystemClock.elapsedRealtime())
+        } else {
+            adaptive.reset()
+        }
         return Result.success()
     }
 }
@@ -336,6 +376,7 @@ object Scheduler {
     }
 
     fun applyMonitor(ctx: Context) {
+        MonitorWorker.resetAdaptive()
         val wm = WorkManager.getInstance(ctx)
         if (!AppState.monitor) { wm.cancelUniqueWork("monitor"); return }
         val req = PeriodicWorkRequestBuilder<MonitorWorker>(AppState.monitorMin.coerceAtLeast(15).toLong(), TimeUnit.MINUTES)
