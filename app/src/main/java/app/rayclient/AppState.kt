@@ -162,9 +162,10 @@ object AppState {
         if (ctx != null) return
         ctx = c.applicationContext
         val p = prefs()
+        val openProtected = Vault.opener()
         fun <T> field(key: String, encrypted: Boolean = false, default: String = "[]", decode: (String) -> T): T? =
             AppStatePersistence.readField(key, lockedKeys, { p.getString(key, default) },
-                { if (encrypted) Vault.open(it) else it }, decode)
+                { if (encrypted) openProtected(it) else it }, decode)
         field("servers", true, decode = AppStatePersistence::servers)?.let { servers.addAll(it) }
         field("subs", true, decode = AppStatePersistence::subscriptions)?.let { subs.addAll(it) }
         field("apps", decode = AppStatePersistence::strings)?.let { apps.addAll(it) }
@@ -221,17 +222,18 @@ object AppState {
         val stagedProfiles = profiles.toMutableList()
         if (profileIndex >= 0) stagedProfiles[profileIndex] = snapshotOf(stagedProfiles[profileIndex])
         val pf = AppStatePersistence.encodeProfiles(stagedProfiles)
-        val sealed = Vault.sealFields(mapOf(
+        val storage = prefs()
+        val sealed = Vault.prepareSave(mapOf(
             "servers" to AppStatePersistence.encodeServers(servers.toList()),
             "subs" to AppStatePersistence.encodeSubscriptions(subs.toList()),
             "favs" to JSONArray(favs.toList()).toString(),
             "ssids" to JSONArray(trustedSsids.toList()).toString(),
             "networkServerPolicy" to networkServerPolicy.toJson().toString()
-        ), lockedKeys) ?: run {
+        ), storage.all, lockedKeys) ?: run {
             message = "Не удалось зашифровать список серверов: изменения не сохранены"
             return false
         }
-        prefs().edit()
+        storage.edit()
             .also { e -> sealed.forEach { (key, value) -> e.putString(key, value) } }
             .putString("profiles", pf)
             .putString("activeProfile", activeProfile)
@@ -299,13 +301,13 @@ object AppState {
             "networkServerPolicy" to next.networkPolicy.toJson().toString()
         )
         if (plainPlans != null) fields[AutoStore.PREF_KEY] = plainPlans
-        val sealed = Vault.sealFields(fields, lockedKeys) ?: return false
+        val storage = prefs()
+        val old = storage.all
+        val sealed = Vault.prepareSave(fields, old, lockedKeys) ?: return false
         val prepared = LinkedHashMap<String, String?>().apply {
             putAll(sealed)
             put("selected", next.selectedId)
         }
-        val storage = prefs()
-        val old = storage.all
         if (prepared.keys.any { key -> old.containsKey(key) && old[key] !is String }) return false
         val previous = prepared.keys.associateWith { old[it] as? String }
         val result = CatalogCommit.write(previous, prepared) { values ->

@@ -56,6 +56,30 @@ internal object AppStatePersistence {
             .put("rules", encodeRules(p.rules)).put("presets", JSONArray(p.presets.toList()))) }
     }.toString()
 
+    /**
+     * Reuse existing authenticated ciphertext only when it represents the exact requested value.
+     * Never repair an unreadable encrypted value by overwriting it, and never reuse legacy plaintext.
+     * This prepares a complete snapshot before any preference edit.
+     */
+    fun prepareProtectedSave(fields: Map<String, String>, stored: Map<String, *>, locked: Set<String>,
+                             decrypt: (String) -> String?, seal: (String) -> String?): Map<String, String>? {
+        if (locked.isNotEmpty()) return null
+        val result = LinkedHashMap<String, String>()
+        for ((key, value) in fields) {
+            val old = stored[key]
+            if (stored.containsKey(key) && old !is String) return null
+            if (old is String && old.startsWith("v1:")) {
+                val plain = decrypt(old) ?: return null
+                if (plain == value) {
+                    result[key] = old
+                    continue
+                }
+            }
+            result[key] = seal(value) ?: return null
+        }
+        return result
+    }
+
     /** All fields must be readable before replacing the shared preference snapshot. */
     fun sealSnapshot(fields: Map<String, String>, locked: Set<String>, seal: (String) -> String?): Map<String, String>? {
         if (locked.isNotEmpty()) return null

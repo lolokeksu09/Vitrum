@@ -30,9 +30,12 @@ object Crypt {
 object Vault {
     private const val ALIAS = "vitrum_data"
 
-    private fun key(): SecretKey? = runCatching {
+    @Synchronized private fun key(createIfMissing: Boolean = true): SecretKey? = runCatching {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+        val existing = ks.getKey(ALIAS, null)
+        if (existing != null || !createIfMissing || ks.containsAlias(ALIAS))
+            return existing as? SecretKey
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
             init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
         }.generateKey()
@@ -50,9 +53,28 @@ object Vault {
         }
     }
 
+    /**
+     * Ordinary saves authenticate every existing encrypted field with one fresh key lookup.
+     * Unchanged values retain their authenticated ciphertext; changed and legacy values get a new IV.
+     * Restore still uses sealFields, since a validated restore explicitly replaces stored data.
+     */
+    internal fun prepareSave(fields: Map<String, String>, stored: Map<String, *>, locked: Set<String>): Map<String, String>? {
+        if (locked.isNotEmpty() || fields.keys.any { stored.containsKey(it) && stored[it] !is String }) return null
+        val hasCiphertext = fields.keys.any { (stored[it] as? String)?.startsWith("v1:") == true }
+        val secret = key(createIfMissing = !hasCiphertext) ?: return null
+        return AppStatePersistence.prepareProtectedSave(fields, stored, locked,
+            { Crypt.decrypt(secret, it) }, { runCatching { Crypt.encrypt(secret, it) }.getOrNull() })
+    }
+
+    /** Operation-scoped opener: no global key or plaintext cache, no key creation during reads. */
+    internal fun opener(): (String) -> String? {
+        val secret by lazy { key(createIfMissing = false) }
+        return { stored -> openWith(stored) { encrypted -> secret?.let { Crypt.decrypt(it, encrypted) } } }
+    }
+
     /** Расшифровывает; старые данные без шифрования читает как есть (перешифруются при ближайшем сохранении).
      *  null — расшифровать не удалось: данные на диске трогать нельзя, иначе пустой список затрёт их. */
-    fun open(stored: String): String? = openWith(stored) { s -> key()?.let { Crypt.decrypt(it, s) } }
+    fun open(stored: String): String? = openWith(stored) { s -> key(createIfMissing = false)?.let { Crypt.decrypt(it, s) } }
 
     internal fun openWith(stored: String, decrypt: (String) -> String?): String? = if (!stored.startsWith("v1:")) stored else decrypt(stored)
 }
