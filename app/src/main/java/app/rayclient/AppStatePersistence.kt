@@ -17,10 +17,10 @@ internal object AppStatePersistence {
         }
     }
 
-    private fun <T> decodeArray(raw: String, decode: (JSONObject) -> T): List<T> {
-        val array = JSONArray(raw)
-        return List(array.length()) { decode(array.getJSONObject(it)) }
-    }
+    private fun <T> decodeArray(raw: String, decode: (JSONObject) -> T): List<T> = decodeArray(JSONArray(raw), decode)
+
+    private fun <T> decodeArray(array: JSONArray, decode: (JSONObject) -> T): List<T> =
+        List(array.length()) { decode(array.getJSONObject(it)) }
 
     fun servers(raw: String): List<Server> = decodeArray(raw) {
         Server(it.getString("id"), it.getString("name"), it.getString("link"), it.optString("subId").ifEmpty { null })
@@ -30,15 +30,13 @@ internal object AppStatePersistence {
             it.optLong("used"), it.optLong("total"), it.optLong("expire"), it.optString("support"), it.optString("announce"), it.optString("routing"),
             it.optInt("ih"), it.optLong("rf"), it.optString("pg"), it.optString("fb"), it.optString("dn"), it.optBoolean("js"))
     }
-    fun strings(raw: String): List<String> {
-        val array = JSONArray(raw)
-        return List(array.length()) { array.getString(it) }
-    }
+    fun strings(raw: String): List<String> = strings(JSONArray(raw))
+    private fun strings(array: JSONArray): List<String> = List(array.length()) { array.getString(it) }
     fun rules(raw: String): List<Rule> = decodeArray(raw, ::rule)
     private fun rule(it: JSONObject) = Rule(it.getInt("k"), it.getString("v"), it.getInt("a"), it.optBoolean("e", true))
     fun profiles(raw: String): List<Profile> = decodeArray(raw) { o ->
-        Profile(o.getString("id"), o.getString("name"), rules(o.getJSONArray("rules").toString()),
-            strings(o.getJSONArray("presets").toString()).toSet(), o.optBoolean("exRu"), o.optBoolean("wl"),
+        Profile(o.getString("id"), o.getString("name"), decodeArray(o.getJSONArray("rules"), ::rule),
+            strings(o.getJSONArray("presets")).toSet(), o.optBoolean("exRu"), o.optBoolean("wl"),
             o.optInt("ds", 1), o.optInt("df", 0).coerceIn(0, 2))
     }
 

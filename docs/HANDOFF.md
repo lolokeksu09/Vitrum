@@ -6,6 +6,8 @@ Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate of
 
 ## Public releases
 
+- [Vitrum 2.1.5 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.5) — versionCode 290; source `d805e9cd5745534ce173dccecec9549f76477359`; APK SHA-256 `533f2acb0422a578462e3ae84c56625be6955c17747329b0712573ac9f79f71e`; official build 46393234929 PASS and published. Physical acceptance pending. Stable remains 2.1.1.
+
 Existing releases and tags are retained:
 
 - [Vitrum 2.1.4 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.4) — versionCode 289; exact source `c5fdf42a57a5b5eeb179178fcc5a777c5ea076e6`; APK SHA-256 `9e6817269da0f2b540450b708d39dd534f857784388d4773b996b40c2de58659`. Release CI 46362710326 passed; physical auto-server measurement acceptance pending.
@@ -27,7 +29,7 @@ Consolidated changelog: [docs/releases/v2.0.0.md](releases/v2.0.0.md). Public hi
 - Main application: Android, package ID `app.rayclient`, based on Xray-core.
 - Separate Lite build: package ID `app.rayclient.lite`, ARMv7/Android 6+.
 - The main Gradle project retains an internal Clone build variant for testing. It is not a separate public product or release.
-- Build versions and dependencies are defined in Gradle configuration. Candidate 2.1.5 (versionCode 290, not yet published) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
+- Build versions and dependencies are defined in Gradle configuration. Published pre-release 2.1.5 (versionCode 290) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
 
 ### Remaining GitHub Actions
 
@@ -73,6 +75,8 @@ The Lite workflow must not automatically create or overwrite the already publish
 - Patch 5 extended in PR #198: read geodata tag indexes without loading whole files, limit cache growth, move DNS configuration inspection to IO with request cancellation. New revision checks pending. GeoSanity and routing semantics on valid data unchanged; actual asset/ARM64 verification remains separate.
 
 - Patch 5 merged #198 as `ad11973d5ddbd4afef65c6e422b8f35b3ff12838`; final head `9dd48cd` passed runs 46380260884 and 46380260925. Patch 6 merged #199 as `457a6cd8d6e112a752139c0f2b796783c31990c7`; final head `ab3b47e96b1cd623b5f486a16639466118528253` passed PR checks 46384347376, startup 46384347279 and screenshot capture 46384347265. Main CI 46387197867 passed. Seventeen synthetic Android 13 screenshots and navigation checks, not signed ARM64 VPN QA. 2.1.5 (290) prepared for official pre-release; source SHA, signer and APK digest will be recorded from actual publication. Stable 2.1.1 remains unchanged.
+
+- Post-2.1.5 refactoring approved; see ROADMAP R1–R8. R1 consolidates 44 simple settings edits and eliminates nested profile JSON reserialization. Exact-head tests pending; no storage or routing semantics change.
 
 ## Verification limits
 

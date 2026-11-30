@@ -56,3 +56,20 @@ Patch 5 first delivery: move catalog/rule/profile codecs and protected snapshot 
 Patch 5 second delivery: bounded random-access GeoTags index (64 KiB read buffer, four cached indexes), reject truncated envelope rather than trust partial labels; DNS configuration inspection runs on IO dispatcher with cancellation and result ownership. Add synthetic large sparse-file and malformed-index regressions. Real asset parity and physical profiling remain required.
 
 Integration: #198 merged as `ad11973d5ddbd4afef65c6e422b8f35b3ff12838`; #199 merged as `457a6cd8d6e112a752139c0f2b796783c31990c7`. Exact #199 head `ab3b47e96b1cd623b5f486a16639466118528253` passed runs 46384347376, 46384347279 and 46384347265. Integrated main CI 46387197867 passed. Release candidate 2.1.5 / 290; signing and physical gates pending. No stable promotion.
+
+## Post-2.1.5 refactoring — approved 2026-11-30
+
+Baseline signed v2.1.5 (290), source d805e9cd5745534ce173dccecec9549f76477359, release CI 46393234929, APK SHA-256 533f2acb0422a578462e3ae84c56625be6955c17747329b0712573ac9f79f71e. Stable 2.1.1 remains unchanged. Scope main app only, no TV/Lite. Preserve package, certificate, stored data schema and valid network semantics. No broad rewrite or unnecessary Gradle modules. Each patch requires exact-head PR checks, startup where applicable, tests and documented residual risk.
+
+| Patch | Scope | Acceptance |
+|---|---|---|
+| R1 | Consolidate duplicate SettingsRepository mutations and existing codecs; inventory dead code with actual references | First delivery: 44 scalar setters, same validation/effects, nested profile codec; tests and CI pending |
+| R2 | AppState responsibilities, SettingsUiState snapshots, repository ownership and StateFlow | Preserve keys, effects and ordering; frozen/rejected writes, profile transitions, process lifecycle |
+| R3 | RayVpnService split platform adapters/session lifecycle/native process ownership | Generation, cancellation, recovery and no route/DNS/TUN semantic change; ARM64 acceptance |
+| R4 | Shared probes, diagnostics, evidence and durable statistics | Explicit method/session freshness; bounded history; cancellation and stale plan regressions |
+| R5 | Data and backup repositories, atomicity/error recovery | Preserve current format, verify encrypted backups and upgrade/restore; migration only after documented impact |
+| R6 | Compose screen decomposition and reusable UI primitives | Same UX, state ownership, screenshots, navigation, RU/EN and large fonts |
+| R7 | Native/Rust parity and measured performance | C production until ARM64 parity, lifecycle, FD, recovery and page-size checks; comparable resource measurements |
+| R8 | Signed candidate and regression acceptance | Exact main SHA, full CI, existing author certificate, digest, physical device/backup QA; no stable promotion without acceptance |
+
+R1 does not change validation rules, effect mapping, save failure semantics or public interfaces. Existing memory mutation on save failure is intentionally retained until R2/R5 can verify a transactional design. Do not remove code merely because static text search finds no callers (manifest, reflection and JNI may reference it). Smart Connect/Intelligence features follow the refactoring, not part of R1.
