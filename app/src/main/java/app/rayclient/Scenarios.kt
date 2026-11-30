@@ -114,8 +114,26 @@ object Scenarios {
         }
     }
 
+    internal fun templateRows(current: List<Scen>): List<Scen> = current.mapIndexed { index, previous ->
+        when (index) {
+            WIFI -> Scen(vpn = 2)
+            MOBILE -> Scen(vpn = 1)
+            ROAMING, OPEN -> Scen(vpn = 1, ks = 1)
+            else -> previous
+        }
+    }
+
     fun template() {
-        AppState.scen[WIFI] = Scen(vpn = 2); AppState.scen[MOBILE] = Scen(vpn = 1); AppState.scen[ROAMING] = Scen(vpn = 1, ks = 1); AppState.scen[OPEN] = Scen(vpn = 1, ks = 1); AppState.save()
+        synchronized(AppState) {
+            try {
+                SettingsMutation.apply(AppState.frozen, Demo.active, {
+                    set({ AppState.scen.toList() }, { AppState.scen.clear(); AppState.scen.addAll(it) },
+                        templateRows(AppState.scen.toList()))
+                }) { AppState.trySave() }
+            } catch (_: Exception) {
+                AppState.message = "Не удалось зашифровать список серверов: изменения не сохранены"
+            }
+        }
     }
 
     enum class VpnStep { NONE, START, STOP, NEED_PERMISSION }
@@ -136,16 +154,20 @@ object Scenarios {
 
     /** Применяет сценарий при смене типа сети: профиль, kill switch, включение или выключение VPN. */
     fun apply(ctx: Context, cls: Int, ssid: String? = null, open: Boolean = false): Boolean {
+        if (AppState.frozen || Demo.active || !AppState.scenariosOn) return false
         val base = AppState.scen.getOrNull(cls) ?: return true
         // в доверенной Wi-Fi сети VPN выключается, остальное из сценария Wi-Fi (профиль, kill switch) остаётся
         val s = if (trustApplies(cls, ssid, AppState.trustedSsids, open)) base.copy(vpn = 2) else base
         val p = plan(s, AppState.activeProfile, AppState.profiles.map { it.id }.toSet(), AppState.subProfile() != null,
             RayVpnService.connected, RayVpnService.busy, RayVpnService.blocked, AppState.selectedId != null, VpnService.prepare(ctx) == null)
-        p.activateProfile?.let { if (AppState.activateProfile(it) && RayVpnService.connected) RayVpnService.requestReload() }
+        p.activateProfile?.let {
+            if (!AppState.activateProfile(it)) return false
+            if (RayVpnService.connected) RayVpnService.requestReload()
+        }
         AppState.scenarioKs = p.killSwitch
         val environment = environment(cls, ssid, open)
         // Choose the policy server before a scenario starts the VPN, so only one Xray launch is needed.
-        if (p.vpn == VpnStep.START) NetworkServerAutomation.apply(ctx, environment)
+        if (p.vpn == VpnStep.START && !NetworkServerAutomation.apply(ctx, environment)) return false
         performStep(ctx, p.vpn, "Сценарий «${names[cls]}»: нужно разрешение VPN, откройте приложение")
         // A stop or profile reload must settle before a live Xray switch is requested.
         return p.vpn != VpnStep.STOP && p.activateProfile == null
@@ -162,6 +184,7 @@ object Scenarios {
 
     /** Включить (vpn = 1) или выключить (2) VPN без смены профиля и kill switch: для расписания. */
     fun runVpn(ctx: Context, vpn: Int, needPermissionMessage: String) {
+        if (AppState.frozen || Demo.active) return
         val p = plan(Scen(vpn = vpn), AppState.activeProfile, emptySet(), false, RayVpnService.connected, RayVpnService.busy, RayVpnService.blocked, AppState.selectedId != null, VpnService.prepare(ctx) == null)
         performStep(ctx, p.vpn, needPermissionMessage)
     }
@@ -172,6 +195,7 @@ class ScenarioService : Service() {
     private var cm: ConnectivityManager? = null
     private var cb: ConnectivityManager.NetworkCallback? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var destroyed = false
     private var pending: Runnable? = null
     private var pendingPolicyRetry: Runnable? = null
     @Volatile private var latestPolicyEnvironment: NetworkEnvironment? = null
@@ -186,8 +210,8 @@ class ScenarioService : Service() {
     private inner class WatchCb : ConnectivityManager.NetworkCallback {
         constructor() : super()
         @androidx.annotation.RequiresApi(Build.VERSION_CODES.S) constructor(flags: Int) : super(flags)
-        override fun onAvailable(network: Network) { schedule(network) }
-        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { schedule(network) }
+        override fun onAvailable(network: Network) { handler.post { if (!destroyed && cb === this) schedule(network) } }
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { handler.post { if (!destroyed && cb === this) schedule(network) } }
     }
     private fun newCallback(): ConnectivityManager.NetworkCallback =
         if (Build.VERSION.SDK_INT >= 31) WatchCb(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) else WatchCb()
@@ -203,8 +227,11 @@ class ScenarioService : Service() {
     }
 
     private fun schedule(n: Network) {
+        if (destroyed) return
         pending?.let { handler.removeCallbacks(it) }
         val r = Runnable {
+            if (destroyed || AppState.frozen || Demo.active ||
+                (!AppState.scenariosOn && !AppState.networkServerPolicy.enabled)) return@Runnable
             val manager = cm ?: return@Runnable
             val base = Scenarios.classify(manager, n) ?: return@Runnable
             val caps = manager.getNetworkCapabilities(n)
@@ -240,7 +267,7 @@ class ScenarioService : Service() {
     }
 
     private fun attemptNetworkPolicy(sequence: Int) {
-        if (sequence != policySequence) return
+        if (destroyed || sequence != policySequence || AppState.frozen || Demo.active) return
         val environment = latestPolicyEnvironment ?: return
         if (!AppState.networkServerPolicy.enabled) return
         if (RayVpnService.blocked) return
@@ -259,7 +286,7 @@ class ScenarioService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AppState.init(this)
-        if (!AppState.scenariosOn && !AppState.networkServerPolicy.enabled) { stopSelf(); return START_NOT_STICKY }
+        if (AppState.frozen || Demo.active || (!AppState.scenariosOn && !AppState.networkServerPolicy.enabled)) { stopSelf(); return START_NOT_STICKY }
         val cur = Scenarios.current(this)
         runCatching {
             ServiceCompat.startForeground(this, 7, notification("Сценарии: " + (cur?.let { Scenarios.names[it] } ?: "сеть не определена")),
@@ -288,8 +315,10 @@ class ScenarioService : Service() {
     }
 
     override fun onDestroy() {
-        pending?.let { handler.removeCallbacks(it) }
-        pendingPolicyRetry?.let { handler.removeCallbacks(it) }
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        pending = null
+        pendingPolicyRetry = null
         policySequence++
         runCatching { cb?.let { cm?.unregisterNetworkCallback(it) } }; cb = null
         super.onDestroy()
@@ -300,6 +329,7 @@ internal object NetworkServerAutomation {
     private val runtime = NetworkServerPolicyRuntime()
 
     fun apply(ctx: Context, environment: NetworkEnvironment, force: Boolean = false): Boolean {
+        if (AppState.frozen || Demo.active) return false
         val policy = AppState.networkServerPolicy
         if (!policy.enabled) return true
         if (!RayVpnService.canAutoSwitch() || RayVpnService.blocked) return false

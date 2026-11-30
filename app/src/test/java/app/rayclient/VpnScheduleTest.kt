@@ -31,6 +31,30 @@ class VpnScheduleTest {
         assertNull(VpnSchedule.secondsToNext(1000, m(7), m(7)))
     }
 
+    @Test fun staleOrDisabledScheduleCannotDispatch() {
+        assertTrue(VpnSchedule.canRun(true, false, false, false, m(23), m(7)))
+        assertFalse(VpnSchedule.canRun(false, false, false, false, m(23), m(7)))
+        assertFalse(VpnSchedule.canRun(true, true, false, false, m(23), m(7)))
+        assertFalse(VpnSchedule.canRun(true, false, true, false, m(23), m(7)))
+        assertFalse(VpnSchedule.canRun(true, false, false, true, m(23), m(7)))
+        assertFalse(VpnSchedule.canRun(true, false, false, false, m(7), m(7)))
+        assertFalse(VpnSchedule.canRun(true, false, false, false, -1, m(7)))
+    }
+
+    @Test fun scenarioTemplateIsStagedAndReversible() {
+        val original = List(4) { Scen(profile = "old") } + Scen(profile = "future")
+        val next = Scenarios.templateRows(original)
+        assertEquals(listOf(2, 1, 1, 1), next.take(4).map { it.vpn })
+        assertEquals(listOf(0, 0, 1, 1), next.take(4).map { it.ks })
+        assertEquals(original.last(), next.last())
+        var current = original
+        val edit: SettingsEdit.() -> Unit = { set({ current }, { current = it }, next) }
+        assertFalse(SettingsMutation.apply(false, change = edit) { false })
+        assertSame(original, current)
+        assertTrue(SettingsMutation.apply(false, change = edit) { true })
+        assertEquals(next, current)
+    }
+
     @Test fun planStopsOrStartsOnlyWhenNeeded() {
         fun p(v: Int, connected: Boolean, selected: Boolean = true, permitted: Boolean = true) =
             Scenarios.plan(Scen(vpn = v), "main", emptySet(), false, connected, false, false, selected, permitted).vpn
