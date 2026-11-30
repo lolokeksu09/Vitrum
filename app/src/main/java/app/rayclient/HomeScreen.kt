@@ -306,7 +306,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         // Manual HTTP evidence only; never imply device-wide leak protection.
         if (connected && !busy && !blocked && !switching) {
             HomeEvidencePanel(screen, model::checkAccess)
-            HomeFailoverAdvisory(screen)
+            HomeConnectionIntelligence(screen)
         }
         if (connected && !switching && !busy && !blocked) {
             HomeTrafficPanel(screen)
@@ -420,22 +420,38 @@ private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: 
 }
 
 @Composable
-private fun MainActivity.HomeFailoverAdvisory(screen: State<HomeUiState>) {
+private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>) {
+    val analysis by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.connectionAnalysis } }
     val observation by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.failoverAdvisory } }
-    val value = observation ?: return
-    val description = when (value.quality) {
-        FailoverQuality.OBSERVING -> "Накопление наблюдений"
-        FailoverQuality.RESPONSIVE -> "Последние проверки отвечают"
-        FailoverQuality.DEGRADED -> "Качество ответа ухудшилось"
-        FailoverQuality.NETWORK_UNAVAILABLE -> "Сеть недоступна, состояние сервера неизвестно"
-        FailoverQuality.PROBE_UNAVAILABLE -> "Служебная проверка недоступна"
+    if (analysis.finding == ConnectionFinding.UNKNOWN) return
+    val description = when (analysis.finding) {
+        ConnectionFinding.UNKNOWN -> "Доступ не проверен"
+        ConnectionFinding.OBSERVING -> "Накопление наблюдений"
+        ConnectionFinding.HTTP_RESPONSE -> "HTTP-ответ получен"
+        ConnectionFinding.HTTP_NO_REPLY -> "HTTP-ответ не получен"
+        ConnectionFinding.HTTP_TIMEOUT -> "Истекло время ожидания HTTP-ответа"
+        ConnectionFinding.HTTP_CLOSED -> "Соединение закрыто до HTTP-ответа"
+        ConnectionFinding.HTTP_ERROR -> "Получен ошибочный HTTP-ответ"
+        ConnectionFinding.NETWORK_UNAVAILABLE -> "Сеть недоступна, состояние сервера неизвестно"
+        ConnectionFinding.LOCAL_PROBE_UNAVAILABLE -> "Служебная проверка недоступна"
+        ConnectionFinding.DEGRADED -> "Качество ответа ухудшилось"
+        ConnectionFinding.MIXED -> "Наблюдения различаются, причина не установлена"
+    }
+    val evidenceSource = when {
+        analysis.manual && analysis.monitor -> "Ручная проверка и Smart Failover"
+        analysis.manual -> "Ручная проверка"
+        else -> "Smart Failover"
     }
     Panel(Modifier.padding(bottom = 10.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Text("Smart Failover", style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Connection Intelligence", style = MaterialTheme.typography.titleSmall)
             Text(I18n.tr(description), style = MaterialTheme.typography.bodyMedium)
-            value.latencyMs?.let { Text(I18n.tr("${it} мс"), style = MaterialTheme.typography.bodySmall) }
-            Text(I18n.tr("Оценка HTTP-проверок, не гарантия качества VPN."),
+            Text(I18n.tr(evidenceSource), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            observation?.latencyMs?.let {
+                Text(I18n.tr("Последняя проверка: ${it} мс"), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(I18n.tr("HTTP-наблюдения не определяют точную причину сбоя и не доказывают отсутствие утечек."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
