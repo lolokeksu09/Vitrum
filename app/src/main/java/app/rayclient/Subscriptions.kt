@@ -41,9 +41,43 @@ internal fun AppState.addInput(text: String, name: String = "") {
     }
 }
 
+/** Resolve current identity and count pending work before starting any download. */
+private fun AppState.reserveRefresh(s: Sub): SubscriptionRefreshLeases.Key? = synchronized(AppState) {
+    val key = SubscriptionRefreshLeases.Key(s.id, refreshEpoch.token(s.id))
+    if (Demo.active || !current(s, key.epoch)) return@synchronized null
+    when (SubscriptionRefreshOwner.leases.acquire(key)) {
+        SubscriptionRefreshLeases.Admission.ACCEPTED -> { subBusy++; key }
+        SubscriptionRefreshLeases.Admission.DUPLICATE -> null
+        SubscriptionRefreshLeases.Admission.FULL -> {
+            message = "Очередь обновления подписок заполнена. Повторите позже."
+            null
+        }
+    }
+}
+
+private fun AppState.releaseRefresh(key: SubscriptionRefreshLeases.Key) = synchronized(AppState) {
+    SubscriptionRefreshOwner.leases.release(key)
+    subBusy--
+}
+
 internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
-    val epoch = synchronized(AppState) { refreshEpoch.token(s.id) }
-    Thread { synchronized(AppState) { subBusy++ }; try { fetchSub(s, expectedEpoch = epoch) } finally { synchronized(AppState) { subBusy-- } }; onDone() }.start()
+    val key = reserveRefresh(s) ?: run { onDone(); return }
+    if (!SubscriptionRefreshOwner.queue.submit {
+        try { fetchSub(s, expectedEpoch = key.epoch) }
+        finally { releaseRefresh(key); onDone() }
+    }) {
+        releaseRefresh(key)
+        message = "Очередь обновления подписок заполнена. Повторите позже."
+        onDone()
+    }
+}
+
+/** WorkManager keeps ownership of periodic execution; it never detaches a network task. */
+internal fun AppState.refreshPeriodic(s: Sub, allowed: () -> Boolean) {
+    if (!allowed()) return
+    val key = reserveRefresh(s) ?: return
+    try { fetchSub(s, expectedEpoch = key.epoch, allowed = allowed) }
+    finally { releaseRefresh(key) }
 }
 
 /** User-Agent запросов к панели: по нему администратор заводит отдельное правило для Vitrum. Идентификатор устройства панели не передаётся. */
@@ -60,14 +94,14 @@ private fun AppState.current(s: Sub, epoch: Long, requireJson: Boolean = false):
 /** Общий срок на чтение ответа: таймаут чтения действует на каждый кусок, и медленная отдача по байту держала бы замок почти бесконечно. */
 private const val RESPONSE_MS = 60_000L
 
-internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }) {
+internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }) {
     synchronized(subLock) {
         val epoch = synchronized(AppState) {
-            if (!current(s, expectedEpoch)) return
+            if (!allowed() || !current(s, expectedEpoch)) return
             expectedEpoch
         }
         fun status(phase: SubscriptionRefreshPhase) = synchronized(AppState) {
-            if (current(s, epoch)) SubscriptionRefreshUi.set(s.id, phase)
+            if (allowed() && current(s, epoch)) SubscriptionRefreshUi.set(s.id, phase)
         }
         status(SubscriptionRefreshPhase.DOWNLOADING)
         var connection: HttpURLConnection? = null
@@ -94,7 +128,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             val meta = SubMetaParser.parse({ n -> if (n == "fallback-url") headers(n) else hdr(n) }, s.url)
             val title = decB64(hdr("profile-title")); val announce = decB64(hdr("announce")); val support = SubMetaParser.httpsUrl(headers("support-url")) ?: ""; val routingHdr = headers("routing")
             val freshCount = synchronized(AppState) {
-            if (!current(s, epoch)) return
+            if (!allowed() || !current(s, epoch)) return
             // сервер с той же ссылкой сохраняет id: по нему лежат замеры, а выбранный сервер не теряется
             val known = servers.filter { it.subId == s.id && !it.isAuto }.associate { it.link to it.id }
             val fresh = text.lines().map { it.trim() }.filter { Links.isSupported(it) }.mapNotNull { l ->
@@ -130,9 +164,9 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             }
             if (s.json) {
                 status(SubscriptionRefreshPhase.JSON)
-                val n = fetchAuto(s, urlOverride ?: s.url, epoch)
+                val n = fetchAuto(s, urlOverride ?: s.url, epoch, allowed)
                 synchronized(AppState) {
-                    if (current(s, epoch, requireJson = true)) {
+                    if (allowed() && current(s, epoch, requireJson = true)) {
                         status(if (n == null) SubscriptionRefreshPhase.PARTIAL else SubscriptionRefreshPhase.DONE)
                         if (n != null) message = "Подписка обновлена: ${freshCount}, авто-серверов: $n"
                     }
@@ -140,10 +174,17 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             } else status(SubscriptionRefreshPhase.DONE)
 
         } catch (e: Exception) {
-            if (!synchronized(AppState) { current(s, epoch) }) return
+            if (!allowed() || !synchronized(AppState) { current(s, epoch) }) return
             val fb = s.fallback
-            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch) } else { status(SubscriptionRefreshPhase.FAILED); message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}" }
-        } finally { connection?.disconnect() }
+            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch, allowed) } else { status(SubscriptionRefreshPhase.FAILED); message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}" }
+        } finally {
+            connection?.disconnect()
+            synchronized(AppState) {
+                if (!allowed() && current(s, epoch) &&
+                    SubscriptionRefreshUi.states[s.id]?.phase in setOf(SubscriptionRefreshPhase.DOWNLOADING, SubscriptionRefreshPhase.JSON))
+                    SubscriptionRefreshUi.clear(s.id)
+            }
+        }
     }
 }
 
@@ -249,14 +290,15 @@ internal fun AppState.declineMove(subId: String, newUrl: String) {
  * Читает `<адрес подписки>/json` и добавляет конфиги с балансировщиком как авто-серверы. Возвращает их число
  * или null, если не вышло: тогда прежние авто-серверы остаются как были, а причина показывается сообщением.
  */
-internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }): Int? {
-    if (!synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
+internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }): Int? {
+    if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
     var connection: HttpURLConnection? = null
     val url = AutoSub.jsonUrl(baseUrl) ?: run { message = "JSON-режим: нужен адрес https://"; return null }
     return try {
         val conn = (URL(url).openConnection() as HttpURLConnection).also { connection = it }
         conn.connectTimeout = 15000; conn.readTimeout = 25000
         conn.setRequestProperty("User-Agent", userAgent())
+        if (!allowed()) return null
         if (conn.responseCode != 200) { message = "JSON-режим: сервис ответил ${conn.responseCode}"; return null }
         val body = conn.inputStream.use { ins ->
             val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0; val until = System.currentTimeMillis() + RESPONSE_MS
@@ -265,7 +307,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         }
         val parsed = AutoSub.parse(body, s.id)
         synchronized(AppState) {
-        if (!current(s, epoch, requireJson = true)) return null
+        if (!allowed() || !current(s, epoch, requireJson = true)) return null
         val selectedBefore = servers.firstOrNull { it.id == selectedId }
         val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
         val incomingLinks = parsed.configs.mapTo(mutableSetOf()) { it.key }
@@ -284,7 +326,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         else if (parsed.skipped > 0) message = "Пропущено конфигов, которые приложение не поддерживает: ${parsed.skipped}"
         parsed.configs.size
         }
-    } catch (e: Exception) { if (synchronized(AppState) { current(s, epoch, requireJson = true) }) message = "JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"; null }
+    } catch (e: Exception) { if (allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) }) message = "JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"; null }
     finally { connection?.disconnect() }
 }
 

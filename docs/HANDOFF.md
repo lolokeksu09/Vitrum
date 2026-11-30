@@ -105,3 +105,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #216 merged `f0e8e3be48064abe487561e0d4d01eac95ab5a00` after PR checks and Android startup passed. Added method-aware history/comparison and stale auto-plan best-selection guard. Next settings rollback slice in ROADMAP; no new APK yet.
 
 - #217 merged `588cdb6c9b7d7155e86df42033b645ed3915dc09`; both exact-head checks passed. #218 standalone checks passed; integrated with main and ordinary catalog follow-up; new checks pending. Existing 2.1.7 APK unchanged.
+
+- #218 and #219 merged after both exact-head checks each passed; merge trees match tested heads. Catalog transactions and ordered catalog UI IO are integrated. Next shared refresh owner: bounded separate download worker, generation leases and periodic stop guards. No new APK; physical acceptance pending.
