@@ -30,6 +30,29 @@ class VitrumDesignSystemTest {
             assertContrast(LIGHT_ON_ACCENT, LIGHT_ACCENT)
         }
     }
+    @Test fun actionPairsStackForNarrowWidthOrLargeFonts() {
+        assertFalse(VitrumAdaptiveLayout.stackActions(320f, 1f))
+        assertTrue(VitrumAdaptiveLayout.stackActions(280f, 1f))
+        assertTrue(VitrumAdaptiveLayout.stackActions(360f, 1.5f))
+        assertTrue(VitrumAdaptiveLayout.stackActions(600f, 2f))
+        assertFalse(VitrumAdaptiveLayout.stackActions(300f, 1.29f))
+    }
+    @Test fun navigationUsesTwoRowsWhenFourLabelsWouldBeTooNarrow() {
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(393f, 1f))
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(393f, 1.5f))
+        assertTrue(VitrumAdaptiveLayout.twoRowNavigation(393f, 2f))
+        assertTrue(VitrumAdaptiveLayout.twoRowNavigation(280f, 1f))
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(700f, 2f))
+    }
+    @Test fun segmentedChoicesRespectWidthCountAndFontScale() {
+        assertFalse(VitrumAdaptiveLayout.stackOptions(320f, 1f, 3))
+        assertTrue(VitrumAdaptiveLayout.stackOptions(250f, 1f, 3))
+        assertTrue(VitrumAdaptiveLayout.stackOptions(320f, 1f, 4))
+        assertTrue(VitrumAdaptiveLayout.stackOptions(320f, 2f, 2))
+        assertTrue(VitrumAdaptiveLayout.stackOptions(600f, 1.5f, 3))
+        assertFalse(VitrumAdaptiveLayout.stackOptions(600f, 1f, 5))
+        assertFalse(VitrumAdaptiveLayout.stackOptions(100f, 2f, 1))
+    }
     @Test fun legacyIndicesAndFourDestinationsRemainStable() {
         assertEquals(listOf(0, 2, 3, 1), RootTabs.order)
         assertEquals(1, RootTabs.SETTINGS)

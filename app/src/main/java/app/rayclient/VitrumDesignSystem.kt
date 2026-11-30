@@ -35,3 +35,16 @@ internal object RootTabs {
         if (state.servers) state.copy(servers = false)
         else state.copy(tab = HOME)
 }
+
+/** Use actual available width, not the device's nominal screen width. */
+internal object VitrumAdaptiveLayout {
+    fun twoRowNavigation(widthDp: Float, fontScale: Float): Boolean =
+        widthDp < 320f || (fontScale >= 1.8f && widthDp < 600f)
+
+    fun stackActions(widthDp: Float, fontScale: Float): Boolean = widthDp < 300f || fontScale >= 1.3f
+
+    /** Leave at least 84dp per option, growing the budget with system font scale. */
+    fun stackOptions(widthDp: Float, fontScale: Float, count: Int): Boolean =
+        count > 1 && ((fontScale >= 1.3f && count > 2) ||
+            (widthDp - 8f) / count < 84f * fontScale.coerceAtLeast(1f))
+}

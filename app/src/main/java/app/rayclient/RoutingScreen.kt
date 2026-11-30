@@ -140,10 +140,10 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 listOf("Через VPN" to enabledRules.count { it.action == 0 },
                     "Напрямую" to direct,
                     "Блокировать" to enabledRules.count { it.action == 2 }).forEach { (label, count) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(I18n.tr(label), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Text(count.toString(), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
-                    }
+                    AdaptiveLabelValue(
+                        label = { Text(I18n.tr(label), it, style = MaterialTheme.typography.bodySmall) },
+                        value = { Text(count.toString(), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")) }
+                    )
                 }
             }
         }
@@ -173,7 +173,8 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                         Text((i + 1).toString(), Modifier.widthIn(min = 24.dp), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { model.openRule(target) }.padding(vertical = 4.dp, horizontal = 4.dp)) {
-                            Text(r.value, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            Text(r.value, maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) Int.MAX_VALUE else 3,
+                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(I18n.tr(kinds[r.kind]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(I18n.tr(acts[r.action]), style = MaterialTheme.typography.bodySmall, color = when (r.action) { 0 -> MaterialTheme.colorScheme.primary; 1 -> Pal.Amber; else -> Pal.Red })
