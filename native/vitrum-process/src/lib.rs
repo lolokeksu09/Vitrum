@@ -45,6 +45,8 @@ impl Registry {
         Ok(handle)
     }
     fn running(&mut self, handle: i32) -> bool {
+        // Polling an active process also collects exited retired children.
+        self.reap_retired();
         match self.children.get_mut(&handle).map(Child::try_wait) {
             Some(Ok(None)) => true,
             Some(Ok(Some(_))) => { self.children.remove(&handle); false }
@@ -214,6 +216,62 @@ mod tests {
         let mut r = Registry::new();
         assert!(r.start(&mut Command::new("/no-such-vitrum-executable")).is_err());
         assert!(r.children.is_empty());
+    }
+
+    #[test]
+    fn polling_collects_exited_retired_child_without_replacement() {
+        let mut r = Registry::new();
+        let current = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        let mut retired = Command::new("sleep").arg("30").spawn().unwrap();
+        retired.kill().unwrap();
+        retired.wait().unwrap();
+        r.retired.push(retired);
+        assert!(r.running(current));
+        assert!(r.retired.is_empty());
+        r.stop(current);
+    }
+
+    #[test]
+    fn concurrent_handles_remain_independent() {
+        let mut r = Registry::new();
+        let a = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        let b = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        assert_ne!(a, b);
+        r.stop(a);
+        assert!(!r.running(a));
+        assert!(r.running(b));
+        r.stop(a);
+        assert!(r.running(b));
+        r.stop(b);
+    }
+
+    #[test]
+    fn natural_exit_retires_handle_without_reusing_it() {
+        let mut r = Registry::new();
+        let a = r.start(&mut Command::new("true")).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while r.running(a) {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!r.children.contains_key(&a));
+        let b = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        assert_ne!(a, b);
+        r.stop(a);
+        assert!(r.running(b));
+        r.stop(b);
+    }
+
+    #[test]
+    fn probe_without_tun_removes_both_inherited_environment_names() {
+        let mut command = Command::new("env");
+        command.env("XRAY_TUN_FD", "42").env("xray.tun.fd", "42");
+        inherit_fd(&mut command, -1);
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        let env = String::from_utf8_lossy(&output.stdout);
+        assert!(!env.lines().any(|line| line.starts_with("XRAY_TUN_FD=") ||
+            line.starts_with("xray.tun.fd=")));
     }
 
     #[test]

@@ -11,6 +11,39 @@ import java.io.File
 /** Explicit opt-in; regular startup smoke must not pretend to run ARM64 native code. */
 @RunWith(AndroidJUnit4::class)
 class RustNativeCandidateTest {
+    @Test fun isolatedXrayHandlesRemainIndependent() {
+        val i = InstrumentationRegistry.getInstrumentation()
+        assumeTrue("Requires explicit rustCandidate=true", InstrumentationRegistry.getArguments().getString("rustCandidate") == "true")
+        assertTrue(android.os.Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"))
+        assertTrue(Native.usesRust)
+        val ctx = i.targetContext
+        val dir = java.nio.file.Files.createTempDirectory(ctx.cacheDir.toPath(), "rust-parity-").toFile()
+        val cfg = File(dir, "config.json").apply {
+            writeText("""{"log":{"loglevel":"warning"},"inbounds":[],"outbounds":[{"protocol":"blackhole","tag":"block"}]}""")
+        }
+        fun spawn(name: String) = Native.start(xrayPath(ctx), cfg.absolutePath,
+            ctx.filesDir.absolutePath, File(dir, name).absolutePath, -1)
+        var a = -1
+        var b = -1
+        try {
+            a = spawn("a.log")
+            b = spawn("b.log")
+            assertTrue(a > 0 && b > 0 && a != b)
+            Thread.sleep(1000)
+            assertTrue(Native.isRunning(a))
+            assertTrue(Native.isRunning(b))
+            Native.stop(a)
+            assertFalse(Native.isRunning(a))
+            assertTrue(Native.isRunning(b))
+            Native.stop(a)
+            assertTrue(Native.isRunning(b))
+        } finally {
+            Native.stop(a)
+            Native.stop(b)
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun packagedXrayStartsAndStopsThroughRustJni() {
         val i = InstrumentationRegistry.getInstrumentation()
         assumeTrue("Requires explicit rustCandidate=true", InstrumentationRegistry.getArguments().getString("rustCandidate") == "true")
