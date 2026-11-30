@@ -74,3 +74,7 @@ HomeTab retains one lifecycle-aware HomeUiState collector. Structural derived st
 ## Catalog row reuse
 
 Catalog projections reuse structurally equal rows from the immediately preceding active upstream subscription; replacement links, measurement changes and removed servers are never retained in the next projection. There is no separate long-lived link cache or stability annotation. Probe progress is collected inside CatalogProbeNotice and row comparison is collected inside composed menu content. Lazy content types distinguish row and subscription layouts. Actual Compose skipping and large catalog profiling remain pending.
+
+## Retained startup maintenance
+
+RootViewModel retains non-sensitive maintenance submission state across Activity configuration recreation. Startup subscription checks and WorkManager scheduling are submitted once per retained owner, not once per rotation; settings-triggered scheduling remains separate. This does not guarantee completion of asynchronous WorkManager operations. Critical AppState restoration remains synchronous. Bundled missing assets use streamed atomic publication; existing files are not changed. Actual launch timing and device rotation acceptance remain pending.

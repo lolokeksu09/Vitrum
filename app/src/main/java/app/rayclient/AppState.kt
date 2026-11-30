@@ -203,9 +203,9 @@ object AppState {
         else if (profiles.none { it.id == activeProfile }) activeProfile = profiles.first().id
         // остатки прошлых запусков: временные конфигурации содержат ключи серверов
         listOf("ping-config.json", "game-config.json", "diag-config.json", "speed-config.json", "config.json", "ping.log", "game.log", "diag.log", "speed.log", "access.log").forEach { runCatching { File(c.filesDir, it).delete() } }
-        File(c.filesDir, "geoip.dat").let { if (!it.exists()) c.assets.open("geoip.dat").use { i -> it.outputStream().use { o -> i.copyTo(o) } } }
-        File(c.filesDir, "geosite.dat").let { if (!it.exists()) c.assets.open("geosite.dat").use { i -> it.outputStream().use { o -> i.copyTo(o) } } }
-        File(c.filesDir, "whitelist.txt").let { if (!it.exists()) c.assets.open("whitelist.txt").use { i -> it.outputStream().use { o -> i.copyTo(o) } } }
+        SafeFileReplace.installIfMissing(File(c.filesDir, "geoip.dat")) { c.assets.open("geoip.dat") }
+        SafeFileReplace.installIfMissing(File(c.filesDir, "geosite.dat")) { c.assets.open("geosite.dat") }
+        SafeFileReplace.installIfMissing(File(c.filesDir, "whitelist.txt")) { c.assets.open("whitelist.txt") }
         if (prefs().safeString("servers", "")?.startsWith("v1:") != true) save()   // миграция: ссылки больше не лежат открытым текстом
     }
 
