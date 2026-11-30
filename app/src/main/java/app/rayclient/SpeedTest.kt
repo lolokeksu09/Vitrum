@@ -34,9 +34,10 @@ object SpeedTest {
     fun mbps(bytes: Long, ms: Long): Double = if (ms <= 0 || bytes <= 0) 0.0 else bytes * 8.0 / 1_000_000.0 / (ms / 1000.0)
 
     /** Заголовки ответа до пустой строки; null — соединение закрыто раньше или заголовки слишком длинные. */
-    internal fun readHeaders(input: InputStream): List<String>? {
+    internal fun readHeaders(input: InputStream, check: () -> Unit = {}): List<String>? {
         val sb = StringBuilder()
         while (sb.length < 8192) {
+            check()
             val b = input.read(); if (b < 0) return null
             sb.append(b.toChar())
             if (sb.endsWith("\r\n\r\n")) return sb.toString().trimEnd().split("\r\n")
@@ -46,7 +47,10 @@ object SpeedTest {
 
     internal fun statusCode(line: String): Int? = if (line.startsWith("HTTP/")) line.split(' ').getOrNull(1)?.toIntOrNull() else null
 
-    fun measure(connector: Connector, url: String, seconds: Int = 8, maxBytes: Long = MAX_BYTES): SpeedResult {
+    fun measure(connector: Connector, url: String, seconds: Int = 8, maxBytes: Long = MAX_BYTES,
+                allowed: () -> Boolean = { true }): SpeedResult {
+        fun cancelled() = SpeedResult(0, 0, 0, "Отменено")
+        if (!allowed()) return cancelled()
         val u = runCatching { URL(HeadProbe.plain(url.trim())) }.getOrNull() ?: return SpeedResult(0, 0, 0, "неверный адрес")
         val hostPort = if (u.port > 0) "${u.host}:${u.port}" else u.host
         val t0 = System.nanoTime()
@@ -54,7 +58,12 @@ object SpeedTest {
         try {
             conn.output.write("GET http://$hostPort${u.file.ifEmpty { "/" }} HTTP/1.1\r\nHost: $hostPort\r\nUser-Agent: RayClient\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n".toByteArray())
             conn.output.flush()
-            val headers = readHeaders(conn.input) ?: return SpeedResult(0, 0, 0, "сервер закрыл соединение")
+            if (!allowed()) return cancelled()
+            val deadlineCheck = BoundedNetworkInput.deadline(t0, 10_000)
+            val headers = readHeaders(conn.input) {
+                if (!allowed()) throw IOException("cancelled")
+                deadlineCheck()
+            } ?: return SpeedResult(0, 0, 0, "сервер закрыл соединение")
             val code = statusCode(headers.first()) ?: return SpeedResult(0, 0, 0, "странный ответ")
             val ttfb = (System.nanoTime() - t0) / 1_000_000
             if (code in 300..399) return SpeedResult(0, 0, ttfb, "адрес перенаправляет (код $code): укажите прямую ссылку на файл по http")
@@ -62,12 +71,16 @@ object SpeedTest {
             val buf = ByteArray(64 * 1024); val start = System.nanoTime(); val deadline = start + seconds * 1_000_000_000L
             var total = 0L
             while (total < maxBytes && System.nanoTime() < deadline) {
-                val n = try { conn.input.read(buf) } catch (e: IOException) { if (total > 0) break else return SpeedResult(0, 0, ttfb, "таймаут") }
+                if (!allowed()) return cancelled()
+                val n = try { conn.input.read(buf, 0, minOf(buf.size.toLong(), maxBytes - total).toInt()) }
+                    catch (e: IOException) { if (!allowed()) return cancelled(); if (total > 0) break else return SpeedResult(0, 0, ttfb, "таймаут") }
                 if (n < 0) break
+                if (n == 0) return SpeedResult(total, 0, ttfb, "сервер не ответил")
                 total += n
             }
+            if (!allowed()) return cancelled()
             return SpeedResult(total, (System.nanoTime() - start) / 1_000_000, ttfb, if (total == 0L) "сервер не прислал данные" else "")
-        } catch (e: IOException) { return SpeedResult(0, 0, 0, "сервер не ответил")
+        } catch (e: IOException) { return if (!allowed()) cancelled() else SpeedResult(0, 0, 0, "сервер не ответил")
         } finally { runCatching { conn.close() } }
     }
 }

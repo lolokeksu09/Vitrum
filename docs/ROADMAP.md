@@ -131,3 +131,11 @@ Stacked on #221 while its checks run. Stage activate/create/copy/rename/delete i
 ### Diagnostic, shield and game decomposition
 
 #223 merged `94acf4339ff54b4b665d910f69cbba9d6d38abb9` after checks 46447319813/46447319920; #224 merged `896f7e8604fb5b81f4c137c4c8ec184872aeaf30` after checks 46447616473/46447616491. Merge trees matched tested heads. Split diagnostic/shield/game repositories and ViewModels into separate feature files without changing public wiring. Route game preferences and shield strengthening through reversible submission; reload/clear measurements/success counts only after accepted edits. Include selected link in speed session identity. Two regression cases. Existing probe engine cancellation, live game probe ownership, physical VPN/device acceptance and full disk durability remain open. No schema, engine or release change. CI pending.
+
+### Probe resource and cancellation bounds
+
+Stacked on #225 pending checks. Own game CONNECT socket before handshake; close on exceptions and truncated headers. Reuse bounded HTTP reader for game handshake and samples. Check cancellation between HEAD retry/warm-up, game samples/reopen, speed reads and isolated socket readiness waits; existing ProbeTasks still reject cancelled publication and retain lease through cleanup. Enforce exact application-level speed body byte cap (not wire traffic cap). Five focused regression checks including strengthened existing byte limit. Blocking native/DNS/socket reads can still drain until timeout; no hard cancellation or device cleanup guarantee. No engine, endpoints, schema or release change. CI pending.
+
+### Probe CI repair and DNS worker cleanup
+
+#225 merged `3ffa3724bbc3de08ad72a8cc4e542967f7121aaf` after exact-head checks 46449670818/46449670800. #226 original PR run 46450852581 failed translation coverage (`Game.kt|Отменено`); Android startup 46450852288 passed. Add missing English translation, queue actual cancellable DNS tasks instead of completion-service wrappers, remove cancelled queued jobs and allow idle resolver threads to expire after 30 seconds. MonitorWorker passes cooperative stopped/enabled guard through the existing batch ownership path. Two additional DNS regression cases; new exact-head CI pending. Platform DNS already running may remain blocked; no measured CPU/RAM improvement or physical acceptance claimed.

@@ -52,15 +52,18 @@ object HeadProbe {
     }
 
     /** Первый удачный запрос прогревает соединение, время берём из второго. Повтор только после таймаута. */
-    fun head(url: String, connector: Connector, timeout: Int = 8000, retry: Boolean = true): HeadResult {
+    fun head(url: String, connector: Connector, timeout: Int = 8000, retry: Boolean = true,
+             allowed: () -> Boolean = { true }): HeadResult {
         var last = HeadResult(-1, "нет ответа"); var warm: HeadResult? = null
         for (k in 0 until 2) {
+            if (!allowed()) return HeadResult(-1, "Отменено")
             if (warm == null && (k == 0 || (retry && last.note == "таймаут"))) { val r = once(url, connector, timeout, "HEAD"); if (r.ms >= 0) warm = r else last = r }
         }
+        if (!allowed()) return HeadResult(-1, "Отменено")
         val w = warm ?: return last
         if (!retry) return w
         val m = once(url, connector, timeout, "HEAD")
-        return if (m.ms >= 0) m else w
+        return if (!allowed()) HeadResult(-1, "Отменено") else if (m.ms >= 0) m else w
     }
 
     /** GET с телом ответа (проверка внешнего IP). */

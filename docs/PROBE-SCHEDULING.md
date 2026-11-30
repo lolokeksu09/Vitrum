@@ -7,3 +7,9 @@ Four new policy/concurrency tests. Underlying native, DNS and socket calls remai
 ## Subscription refresh ownership
 
 Manual refresh uses one bounded download worker, separate from catalog writes. Shared leases reject duplicate id/epoch across manual and WorkManager jobs. New epochs remain admissible after mode or URL changes; old generation cannot publish under existing epoch checks. WorkManager still runs synchronous owned work with cooperative stop/disable checks before publication and fallback. Existing subLock serializes network work. No cancellation guarantee for an already-blocking socket read, no durable manual queue, no schedule change. Overflow rejects the request visibly. Three JVM lease tests; Android lifecycle/network acceptance pending.
+
+## Cooperative probe cancellation and resource bounds
+
+HEAD, game and bulk speed paths now consult captured target/task ownership before follow-up requests or reads; isolated readiness waits stop when target ownership is lost. Tunnel owns sockets immediately after open and closes on failed or incomplete handshake. Bounded HTTP header reader and monotonic deadline are reused for game requests. Speed reads no more than the remaining application-level body budget; headers and transport overhead are not included. Cancellation remains cooperative between blocking calls; native stop and device socket behavior still require physical acceptance. No claim of instant cancellation or measured resource savings.
+
+DNS cancellation removes the actual queued FutureTask immediately rather than purging completion-service wrappers. Idle DNS core threads time out after 30 seconds; existing four-worker/32-queue defaults remain. Monitor passes current WorkManager stop and settings guards through the batch engine. Existing in-flight platform calls can still drain. No DNS caching, resolver policy or live VPN DNS changes.

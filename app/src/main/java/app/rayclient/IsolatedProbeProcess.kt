@@ -37,10 +37,10 @@ internal object IsolatedProbeProcess {
             Native.start(xrayPath(context), cfg.absolutePath, context.filesDir.absolutePath, log.absolutePath, -1)
         }, { Native.stop(it) }, action)
 
-    fun awaitSocket(handle: Int, socket: File): Boolean {
+    fun awaitSocket(handle: Int, socket: File, allowed: () -> Boolean = { true }): Boolean {
         if (handle <= 0) return false
         repeat(40) {
-            if (!Native.isRunning(handle)) return false
+            if (!allowed() || !Native.isRunning(handle)) return false
             if (socket.exists()) return true
             Thread.sleep(150)
         }

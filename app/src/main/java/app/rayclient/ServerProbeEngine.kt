@@ -40,7 +40,7 @@ internal class ServerProbeEngine(
         fun sample(target: Target, socket: File, handle: Int, protocol: String) {
             if (!current(target)) return
             try {
-                if (!IsolatedProbeProcess.awaitSocket(handle, socket)) {
+                if (!IsolatedProbeProcess.awaitSocket(handle, socket, allowed = { current(target) })) {
                     fail(target, "проверка не запустилась")
                     return
                 }
