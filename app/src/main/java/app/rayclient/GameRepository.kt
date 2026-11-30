@@ -5,13 +5,14 @@ import kotlinx.coroutines.flow.Flow
 
 internal data class GameUiState(val mode: Boolean, val target: String, val live: GameLive?,
     val results: List<GameRow>, val busy: Boolean, val hasServers: Boolean, val selectedId: String?,
-    val connected: Boolean, val apps: List<String>, val appMode: Int)
+    val connected: Boolean, val apps: List<String>, val appMode: Int, val recommendation: GameRow? = null)
 internal interface GameRepository {
     val snapshots: Flow<GameUiState>
     fun current(): GameUiState
     fun setMode(enabled: Boolean)
     fun setTarget(target: String)
     fun test()
+    fun canRecommend(row: GameRow): Boolean
     fun addGames(packages: List<String>)
     fun setAppMode(mode: Int)
 }
@@ -24,7 +25,7 @@ internal object LegacyGameRepository : GameRepository {
     override val snapshots = snapshotFlow { current() }
     override fun current() = GameUiState(AppState.gameMode, AppState.gameTarget, AppState.gameLive,
         AppState.gameResults.toList(), AppState.gameBusy, AppState.servers.isNotEmpty(), AppState.selectedId,
-        RayVpnService.connected, AppState.apps.toList(), AppState.appMode)
+        RayVpnService.connected, AppState.apps.toList(), AppState.appMode, Pinger.gamingRecommendation())
     private fun edit(block: SettingsEdit.() -> Unit): Boolean = synchronized(AppState) {
         try {
             SettingsMutation.apply(AppState.frozen, Demo.active, block) { AppState.trySave() }
@@ -46,12 +47,14 @@ internal object LegacyGameRepository : GameRepository {
                 // Preserve previous measurements when the new target was not accepted.
                 AppState.gameLive = null
                 AppState.gameResults = emptyList()
+                Pinger.clearGamingRecommendation()
             }
         }
     }
     override fun test() {
         if (!AppState.frozen && !Demo.active && !AppState.gameBusy && AppState.servers.isNotEmpty()) Pinger.gameTest()
     }
+    override fun canRecommend(row: GameRow): Boolean = Pinger.gamingRecommendation() === row
     override fun addGames(packages: List<String>) {
         synchronized(AppState) {
             if (AppState.frozen) return

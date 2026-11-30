@@ -1405,3 +1405,8 @@ S	Качество ответа ухудшилось	Response quality degraded
 S	Сеть недоступна, состояние сервера неизвестно	Network unavailable; server state unknown
 S	Служебная проверка недоступна	Internal probe unavailable
 S	Оценка HTTP-проверок, не гарантия качества VPN.	HTTP check assessment, not a guarantee of VPN quality.
+
+S	Рекомендован для текущей HTTP-цели	Recommended for the current HTTP target
+S	Успешные ответы: {0}/{1}	Successful responses: {0}/{1}
+S	Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут.	HTTP assessment, not game UDP ping. Recommendation valid for up to five minutes.
+S	Рекомендация устарела, повторите тест	Recommendation expired; run the test again

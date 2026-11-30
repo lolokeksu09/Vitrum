@@ -1,6 +1,8 @@
 package app.rayclient
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.work.*
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
@@ -132,21 +134,49 @@ object Pinger {
             { Health.rank(it.link, pings[it.id]?.takeIf { p -> p > 0 }) }, 10)
     }
 
+    private var gamingBatch by androidx.compose.runtime.mutableStateOf<SmartGamingBatch?>(null)
+
+    internal fun clearGamingRecommendation() { gamingBatch = null }
+
+    internal fun gamingRecommendation(): GameRow? {
+        val batch = gamingBatch ?: return null
+        if (AppState.gameBusy || AppState.frozen || Demo.active ||
+            !batch.isCurrent(AppState.gameTarget, AppState.balancerStrategy, ConnectionEvidence.token,
+                android.os.SystemClock.elapsedRealtime())) return null
+        val current = AppState.servers.associateBy { it.id }
+        val visible = AppState.gameResults
+        val valid = batch.measurements.filter { measured ->
+            val server = current[measured.row.id]
+            val plan = if (server?.isAuto == true) AutoStore.get(AppState.context(), server.link) else null
+            measured.row in visible && measured.matches(server, plan)
+        }
+        return SmartGamingPolicy.choose(valid.map { it.row })
+    }
+
     /** Shared isolated probe runtime; a failed setup is not a measured network loss. */
     fun gameTest(list: List<Server> = gameCandidates()) {
         if (AppState.gameBusy) return
+        val targetText = AppState.gameTarget
+        val target = GameStats.parseTarget(targetText)?.takeIf { DiagnosticPresentation.validGameTarget(targetText) }
+            ?: run { AppState.message = "Некорректный адрес или порт."; return }
         val id = begin(ProbeKind.GAME, list.take(10)) ?: run { AppState.message = "Подождите: идёт другой замер"; return }
-        AppState.gameBusy = true; AppState.gameResults = emptyList()
-        val target = GameStats.parseTarget(AppState.gameTarget) ?: Target("cp.cloudflare.com", 80, "/generate_204")
+        AppState.gameBusy = true; AppState.gameResults = emptyList(); clearGamingRecommendation()
+        val strategy = AppState.balancerStrategy
+        val token = ConnectionEvidence.token
+        val startedAt = android.os.SystemClock.elapsedRealtime()
         val ctx = AppState.context()
-        val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, { active(id) && current(it) })
+        val engine = ServerProbeEngine(ctx, strategy, { active(id) && current(it) &&
+            AppState.gameTarget == targetText && AppState.balancerStrategy == strategy && ConnectionEvidence.token == token })
         try {
             Thread {
                 val rows = LinkedHashMap<String, GameRow>()
+                val measured = LinkedHashMap<String, SmartGamingMeasurement>()
+                var completed = false
                 fun publish(t: ServerProbeEngine.Target, row: GameRow) {
                     synchronized(rows) {
                         if (engine.current(t)) {
                             rows[t.server.id] = row
+                            measured[t.server.id] = SmartGamingMeasurement(t, row)
                             AppState.gameResults = rows.values.sortedBy { it.score }
                         }
                     }
@@ -158,18 +188,24 @@ object Pinger {
                         }
                     }) { endpoint ->
                         val t = endpoint.target
-                        val row = GameStats.row(t.server.id, t.server.name, Series_.run(endpoint.connector, target, 12, 2500, allowed = { engine.current(t) }))
+                        val row = GameStats.row(t.server.id, t.server.name, Series_.run(endpoint.connector, target, SmartGamingPolicy.SERIES_SIZE, 2500, allowed = { engine.current(t) }))
                         tasks.complete(id, t.server.id, outcome(row.avg >= 0)) {
                             publish(t, row)
                             if (engine.current(t) && (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0))
                                 Health.add(t.server.link, row.loss < 50 && row.avg >= 0, row.avg, method = HealthMethod.GAME)
                         }
                     }
+                    completed = true
                 } catch (_: Exception) {
                     AppState.message = "Не удалось запустить тест"
                 } finally {
                     runCatching { Health.save(ctx) }
-                    AppState.gameBusy = false; tasks.finish(id)
+                    val valid = synchronized(rows) { measured.values.filter { engine.current(it.target) } }
+                    val finished = tasks.finish(id)
+                    if (completed && finished?.cancelling == false && finished.completed == finished.total && !AppState.frozen) {
+                        gamingBatch = SmartGamingBatch(targetText, strategy, token, startedAt, valid)
+                    }
+                    AppState.gameBusy = false
                 }
             }.start()
         } catch (_: Exception) { AppState.gameBusy = false; tasks.finish(id) }

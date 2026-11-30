@@ -189,3 +189,5 @@ All #216–235 merged; release PR #236 passed all four checks and merged as `841
 See [VITRUM-INTELLIGENCE.md](VITRUM-INTELLIGENCE.md). I1 Smart Connect extends the existing Home auto-pick and probe owner, rather than introducing a second VPN or probe engine. I2–I6 are planned, not implemented. Existing signed 2.1.8 unchanged; full Rust acceptance remains open.
 
 - Intelligence I2: read-only Smart Failover advisory with two-sample hysteresis and session-bound evidence. Stacked on corrected I1 head `f5a885b62e71c1825a4a117c6829130722073e2b`; no change to automatic switch behavior. See VITRUM-INTELLIGENCE.md.
+
+- Intelligence I3 Smart Gaming: complete-series recommendation, loss/jitter/latency-spike ranking, target/route freshness and explicit selection. Existing test limits unchanged. See VITRUM-INTELLIGENCE.md.
