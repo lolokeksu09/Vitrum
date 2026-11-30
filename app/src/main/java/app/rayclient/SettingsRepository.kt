@@ -69,6 +69,13 @@ internal data class SettingsUiState(
 )
 internal enum class SettingsEffect { SAVE, RELOAD, SUBSCRIPTIONS, MONITOR, SCHEDULE, SCENARIOS, APPLY_NETWORK }
 internal object SettingsMutation {
+    /** Equality is checked inside the caller's mutation boundary. */
+    fun <T> replace(current: T, next: T, write: (T) -> Unit): Boolean {
+        if (current == next) return false
+        write(next)
+        return true
+    }
+
     /** Persist first; never schedule work for a rejected or unchanged edit. */
     fun apply(frozen: Boolean, change: () -> Boolean, persist: () -> Boolean): Boolean {
         if (frozen || !change()) return false
@@ -236,50 +243,29 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         }
     }
 
+    private fun <T> changeValue(property: kotlin.reflect.KMutableProperty0<T>, next: T, effect: SettingsEffect) {
+        change(effect) { SettingsMutation.replace(property.get(), next, property::set) }
+    }
+
     override fun setKillSwitch(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.killSwitch == next) false else {
-                AppState.killSwitch = next
-                true
-            }
-        }
+        changeValue(AppState::killSwitch, next, SettingsEffect.SAVE)
     }
     override fun setReconnectNet(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.reconnectNet == next) false else {
-                AppState.reconnectNet = next
-                true
-            }
-        }
+        changeValue(AppState::reconnectNet, next, SettingsEffect.SAVE)
     }
     override fun setHyRestart(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.hyRestart == next) false else {
-                AppState.hyRestart = next
-                true
-            }
-        }
+        changeValue(AppState::hyRestart, next, SettingsEffect.SAVE)
     }
     override fun setAutoSwitch(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.autoSwitch == next) false else {
-                AppState.autoSwitch = next
-                true
-            }
-        }
+        changeValue(AppState::autoSwitch, next, SettingsEffect.SAVE)
     }
     override fun setShieldAuto(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.shieldAuto == next) false else {
-                AppState.shieldAuto = next
-                true
-            }
-        }
+        changeValue(AppState::shieldAuto, next, SettingsEffect.SAVE)
     }
     override fun setAppLock(value: Boolean) {
         if (value && !AppLock.available(app)) { AppState.message = I18n.tr("Сначала задайте блокировку экрана в настройках телефона"); return }
@@ -293,75 +279,35 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     }
     override fun setPrivateNotif(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.privateNotif == next) false else {
-                AppState.privateNotif = next
-                true
-            }
-        }
+        changeValue(AppState::privateNotif, next, SettingsEffect.SAVE)
     }
     override fun setSecureScreen(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.secureScreen == next) false else {
-                AppState.secureScreen = next
-                true
-            }
-        }
+        changeValue(AppState::secureScreen, next, SettingsEffect.SAVE)
     }
     override fun setAutoOpen(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.autoOpen == next) false else {
-                AppState.autoOpen = next
-                true
-            }
-        }
+        changeValue(AppState::autoOpen, next, SettingsEffect.SAVE)
     }
     override fun setAutoBoot(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.autoBoot == next) false else {
-                AppState.autoBoot = next
-                true
-            }
-        }
+        changeValue(AppState::autoBoot, next, SettingsEffect.SAVE)
     }
     override fun setAutoUpd(value: Boolean) {
         val next = value
-        change(SettingsEffect.SUBSCRIPTIONS) {
-            if (AppState.autoUpd == next) false else {
-                AppState.autoUpd = next
-                true
-            }
-        }
+        changeValue(AppState::autoUpd, next, SettingsEffect.SUBSCRIPTIONS)
     }
     override fun setMonitor(value: Boolean) {
         val next = value
-        change(SettingsEffect.MONITOR) {
-            if (AppState.monitor == next) false else {
-                AppState.monitor = next
-                true
-            }
-        }
+        changeValue(AppState::monitor, next, SettingsEffect.MONITOR)
     }
     override fun setMonitorWifi(value: Boolean) {
         val next = value
-        change(SettingsEffect.MONITOR) {
-            if (AppState.monitorWifi == next) false else {
-                AppState.monitorWifi = next
-                true
-            }
-        }
+        changeValue(AppState::monitorWifi, next, SettingsEffect.MONITOR)
     }
     override fun setSchedOn(value: Boolean) {
         val next = value
-        change(SettingsEffect.SCHEDULE) {
-            if (AppState.schedOn == next) false else {
-                AppState.schedOn = next
-                true
-            }
-        }
+        changeValue(AppState::schedOn, next, SettingsEffect.SCHEDULE)
     }
     override fun setScenariosOn(value: Boolean) {
         val next = value
@@ -375,57 +321,27 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     }
     override fun setFragment(value: Boolean) {
         val next = value
-        change(SettingsEffect.RELOAD) {
-            if (AppState.fragment == next) false else {
-                AppState.fragment = next
-                true
-            }
-        }
+        changeValue(AppState::fragment, next, SettingsEffect.RELOAD)
     }
     override fun setDnsTcp(value: Boolean) {
         val next = value
-        change(SettingsEffect.RELOAD) {
-            if (AppState.dnsTcp == next) false else {
-                AppState.dnsTcp = next
-                true
-            }
-        }
+        changeValue(AppState::dnsTcp, next, SettingsEffect.RELOAD)
     }
     override fun setDnsDoh(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.dnsDoh == next) false else {
-                AppState.dnsDoh = next
-                true
-            }
-        }
+        changeValue(AppState::dnsDoh, next, SettingsEffect.SAVE)
     }
     override fun setFakeDns(value: Boolean) {
         val next = value
-        change(SettingsEffect.RELOAD) {
-            if (AppState.fakeDns == next) false else {
-                AppState.fakeDns = next
-                true
-            }
-        }
+        changeValue(AppState::fakeDns, next, SettingsEffect.RELOAD)
     }
     override fun setHaptics(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.haptics == next) false else {
-                AppState.haptics = next
-                true
-            }
-        }
+        changeValue(AppState::haptics, next, SettingsEffect.SAVE)
     }
     override fun setNotifSpeed(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.notifSpeed == next) false else {
-                AppState.notifSpeed = next
-                true
-            }
-        }
+        changeValue(AppState::notifSpeed, next, SettingsEffect.SAVE)
     }
     override fun setRootOn(value: Boolean) {
         val next = value
@@ -439,228 +355,103 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     }
     override fun setUpdAutoDefault(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.updAutoDefault == next) false else {
-                AppState.updAutoDefault = next
-                true
-            }
-        }
+        changeValue(AppState::updAutoDefault, next, SettingsEffect.SAVE)
     }
     override fun setTrafficLimitMobileOnly(value: Boolean) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.trafficLimitMobileOnly == next) false else {
-                AppState.trafficLimitMobileOnly = next
-                true
-            }
-        }
+        changeValue(AppState::trafficLimitMobileOnly, next, SettingsEffect.SAVE)
     }
     override fun setHyRestartMin(value: Int) {
         val next = HyRestart.clamp(value)
-        change(SettingsEffect.SAVE) {
-            if (AppState.hyRestartMin == next) false else {
-                AppState.hyRestartMin = next
-                true
-            }
-        }
+        changeValue(AppState::hyRestartMin, next, SettingsEffect.SAVE)
     }
     override fun setUpdMinutes(value: Int) {
         val next = value.coerceAtLeast(15)
-        change(SettingsEffect.SUBSCRIPTIONS) {
-            if (AppState.updMinutes == next) false else {
-                AppState.updMinutes = next
-                true
-            }
-        }
+        changeValue(AppState::updMinutes, next, SettingsEffect.SUBSCRIPTIONS)
     }
     override fun setMonitorMin(value: Int) {
         val next = value.coerceAtLeast(15)
-        change(SettingsEffect.MONITOR) {
-            if (AppState.monitorMin == next) false else {
-                AppState.monitorMin = next
-                true
-            }
-        }
+        changeValue(AppState::monitorMin, next, SettingsEffect.MONITOR)
     }
     override fun setSchedFrom(value: Int) {
         val next = value.takeIf { it in 0..1439 } ?: return
-        change(SettingsEffect.SCHEDULE) {
-            if (AppState.schedFrom == next) false else {
-                AppState.schedFrom = next
-                true
-            }
-        }
+        changeValue(AppState::schedFrom, next, SettingsEffect.SCHEDULE)
     }
     override fun setSchedTo(value: Int) {
         val next = value.takeIf { it in 0..1439 } ?: return
-        change(SettingsEffect.SCHEDULE) {
-            if (AppState.schedTo == next) false else {
-                AppState.schedTo = next
-                true
-            }
-        }
+        changeValue(AppState::schedTo, next, SettingsEffect.SCHEDULE)
     }
     override fun setTransport(value: Int) {
         val next = value.takeIf { it in 0..2 } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.transport == next) false else {
-                AppState.transport = next
-                true
-            }
-        }
+        changeValue(AppState::transport, next, SettingsEffect.SAVE)
     }
     override fun setMtu(value: Int) {
         val next = value.takeIf(TunParams::valid) ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.mtu == next) false else {
-                AppState.mtu = next
-                true
-            }
-        }
+        changeValue(AppState::mtu, next, SettingsEffect.SAVE)
     }
     override fun setPingMode(value: Int) {
         val next = value.takeIf { it in 0..3 } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.pingMode == next) false else {
-                AppState.pingMode = next
-                true
-            }
-        }
+        changeValue(AppState::pingMode, next, SettingsEffect.SAVE)
     }
     override fun setPingThreads(value: Int) {
         val next = value.takeIf { it in listOf(0, 1, 4, 8, 16) } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.pingThreads == next) false else {
-                AppState.pingThreads = next
-                true
-            }
-        }
+        changeValue(AppState::pingThreads, next, SettingsEffect.SAVE)
     }
     override fun setDnsPreset(value: Int) {
         val next = value.takeIf { it in 0..4 } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.dnsPreset == next) false else {
-                AppState.dnsPreset = next
-                true
-            }
-        }
+        changeValue(AppState::dnsPreset, next, SettingsEffect.SAVE)
     }
     override fun setDnsQuery(value: Int) {
         val next = value.takeIf { it in 0..2 } ?: return
-        change(SettingsEffect.RELOAD) {
-            if (AppState.dnsQuery == next) false else {
-                AppState.dnsQuery = next
-                true
-            }
-        }
+        changeValue(AppState::dnsQuery, next, SettingsEffect.RELOAD)
     }
     override fun setTheme(value: Int) {
         val next = value.takeIf { it in 0..2 } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.theme == next) false else {
-                AppState.theme = next
-                true
-            }
-        }
+        changeValue(AppState::theme, next, SettingsEffect.SAVE)
     }
     override fun setTrafficLimitGb(value: Int) {
         val next = value.coerceAtLeast(0)
-        change(SettingsEffect.SAVE) {
-            if (AppState.trafficLimitGb == next) false else {
-                AppState.trafficLimitGb = next
-                true
-            }
-        }
+        changeValue(AppState::trafficLimitGb, next, SettingsEffect.SAVE)
     }
     override fun setMemLimit(value: Int) {
         val next = value.takeIf { it in MemLimit.CHOICES.indices } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.memLimit == next) false else {
-                AppState.memLimit = next
-                true
-            }
-        }
+        changeValue(AppState::memLimit, next, SettingsEffect.SAVE)
     }
     override fun setFragLength(value: String) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.fragLength == next) false else {
-                AppState.fragLength = next
-                true
-            }
-        }
+        changeValue(AppState::fragLength, next, SettingsEffect.SAVE)
     }
     override fun setFragInterval(value: String) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.fragInterval == next) false else {
-                AppState.fragInterval = next
-                true
-            }
-        }
+        changeValue(AppState::fragInterval, next, SettingsEffect.SAVE)
     }
     override fun setFingerprint(value: String) {
         val next = value.takeIf { it.isEmpty() || it in FragmentParams.FINGERPRINTS } ?: return
-        change(SettingsEffect.RELOAD) {
-            if (AppState.fingerprint == next) false else {
-                AppState.fingerprint = next
-                true
-            }
-        }
+        changeValue(AppState::fingerprint, next, SettingsEffect.RELOAD)
     }
     override fun setPingUrl(value: String) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.pingUrl == next) false else {
-                AppState.pingUrl = next
-                true
-            }
-        }
+        changeValue(AppState::pingUrl, next, SettingsEffect.SAVE)
     }
     override fun setDnsCustom(value: String) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.dnsCustom == next) false else {
-                AppState.dnsCustom = next
-                true
-            }
-        }
+        changeValue(AppState::dnsCustom, next, SettingsEffect.SAVE)
     }
     override fun setLang(value: String) {
         val next = value.takeIf { it in listOf("auto", "ru", "en") } ?: return
-        change(SettingsEffect.SAVE) {
-            if (AppState.lang == next) false else {
-                AppState.lang = next
-                true
-            }
-        }
+        changeValue(AppState::lang, next, SettingsEffect.SAVE)
     }
     override fun setUpdateUrl(value: String) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.updateUrl == next) false else {
-                AppState.updateUrl = next
-                true
-            }
-        }
+        changeValue(AppState::updateUrl, next, SettingsEffect.SAVE)
     }
     override fun setSpeedUrl(value: String) {
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.speedUrl == next) false else {
-                AppState.speedUrl = next
-                true
-            }
-        }
+        changeValue(AppState::speedUrl, next, SettingsEffect.SAVE)
     }
     override fun setXrayLog(value: String) {
         val next = value.takeIf { it in XrayLog.LEVELS } ?: return
-        change(SettingsEffect.RELOAD) {
-            if (AppState.xrayLog == next) false else {
-                AppState.xrayLog = next
-                true
-            }
-        }
+        changeValue(AppState::xrayLog, next, SettingsEffect.RELOAD)
     }
     override fun resetFragment() {
         change(SettingsEffect.RELOAD) {
