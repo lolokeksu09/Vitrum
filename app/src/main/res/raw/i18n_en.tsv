@@ -1336,3 +1336,6 @@ S	Рейтинг серверов будет рассчитываться зан
 S	Авто-серверы: замер HEAD для всего списка	Auto servers: HEAD measurement for the entire list
 S	Если в списке есть авто-серверы, для сопоставимости используется HEAD для всего списка.	When auto servers are present, HEAD is used for the entire list to keep results comparable.
 S	конфигурация авто-сервера не найдена	Auto server configuration not found
+S	Останавливаю замер…	Stopping measurement…
+S	Замер отменён	Measurement cancelled
+S	Замер завершён	Measurement finished

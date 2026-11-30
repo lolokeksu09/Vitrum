@@ -68,6 +68,8 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
             finally { if (request == trafficRequest) repository.setTrafficBusy(false) }
         }
     }
+    val probeTasks = Pinger.taskState
+    fun cancelProbe(id: Long) { Pinger.cancelTask(id) }
     fun speedAll(url: String, candidates: List<Server>) = repository.speedAll(url, candidates)
     fun clearLog() = repository.clearLog()
     fun clearTraffic() = repository.clearTraffic()
@@ -97,6 +99,8 @@ internal class GameViewModel(private val repository: GameRepository) : ViewModel
     val state = repository.snapshots.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
     fun setMode(enabled: Boolean) = repository.setMode(enabled)
     fun setTarget(target: String) = repository.setTarget(target)
+    val probeTasks = Pinger.taskState
+    fun cancelProbe(id: Long) { Pinger.cancelTask(id) }
     fun test() = repository.test()
     fun addGames(packages: List<String>) = repository.addGames(packages)
     fun setAppMode(mode: Int) = repository.setAppMode(mode)

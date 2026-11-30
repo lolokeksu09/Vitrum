@@ -42,6 +42,7 @@ import android.net.Uri
 internal fun MainActivity.ServersTab() {
     val model = serverCatalogViewModel
     val ui by model.state.collectAsStateWithLifecycle()
+    val probeTasks by model.probeTasks.collectAsStateWithLifecycle()
     val internetAvailable = ui.internetAvailable
     var confirmDel by remember { mutableStateOf<Sub?>(null) }
     var infoSub by remember { mutableStateOf<Sub?>(null) }
@@ -75,9 +76,7 @@ internal fun MainActivity.ServersTab() {
             if (ui.subBusy > 0) {
                 RayInlineNotice(I18n.tr("Обновление подписок…"), Modifier.padding(top = 8.dp))
             }
-            if (ui.pingBusy) {
-                RayInlineNotice(I18n.tr("Измерение задержки серверов…"), Modifier.padding(top = 8.dp))
-            }
+            ProbeTaskNotice(probeTasks, setOf(ProbeKind.TCP, ProbeKind.ICMP, ProbeKind.HEAD, ProbeKind.VPN, ProbeKind.QUICK, ProbeKind.MONITOR), model::cancelProbe)
             if (ui.connected && !ui.routeBusy) {
                 RayInlineNotice(
                     I18n.tr("Нажмите на другой сервер для переключения без отключения VPN."),

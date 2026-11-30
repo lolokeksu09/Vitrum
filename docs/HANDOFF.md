@@ -64,7 +64,7 @@ The Lite workflow must not automatically create or overwrite the already publish
 - Historical plans and intermediate release notes are retained. Their historical status is stated in the documents; deletion is not required.
 - Subscription error messages must not include untrusted response body snippets, URLs or raw exception messages. Regression checks live in `SubscriptionErrorTextTest.kt`; this change is part of the 2.1.2 release candidate.
 
-- Post-2.1.4 modernization approved: see ROADMAP. Patch 1 introduces shared isolated server probe runtime and removes JSON exclusion from game and speed tests. Exact PR checks and physical acceptance pending.
+- Post-2.1.4 modernization approved: see ROADMAP. Patch 1 merged #194 as f19b8f1c8fe2da93c05b8e54b22c4f57ab3d0627; 499 tests, 494 passed, 5 skipped, startup PASS. Physical acceptance pending. Patch 2 adds owned probe tasks, cooperative cancellation, progress, bounded transient history and DNS. Checks pending.
 
 ## Verification limits
 
