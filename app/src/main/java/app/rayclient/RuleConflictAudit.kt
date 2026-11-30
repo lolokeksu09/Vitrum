@@ -4,6 +4,7 @@ package app.rayclient
 internal object RuleConflictAudit {
     const val MAX_RULES = 256
     const val MAX_TOKENS = 64
+    const val MAX_COMPARISONS = 100_000
     data class Conflict(val earlier: Int, val later: Int)
     data class Result(val conflicts: List<Conflict>, val limited: Boolean)
     private data class Net(val bytes: ByteArray, val prefix: Int)
@@ -17,13 +18,17 @@ internal object RuleConflictAudit {
             }
         }
         val conflicts = mutableListOf<Conflict>()
+        var comparisons = 0
         for (later in tokens.indices) {
             if (tokens[later].isEmpty()) continue
             val r = rules[later]
             for (earlier in 0 until later) {
                 val e = rules[earlier]
                 if (e.kind != r.kind || e.action == r.action || tokens[earlier].isEmpty()) continue
-                if (tokens[earlier].any { a -> tokens[later].any { b -> overlaps(r.kind, a, b) } }) {
+                if (tokens[earlier].any { a -> tokens[later].any { b ->
+                    if (++comparisons > MAX_COMPARISONS) return Result(conflicts, true)
+                    overlaps(r.kind, a, b)
+                } }) {
                     conflicts += Conflict(earlier, later)
                     break
                 }
