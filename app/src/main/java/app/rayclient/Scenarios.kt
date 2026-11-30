@@ -141,7 +141,7 @@ object Scenarios {
         val s = if (trustApplies(cls, ssid, AppState.trustedSsids, open)) base.copy(vpn = 2) else base
         val p = plan(s, AppState.activeProfile, AppState.profiles.map { it.id }.toSet(), AppState.subProfile() != null,
             RayVpnService.connected, RayVpnService.busy, RayVpnService.blocked, AppState.selectedId != null, VpnService.prepare(ctx) == null)
-        p.activateProfile?.let { AppState.activateProfile(it); if (RayVpnService.connected) RayVpnService.requestReload() }
+        p.activateProfile?.let { if (AppState.activateProfile(it) && RayVpnService.connected) RayVpnService.requestReload() }
         AppState.scenarioKs = p.killSwitch
         val environment = environment(cls, ssid, open)
         // Choose the policy server before a scenario starts the VPN, so only one Xray launch is needed.

@@ -38,6 +38,7 @@ internal class RoutingViewModel(private val repository: RoutingRepository) : Vie
                 else when (repository.commitRule(current.target, rule)) {
                     RuleCommit.APPLIED -> editor.value = null
                     RuleCommit.STALE -> editor.value = current.copy(error = "Профиль недоступен")
+                    RuleCommit.SAVE_FAILED -> editor.value = current.copy(error = "Не удалось сохранить профиль: изменения отменены")
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (editor.value?.target === current.target) editor.value = current.copy(error = "Профиль недоступен") }
