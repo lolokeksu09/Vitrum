@@ -59,16 +59,19 @@ class Tunnel(private val c: Connector, private val host: String, private val por
         val t0 = System.nanoTime()
         return try {
             val cn = c.open(timeout)
+            // Own the socket even before handshake completes.
+            conn = cn
             cn.output.write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\n\r\n".toByteArray()); cn.output.flush()
             val r = cn.input.bufferedReader()
-            val status = r.readLine()
-            if (status == null) { cn.close(); note = "сервер закрыл соединение"; -1 }
+            val http = BoundedNetworkInput.HttpReader(r, BoundedNetworkInput.deadline(t0, timeout))
+            val status = http.line()
+            if (status == null) { close(); note = "сервер закрыл соединение"; -1 }
             else {
-                while (true) { val l = r.readLine() ?: break; if (l.isEmpty()) break }
-                if (!status.contains(" 200")) { cn.close(); note = "сервер ответил: ${status.take(40)}"; -1 }
+                http.skipHeaders()
+                if (SpeedTest.statusCode(status) != 200) { close(); note = "сервер ответил: ${status.take(40)}"; -1 }
                 else { conn = cn; rd = r; connectMs = ((System.nanoTime() - t0) / 1_000_000).toInt(); connectMs }
             }
-        } catch (e: Exception) { note = "локальный прокси недоступен или таймаут"; -1 }
+        } catch (e: Exception) { close(); note = "локальный прокси недоступен или таймаут"; -1 }
     }
 
     /** Один замер в мс или -1 (потеря). */
@@ -77,9 +80,10 @@ class Tunnel(private val c: Connector, private val host: String, private val por
         val t0 = System.nanoTime()
         return try {
             cn.output.write("HEAD $path HTTP/1.1\r\nHost: $host\r\nConnection: keep-alive\r\nUser-Agent: RayClient\r\n\r\n".toByteArray()); cn.output.flush()
-            val line = r.readLine()
+            val http = BoundedNetworkInput.HttpReader(r, BoundedNetworkInput.deadline(t0, timeout))
+            val line = http.line()
             if (line == null || !line.startsWith("HTTP/")) { note = "туннель закрыт"; close(); -1 }
-            else { while (true) { val l = r.readLine() ?: break; if (l.isEmpty()) break }; ((System.nanoTime() - t0) / 1_000_000).toInt() }
+            else { http.skipHeaders(); ((System.nanoTime() - t0) / 1_000_000).toInt() }
         } catch (e: Exception) { note = "таймаут"; close(); -1 }
     }
 
@@ -87,19 +91,25 @@ class Tunnel(private val c: Connector, private val host: String, private val por
 }
 
 object Series_ {
-    fun run(connector: Connector, t: Target, n: Int, timeout: Int = 3000, gapMs: Long = 150): Series {
+    fun run(connector: Connector, t: Target, n: Int, timeout: Int = 3000, gapMs: Long = 150,
+            allowed: () -> Boolean = { true }): Series {
+        if (!allowed()) return Series(-1, emptyList(), "Отменено")
         val tun = Tunnel(connector, t.host, t.port, t.path, timeout)
-        val c0 = tun.open()
-        if (c0 < 0) return Series(-1, List(n) { -1 }, tun.note)
         val rtts = ArrayList<Int>()
         try {
-            tun.ping()                                       // прогрев: первый запрос включает установку соединения сервера с целью, его не считаем
+            val c0 = tun.open()
+            if (!allowed()) return Series(c0, emptyList(), "Отменено")
+            if (c0 < 0) return Series(-1, List(n) { -1 }, tun.note)
+            tun.ping()
             for (i in 0 until n) {
+                if (!allowed()) return Series(c0, rtts, "Отменено")
                 val r = tun.ping()
-                if (r < 0 && tun.open() >= 0) tun.ping()     // туннель порвался: переоткрываем и прогреваем для следующего замера
-                rtts += r; Thread.sleep(gapMs)
+                if (!allowed()) return Series(c0, rtts, "Отменено")
+                if (r < 0 && tun.open() >= 0 && allowed()) tun.ping()
+                rtts += r
+                if (allowed()) Thread.sleep(gapMs)
             }
+            return Series(c0, rtts, if (allowed()) tun.note else "Отменено")
         } finally { tun.close() }
-        return Series(c0, rtts, tun.note)
     }
 }

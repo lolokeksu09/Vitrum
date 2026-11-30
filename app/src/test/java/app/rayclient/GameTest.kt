@@ -6,6 +6,39 @@ import org.junit.Test
 import java.io.File
 
 class GameTest {
+    @Test fun failedHandshakeClosesConnection() {
+        var closed = 0
+        val cn = object : Conn {
+            override val input = java.io.ByteArrayInputStream(ByteArray(0))
+            override val output = object : java.io.OutputStream() {
+                override fun write(b: Int) { throw java.io.IOException("write failure") }
+            }
+            override fun close() { closed++ }
+        }
+        val tunnel = Tunnel({ cn }, "example.org", 80, "/")
+        assertEquals(-1, tunnel.open())
+        assertEquals(1, closed)
+        tunnel.close()
+        assertEquals(1, closed)
+    }
+
+    @Test fun truncatedHandshakeIsRejectedAndClosed() {
+        var closed = 0
+        val cn = object : Conn {
+            override val input = java.io.ByteArrayInputStream("HTTP/1.1 200 OK\r\nX: incomplete\r\n".toByteArray())
+            override val output = java.io.ByteArrayOutputStream()
+            override fun close() { closed++ }
+        }
+        assertEquals(-1, Tunnel({ cn }, "example.org", 80, "/").open())
+        assertEquals(1, closed)
+    }
+
+    @Test fun cancelledSeriesDoesNotOpenConnection() {
+        val result = Series_.run({ error("must not connect") }, Target("example.org", 80, "/"), 12, allowed = { false })
+        assertTrue(result.rtts.isEmpty())
+        assertEquals("Отменено", result.note)
+    }
+
     @Test fun statsMath() {
         val l = GameStats.live(listOf(50, 60, 50, -1, 70))
         assertEquals(58, l.avg); assertEquals(20, l.loss); assertEquals(70, l.last)

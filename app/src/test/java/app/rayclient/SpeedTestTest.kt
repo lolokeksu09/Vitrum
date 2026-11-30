@@ -31,7 +31,13 @@ class SpeedTestTest {
 
     @Test fun stopsAtMaxBytes() {
         val r = SpeedTest.measure({ FakeConn(reply("200 OK", ByteArray(500_000))) }, "http://example.com/x", maxBytes = 100_000)
-        assertTrue(r.ok); assertTrue("прочитано не больше чем лимит плюс один блок", r.bytes in 100_000..100_000 + 64 * 1024)
+        assertTrue(r.ok); assertEquals(100_000L, r.bytes)
+    }
+
+    @Test fun cancelledSpeedDoesNotOpenConnection() {
+        val result = SpeedTest.measure({ error("must not connect") }, "http://example.com/x", allowed = { false })
+        assertFalse(result.ok)
+        assertEquals(0L, result.bytes)
     }
 
     @Test fun errorsHaveReadableNotes() {
