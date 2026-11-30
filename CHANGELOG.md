@@ -1,8 +1,14 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.3 — modernization candidate (unreleased)
+## Vitrum 2.1.4 — auto-server latency fix (release candidate)
 
-Prepared changes: release integrity, secure persistence, VPN process lifecycle, MVVM, bounded probes/storage, Graphite/Emerald UI and four primary destinations. Experimental Rust JNI remains Clone-only. See [candidate scope and acceptance gates](docs/releases/v2.1.3.md). No official APK has been published for this version; stable remains 2.1.1.
+- Measure JSON subscription auto-servers through their sanitized Xray balancers rather than silently skipping them.
+- Use comparable HTTP HEAD measurements for mixed catalogs when TCP/ICMP is selected; keep HEAD VPN mode unchanged. Limit parallel auto probes to two and clean temporary configurations.
+- Regression checks and Android 13 startup passed on PR #190. Physical measurement acceptance is pending. GeoIP rejection remains a separate issue; the validation is unchanged.
+
+## Vitrum 2.1.3 — modernization (signed pre-release)
+
+Prepared changes: release integrity, secure persistence, VPN process lifecycle, MVVM, bounded probes/storage, Graphite/Emerald UI and four primary destinations. Experimental Rust JNI remains Clone-only. See [candidate scope and acceptance gates](docs/releases/v2.1.3.md). [Published author-signed APK](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.3); stable remains 2.1.1.
 
 ## Vitrum 2.1.2 — subscription privacy maintenance (signed pre-release)
 
