@@ -97,12 +97,13 @@ internal fun MainActivity.ServersTab() {
                 Segmented(listOf("Все", "Обычные серверы", "Авто-серверы").map(I18n::tr), ui.filters.type.ordinal,
                     Modifier.padding(top = 6.dp)) { model.selectType(CatalogType.entries[it]) }
             }
-            if (comparison.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ showComparison = true }, Modifier.weight(1f).heightIn(min = 48.dp)) {
+            if (comparison.isNotEmpty()) AdaptiveActionPair(
+                modifier = Modifier.padding(top = 6.dp),
+                first = { FilledTonalButton({ showComparison = true }, it.heightIn(min = 48.dp)) {
                     Text(I18n.tr("Сравнение серверов") + " · " + comparison.size + "/" + CatalogComparison.LIMIT)
-                }
-                TextButton({ model.clearComparison() }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
-            }
+                } },
+                second = { TextButton({ model.clearComparison() }, it.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) } }
+            )
             FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (countries.size >= 2) {
                     var countryMenu by remember { mutableStateOf(false) }
@@ -359,6 +360,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
     val shape = MaterialTheme.shapes.medium
     val scheme = MaterialTheme.colorScheme
     val ping = row.ping
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     Box(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
             .background(if (selected) scheme.secondaryContainer else Color.Transparent)
@@ -382,7 +384,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
             Column(Modifier.weight(1f)) {
                 Text(nm, style = MaterialTheme.typography.titleSmall,
                     color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (largeText) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 val desc = remember(s.link) { Links.serverDescription(s.link) }
                 if (desc != null) Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (showSubscription && !subscriptionName.isNullOrBlank()) Text(
@@ -394,7 +396,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(protocols, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant)
+                    color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
                 if (row.sampleCount >= 3) {
                     Text(I18n.tr("${(row.uptime * 100).roundToInt()}% за сутки" +
                         (if (row.medianMs > 0 && ping == null) " · ${row.medianMs} мс" else "")),
@@ -412,7 +414,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                         Modifier.padding(top = 4.dp),
                         color = pingColor,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        maxLines = 1,
+                        maxLines = if (largeText) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -452,10 +454,10 @@ internal fun MainActivity.AddDialog(onClose: () -> Unit) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Название, если нужно")) })
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 6, label = { Text(I18n.tr("Ссылка")) })
                 TextButton({ text = clipboardText() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Взять из буфера")) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton({ onClose(); scanCamera() }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("QR камерой")) }
-                    FilledTonalButton({ onClose(); scanImage() }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("QR из фото")) }
-                }
+                AdaptiveActionPair(
+                    first = { FilledTonalButton({ onClose(); scanCamera() }, it.heightIn(min = 48.dp)) { Text(I18n.tr("QR камерой")) } },
+                    second = { FilledTonalButton({ onClose(); scanImage() }, it.heightIn(min = 48.dp)) { Text(I18n.tr("QR из фото")) } }
+                )
             }
         },
         confirmButton = { TextButton({ serverCatalogViewModel.addInput(text, name); onClose() }, modifier = Modifier.heightIn(min = 48.dp), enabled = text.isNotBlank()) { Text(I18n.tr("Добавить")) } },

@@ -1,0 +1,7 @@
+# Post-2.1.4 UX — first adaptive delivery
+
+Independent draft for patch 6, based on the last integrated main. Integration waits for patch 5. No VPN, storage, signing, TV or Lite changes. Preserve Graphite/Emerald, Manrope, logo and four destinations.
+
+Home and catalog: use equal-width action pairs where space allows, stack below 300dp available content width or at font scale 1.3 and above. Apply to secondary Home actions, welcome/import QR actions and comparison actions. Allow catalog name and measured status to wrap at larger scales.
+
+Acceptance pending: capture real Home and catalog screens at narrow and standard widths, light/dark, RU/EN, font scales 1.0/1.5/2.0; verify focus order, TalkBack, 48dp touch targets, QR/import, comparison, selected row, error and empty states. JVM breakpoint policy tests alone do not prove layout or accessibility. Existing startup smoke does not cover every interaction.

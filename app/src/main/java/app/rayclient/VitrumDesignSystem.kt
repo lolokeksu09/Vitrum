@@ -35,3 +35,8 @@ internal object RootTabs {
         if (state.servers) state.copy(servers = false)
         else state.copy(tab = HOME)
 }
+
+/** Use actual available width, not the device's nominal screen width. */
+internal object VitrumAdaptiveLayout {
+    fun stackActions(widthDp: Float, fontScale: Float): Boolean = widthDp < 300f || fontScale >= 1.3f
+}

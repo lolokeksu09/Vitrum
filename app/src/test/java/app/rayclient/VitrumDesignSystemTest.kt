@@ -30,6 +30,13 @@ class VitrumDesignSystemTest {
             assertContrast(LIGHT_ON_ACCENT, LIGHT_ACCENT)
         }
     }
+    @Test fun actionPairsStackForNarrowWidthOrLargeFonts() {
+        assertFalse(VitrumAdaptiveLayout.stackActions(320f, 1f))
+        assertTrue(VitrumAdaptiveLayout.stackActions(280f, 1f))
+        assertTrue(VitrumAdaptiveLayout.stackActions(360f, 1.5f))
+        assertTrue(VitrumAdaptiveLayout.stackActions(600f, 2f))
+        assertFalse(VitrumAdaptiveLayout.stackActions(300f, 1.29f))
+    }
     @Test fun legacyIndicesAndFourDestinationsRemainStable() {
         assertEquals(listOf(0, 2, 3, 1), RootTabs.order)
         assertEquals(1, RootTabs.SETTINGS)

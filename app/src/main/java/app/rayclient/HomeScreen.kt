@@ -215,7 +215,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     Modifier.padding(top = 5.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    color = if (err || blocked) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (err || blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 ui.elapsedSeconds?.let { sec ->
                     Text(
@@ -391,27 +391,16 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         Panel(Modifier.padding(bottom = 10.dp)) {
             SwitchRow("Kill switch", "", source.killSwitch) { model.toggleKillSwitch() }
             HorizontalDivider(color = Tone.divider)
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (connected) {
-                    QuickAction(
-                        Modifier.weight(1f),
-                        "Мой IP",
-                        enabled = !busy && !switching && !ui.ipBusy,
-                        onClick = model::checkIp
-                    )
-                } else {
-                    QuickAction(
-                        Modifier.weight(1f),
-                        "Авто-выбор",
-                        enabled = connection.idle && source.hasServers,
-                        onClick = quick
-                    )
-                }
-                QuickAction(Modifier.weight(1f), "Журнал", onClick = model::showJournal)
-            }
+            AdaptiveActionPair(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                first = { actionModifier ->
+                    if (connected) QuickAction(actionModifier, "Мой IP",
+                        enabled = !busy && !switching && !ui.ipBusy, onClick = model::checkIp)
+                    else QuickAction(actionModifier, "Авто-выбор",
+                        enabled = connection.idle && source.hasServers, onClick = quick)
+                },
+                second = { QuickAction(it, "Журнал", onClick = model::showJournal) }
+            )
             if (connected && source.myIp.isNotBlank()) Text(source.myIp, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center)
             HorizontalDivider(color = Tone.divider)
             Row(
@@ -449,10 +438,11 @@ internal fun MainActivity.WelcomePanel() = Panel(Modifier.padding(bottom = 6.dp)
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button({ val t = clipboardText(); if (t.isBlank()) AppState.message = I18n.tr("В буфере обмена пусто") else serverCatalogViewModel.addInput(t) },
             Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("Вставить из буфера")) }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ scanCamera() }, Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("QR камерой")) }
-            FilledTonalButton({ scanImage() }, Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("QR из фото")) }
-        }
+        AdaptiveActionPair(
+            modifier = Modifier.padding(top = 8.dp),
+            first = { FilledTonalButton({ scanCamera() }, it.heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("QR камерой")) } },
+            second = { FilledTonalButton({ scanImage() }, it.heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text(I18n.tr("QR из фото")) } }
+        )
         TextButton({ AppState.showAdd = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Ввести самому")) }
     }
 }
