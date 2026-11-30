@@ -84,4 +84,8 @@ This handoff describes the GitHub repository and its configuration. It does not 
 
 ## Refactoring 2.1.6 candidate checkpoint
 
-R1 #201 and R2 #202 merged. R3–R7 #203–#207 included in combined release preparation, with their exact source commits retained. Combined CI and publication are pending. VersionCode 291; official APK remains C JNI, ARM64, package app.rayclient. Current published pre-release stays 2.1.5; stable 2.1.1. See ROADMAP and release notes for open acceptance; no physical device verification or performance improvement claimed.
+R1 #201 and R2 #202 merged. R3–R7 #203–#207 included in combined release preparation, with their exact source commits retained. Combined PR #208 merged at `91b3791e6e30f977445e0496b4c7dc105dc0d831`; main CI 46402233817 passed on retry. VersionCode 291; official APK remains C JNI, ARM64, package app.rayclient. [2.1.6](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.6) signed pre-release published by run 46404913388; APK SHA-256 `1c80f8b5cd9d56b324bc3b268dc54a511009618366eca5ae3386c635714ea61a`. Stable remains 2.1.1. See ROADMAP and release notes for open acceptance; no physical device verification or performance improvement claimed.
+
+## Rust integration follow-up
+
+See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up branch adds bounded retired-child reaping and actual ARM64/kernel page-size instrumentation guards. CI and physical acceptance pending; production remains C JNI.
