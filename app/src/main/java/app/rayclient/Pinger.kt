@@ -231,7 +231,9 @@ class SubWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         AppState.init(applicationContext)
         if (!AppState.autoUpd || AppState.frozen) return Result.success()
-        AppState.subs.toList().forEach { if (!isStopped && AppState.autoUpd && !AppState.frozen) AppState.fetchSub(it) }
+        AppState.subs.toList().forEach { sub ->
+            AppState.refreshPeriodic(sub) { !isStopped && AppState.autoUpd && !AppState.frozen }
+        }
         return Result.success()
     }
 }

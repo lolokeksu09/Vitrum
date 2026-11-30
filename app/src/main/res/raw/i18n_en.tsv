@@ -1383,3 +1383,5 @@ S	Не удалось подтвердить сохранение. Переза�
 S	Не удалось сохранить каталог: данные не изменены	Could not save the catalog: data unchanged
 S	Не удалось выполнить операцию каталога	Could not complete the catalog operation
 S	Слишком много операций каталога. Повторите позже.	Too many catalog operations. Try again later.
+S	Не удалось выполнить обновление подписки	Could not refresh the subscription
+S	Очередь обновления подписок заполнена. Повторите позже.	Subscription refresh queue is full. Try again later.
