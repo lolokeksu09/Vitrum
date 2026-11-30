@@ -72,3 +72,7 @@ For the current public release and repository state, use [HANDOFF.md](HANDOFF.md
 ### State persistence and bounded geodata index
 
 `AppStatePersistence` owns the existing JSON codecs and snapshot preparation. `AppState` remains the compatibility facade for Compose and legacy service callers. `GeoTags` reads protobuf tag envelopes via a bounded file page buffer, caches at most four indexes, and does not treat an incomplete index as authoritative. `ShieldViewModel` owns cancellable DNS configuration inspection; IO is delegated to its repository. No storage migration or native backend switch.
+
+### Routing request state boundary (R2 candidate)
+
+`RoutingConfigSnapshot` captures the current Compose values in a read snapshot before local geodata/whitelist/ASN resolution. A pure mapping builds `RoutingOptions` and advisory dropped-tag information. Route preview uses the same captured app mode and application set. This does not make all independent state mutations atomic or guarantee that a request is still current when applied. `RoutingProfileDraft` centralizes editable profile capture and retains unchanged object identity without changing stored keys, rule order or stale-editor reference identity. Global AppState remains a compatibility facade; further ownership migration and runtime acceptance are pending.
