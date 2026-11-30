@@ -1410,3 +1410,12 @@ S	Рекомендован для текущей HTTP-цели	Recommended for t
 S	Успешные ответы: {0}/{1}	Successful responses: {0}/{1}
 S	Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут.	HTTP assessment, not game UDP ping. Recommendation valid for up to five minutes.
 S	Рекомендация устарела, повторите тест	Recommendation expired; run the test again
+
+S	Истекло время ожидания HTTP-ответа	HTTP response timed out
+S	Соединение закрыто до HTTP-ответа	Connection closed before HTTP response
+S	Получен ошибочный HTTP-ответ	HTTP error response received
+S	Наблюдения различаются, причина не установлена	Observations differ; cause is unknown
+S	Ручная проверка и Smart Failover	Manual check and Smart Failover
+S	Ручная проверка	Manual check
+S	Последняя проверка: {0} мс	Last check: {0} ms
+S	HTTP-наблюдения не определяют точную причину сбоя и не доказывают отсутствие утечек.	HTTP observations cannot determine the exact cause of failure or prove absence of leaks.
