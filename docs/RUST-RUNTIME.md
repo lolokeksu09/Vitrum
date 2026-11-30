@@ -36,3 +36,9 @@ Candidate polling also reaps exited retired children without waiting for another
 6. Promote Rust to default only after candidate acceptance. Remove obsolete C process implementation only in a subsequent independently verified change; keep the small JNI argument bridge until a separate reviewed JNI migration is justified. No change to Xray-core, TV or Lite.
 
 The first patch does not change the production backend, APK signing, TUN/DNS/routing semantics, or public release tags. No physical acceptance is claimed.
+
+## Optimized qualification follow-up
+
+PR #209 merged as `f9bbaba2af50dc1c7de831ff08ead30732a6c7be`; Rust CI 46407692433 passed (12 host tests and ARM64 packaging), alongside PR and Android startup checks. The maintainer reports that the Rust Clone works on their physical device. This is a positive manual smoke result, not a recorded 4/16 KiB, TUN/failover or performance matrix; exact device observations and page size were not supplied.
+
+The next patch adds `-PvitrumRustOptimizedClone=true` together with `-PvitrumRustCandidate=true` to build a non-debuggable, R8-minified and resource-shrunk Clone. The candidate retains the Clone package and test signing, not the author-signed release identity. CI uploads the ordinary instrumented Clone before the optimized build, then checks the optimized APK's package/signature, native libraries, WorkDatabase constructor and non-debuggable flag, and publishes a separate artifact with SHA-256. JNI native entry points are explicitly kept under R8. These checks do not establish runtime behavior on the optimized APK; device qualification and the production signing/backend switch remain open. Do not uninstall or clear the main application to test the Clone; if its test certificate differs from a previously installed Clone, back up the Clone before any replacement.

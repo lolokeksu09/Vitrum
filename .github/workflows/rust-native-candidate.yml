@@ -5,7 +5,11 @@ on:
       - 'native/vitrum-process/**'
       - 'tools/build-rust-candidate.sh'
       - 'tools/verify-rust-apk.py'
+      - 'tools/verify-clone-apk.sh'
+      - 'tools/verify-clone-shortcuts.py'
       - 'app/build.gradle.kts'
+      - 'app/proguard-rules.pro'
+      - 'tools/check-workdatabase-r8.py'
       - 'app/src/main/java/app/rayclient/Native.kt'
       - 'app/src/main/java/app/rayclient/RustNativeCandidate.kt'
       - 'app/src/androidTest/java/app/rayclient/RustNativeCandidateTest.kt'
@@ -16,7 +20,7 @@ permissions:
 jobs:
   host-and-arm64:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Install pinned Rust toolchain
@@ -53,6 +57,7 @@ jobs:
         run: ./gradlew :app:assembleClone :app:assembleCloneAndroidTest -PvitrumRustCandidate=true --no-daemon --build-cache --console=plain
       - name: Verify packaged candidate
         run: |
+          python3 tools/verify-clone-shortcuts.py --self-test
           bash tools/verify-clone-apk.sh app/build/outputs/apk/clone/app-clone.apk
           python3 tools/verify-rust-apk.py candidate app/build/outputs/apk/clone/app-clone.apk
       - uses: actions/upload-artifact@v7
@@ -66,4 +71,27 @@ jobs:
         with:
           name: Vitrum-Rust-ARM64-candidate
           path: app/build/rust-candidate/jniLibs/arm64-v8a/*
+          if-no-files-found: error
+      - name: Build optimized Rust Clone with release-equivalent shrinking
+        run: ./gradlew :app:assembleClone -PvitrumRustCandidate=true -PvitrumRustOptimizedClone=true --no-daemon --console=plain
+      - name: Verify optimized Rust Clone
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/clone/app-clone.apk
+          bash tools/verify-clone-apk.sh "$APK"
+          python3 tools/verify-rust-apk.py candidate "$APK"
+          python3 tools/check-workdatabase-r8.py "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$BT/aapt" dump badging "$APK" > "$RUNNER_TEMP/rust-optimized-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/rust-optimized-badging.txt"; then
+            echo "Optimized Clone must not be debuggable" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/rust-optimized"
+          cp "$APK" "$RUNNER_TEMP/rust-optimized/Vitrum-Rust-Optimized-Clone.apk"
+          (cd "$RUNNER_TEMP/rust-optimized" && sha256sum Vitrum-Rust-Optimized-Clone.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Vitrum-Rust-Optimized-Clone
+          path: ${{ runner.temp }}/rust-optimized/*
           if-no-files-found: error

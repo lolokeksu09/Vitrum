@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val rustCandidate = providers.gradleProperty("vitrumRustCandidate").orNull == "true"
+val optimizedRustClone = providers.gradleProperty("vitrumRustOptimizedClone").orNull == "true"
+require(!optimizedRustClone || rustCandidate) { "Optimized Rust Clone requires vitrumRustCandidate=true" }
+
 android {
     namespace = "app.rayclient"
     compileSdk = 37
@@ -31,7 +35,13 @@ android {
             applicationIdSuffix = ".clone"
             versionNameSuffix = "-clone"
             matchingFallbacks += listOf("debug")
-            buildConfigField("boolean", "RUST_PROCESS_RUNTIME", (providers.gradleProperty("vitrumRustCandidate").orNull == "true").toString())
+            buildConfigField("boolean", "RUST_PROCESS_RUNTIME", rustCandidate.toString())
+            if (optimizedRustClone) {
+                isDebuggable = false
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
         }
         release {
             isMinifyEnabled = true; isShrinkResources = true
@@ -40,7 +50,7 @@ android {
         }
     }
     // Candidate libraries are opt-in and never included in the official Release.
-    if (providers.gradleProperty("vitrumRustCandidate").orNull == "true") {
+    if (rustCandidate) {
         sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
     }
     buildFeatures { compose = true; buildConfig = true }
