@@ -16,7 +16,8 @@ data class EvidenceSnapshot(
     val atMs: Long,
     val serverId: String?,
     val session: Long,
-    val token: Long
+    val token: Long,
+    val symptom: ProbeSymptom = ProbeSymptom.UNKNOWN
 )
 
 object EvidencePolicy {
@@ -79,7 +80,7 @@ object ConnectionEvidence {
                     RayVpnService.since == session && AppState.selectedId == server &&
                     Pinger.probePath == path) {
                     snapshot = EvidenceSnapshot(outcome, result?.ms ?: -1,
-                        System.currentTimeMillis(), server, session, id)
+                        System.currentTimeMillis(), server, session, id, ProbeSymptom.from(result))
                 }
             }
         }, "VitrumManualProof").start()
