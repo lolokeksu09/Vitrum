@@ -216,7 +216,7 @@ object AppState {
 
     @Synchronized internal fun trySave(): Boolean {
         if (frozen || !Demo.allowsPersistence) return false
-        if (activeProfile != "sub") profiles.indexOfFirst { it.id == activeProfile }.let { if (it >= 0) profiles[it] = snapshotOf(profiles[it]) }
+        captureActiveProfile()
         val pf = AppStatePersistence.encodeProfiles(profiles.toList())
         val sealed = Vault.sealFields(mapOf(
             "servers" to AppStatePersistence.encodeServers(servers.toList()),
@@ -284,16 +284,12 @@ object AppState {
         return true
     }
 
-    fun routingOptions(): RoutingOptions {
-        val wl = if (useWhitelist) runCatching { File(ctx!!.filesDir, "whitelist.txt").readLines()
-            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") } }.getOrDefault(emptyList()) else emptyList()
-        // правила: выключенные не идут в конфигурацию, метки geoip/geosite, которых нет в базе, пропускаются (иначе Xray не запустится)
-        val known = GeoTags.load(GeoData.assetDir(ctx!!))
-        val dropped = mutableListOf<String>()
-        val active = rules.filter { it.enabled }.mapNotNull { r -> GeoTags.sanitize(r, known).also { dropped += it.dropped }.rule }
-        if (dropped.isNotEmpty()) message = "Правила: пропущены метки, которых нет в базах (${dropped.distinct().joinToString(", ")})"
-        return RoutingOptions(active, listOf("AsIs", "IPIfNonMatch", "IPOnDemand")[domainStrategy], presets.toSet(), wl, transport, exceptRu, dnsIps(), dnsDoh,
-            presetIps = AsnPrefixes.prefixes(ctx!!, presets), whitelistOn = useWhitelist, geoRu = ruGeo && GeoData.ready(ctx!!), fragment = fragment, fakeDns = fakeDns, dnsTcp = dnsTcp, dnsQuery = dnsQuery, logLevel = xrayLog, blockAds = blockAds, blockV6 = blockV6, bypassLan = bypassLan, sniff = sniff, defaultAction = defaultAction, balancerStrategy = balancerStrategy, mtu = mtu, fragLength = fragLength, fragInterval = fragInterval, fingerprint = fingerprint, game = gameMode)
+    fun routingOptions(): RoutingOptions = routingOptions(RoutingConfigSnapshot.capture())
+
+    internal fun routingOptions(input: RoutingConfigSnapshot): RoutingOptions {
+        val resolved = input.resolve(context())
+        if (resolved.dropped.isNotEmpty()) message = "Правила: пропущены метки, которых нет в базах (${resolved.dropped.joinToString(", ")})"
+        return resolved.options
     }
 
     fun context(): Context = ctx!!

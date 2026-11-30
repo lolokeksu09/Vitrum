@@ -186,7 +186,9 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
             }
         }
     }
-    override fun explain(pkg: String, target: String, port: Int?, protocol: String): RouteExplanation =
-        RouteExplain.evaluate(AppState.routingOptions(), AppState.appMode, AppState.apps.toSet(),
+    override fun explain(pkg: String, target: String, port: Int?, protocol: String): RouteExplanation {
+        val input = RoutingConfigSnapshot.capture()
+        return RouteExplain.evaluate(AppState.routingOptions(input), input.appMode, input.apps,
             pkg, app.packageName, target, port, protocol)
+    }
 }
