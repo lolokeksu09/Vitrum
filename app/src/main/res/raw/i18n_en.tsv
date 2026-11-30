@@ -1393,3 +1393,5 @@ S	Не удалось загрузить список программ	Could not
 S	Программы не найдены	No apps found
 S	Новые игры не найдены	No new games found
 S	Отменено	Cancelled
+
+S	Smart Connect: {0} мс, история: {1} проверок	Smart Connect: {0} ms, history: {1} checks

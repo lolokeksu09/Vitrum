@@ -26,10 +26,26 @@ object Pinger {
 
     /** «Через сам сервер» в фоновом потоке. */
     fun viaServers(list: List<Server> = AppState.servers.toList(), fast: Boolean = false, onDone: ((String?) -> Unit)? = null) {
-        val id = begin(if (fast) ProbeKind.QUICK else ProbeKind.HEAD, list) ?: run { onDone?.invoke(null); return }
+        launchHead(list, fast, onDone, null)
+    }
+
+    internal fun smartConnect(list: List<Server>, onDone: (SmartConnectResult?) -> Unit): Long? =
+        launchHead(list, true, null, onDone)
+
+    private fun launchHead(list: List<Server>, fast: Boolean, onDone: ((String?) -> Unit)?,
+                           onSmart: ((SmartConnectResult?) -> Unit)?): Long? {
+        val id = begin(if (fast) ProbeKind.QUICK else ProbeKind.HEAD, list) ?: run {
+            onDone?.invoke(null); onSmart?.invoke(null); return null
+        }
         AppState.pingBusy = true
-        try { Thread { runBatchAcquired(id, list, fast, if (fast) HealthMethod.QUICK else HealthMethod.HEAD, onDone) }.start() }
-        catch (_: Exception) { AppState.pingBusy = false; tasks.finish(id); onDone?.invoke(null) }
+        try {
+            Thread { runBatchAcquired(id, list, fast, if (fast) HealthMethod.QUICK else HealthMethod.HEAD,
+                onDone, onSmart = onSmart) }.start()
+        } catch (_: Exception) {
+            AppState.pingBusy = false; tasks.finish(id); onDone?.invoke(null); onSmart?.invoke(null)
+            return null
+        }
+        return id
     }
 
     /**
@@ -50,12 +66,14 @@ object Pinger {
     }
 
     private fun runBatchAcquired(id: Long, list0: List<Server>, fast: Boolean, method: HealthMethod,
-                                 onDone: ((String?) -> Unit)?, allowed: () -> Boolean = { true }) {
+                                 onDone: ((String?) -> Unit)?, allowed: () -> Boolean = { true },
+                                 onSmart: ((SmartConnectResult?) -> Unit)? = null) {
         val list = list0.filter { current(it) }
         val ctx = AppState.context()
         val url = AppState.pingUrl
-        val engine = ServerProbeEngine(ctx, AppState.balancerStrategy, { allowed() && active(id) && current(it) })
-        val successful = java.util.concurrent.ConcurrentHashMap<String, ServerProbeEngine.Target>()
+        val strategy = AppState.balancerStrategy
+        val engine = ServerProbeEngine(ctx, strategy, { allowed() && active(id) && current(it) })
+        val successful = java.util.concurrent.ConcurrentHashMap<String, Pair<ServerProbeEngine.Target, Int>>()
         try {
             engine.run(list, AppState.pingWorkers(6), onFailure = { target, note ->
                 tasks.complete(id, target.server.id, BatchProbeOutcome.FAILURE) {
@@ -73,7 +91,7 @@ object Pinger {
                         if (engine.current(target)) {
                             AppState.pingNotes[sv.id] = if (endpoint.protocol == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
                             AppState.pings[sv.id] = r.ms
-                            if (r.ms > 0) successful[sv.id] = target
+                            if (r.ms > 0) successful[sv.id] = target to r.ms
                             if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms, method = method)
                         }
                     }
@@ -84,11 +102,25 @@ object Pinger {
         } finally {
             runCatching { Health.save(ctx) }
             if (!allowed()) tasks.cancel(id)
-            val best = list.filter { successful[it.id]?.let(engine::current) == true && (AppState.pings[it.id] ?: -1) > 0 }
-                .maxByOrNull { Health.rank(it.link, AppState.pings[it.id]) }?.id
+            // Rank only freshly measured targets. Do not read mutable catalog ping values for Smart Connect.
+            val measured = list.mapNotNull { successful[it.id] }.filter { engine.current(it.first) }
+            val best = if (onDone == null) null else measured
+                .maxByOrNull { (target, ms) -> Health.rank(target.server.link, ms) }?.first?.server?.id
+            val smart = if (onSmart == null) null else {
+                val now = System.currentTimeMillis()
+                val choice = SmartConnectPolicy.choose(measured.mapNotNull { (target, ms) ->
+                    SmartConnectPolicy.evaluate(target.server.id, ms, Health.smartSamples(target.server.link, now), now)
+                })
+                choice?.let { decision ->
+                    successful[decision.serverId]?.first?.takeIf(engine::current)
+                        ?.let { SmartConnectResult(decision, it, strategy) }
+                }
+            }
             AppState.pingBusy = false
             val finished = tasks.finish(id)
-            onDone?.invoke(best.takeIf { finished?.cancelling == false && !AppState.frozen })
+            val accepted = finished?.cancelling == false && !AppState.frozen
+            onDone?.invoke(best.takeIf { accepted })
+            onSmart?.invoke(smart.takeIf { accepted })
         }
     }
 

@@ -39,16 +39,18 @@ internal data class HomeSource(
     val proof: EvidenceSnapshot?
 )
 internal data class QuickSelection(val selectedId: String?, val token: Long, val pool: List<Server>)
-internal data class QuickStart(val serverId: String, val token: Long, val link: String) {
+internal data class QuickStart(val serverId: String, val token: Long, val link: String,
+    val plan: AutoPlan? = null, val strategy: Int = 0) {
     fun matches(server: Server?): Boolean = server?.id == serverId && server.link == link
+    override fun toString() = "QuickStart(serverId=$serverId, token=$token)"
 }
 
 internal interface HomeRepository {
     val snapshots: Flow<HomeSource>
     fun current(): HomeSource
     fun beginQuick(): QuickSelection?
-    suspend fun findBest(selection: QuickSelection): String?
-    fun finishQuick(selection: QuickSelection, best: String?): QuickStart?
+    suspend fun findBest(selection: QuickSelection): SmartConnectResult?
+    fun finishQuick(selection: QuickSelection, best: SmartConnectResult?): QuickStart?
     fun cancelQuick()
     fun canStart(request: QuickStart): Boolean
     suspend fun readIp(connection: HomeConnection): String
@@ -104,28 +106,37 @@ internal object LegacyHomeRepository : HomeRepository {
         AppState.quickBusy = true
         QuickSelection(link.selectedId, link.evidenceToken, pool)
     }
-    override suspend fun findBest(selection: QuickSelection): String? =
+    override suspend fun findBest(selection: QuickSelection): SmartConnectResult? =
         suspendCancellableCoroutine { continuation ->
-            Pinger.viaServers(selection.pool, fast = true) { best ->
+            val owner = Pinger.smartConnect(selection.pool) { best ->
                 if (continuation.isActive) continuation.resume(best)
             }
+            if (owner != null) continuation.invokeOnCancellation { Pinger.cancelTask(owner) }
         }
-    override fun finishQuick(selection: QuickSelection, best: String?): QuickStart? = synchronized(AppState) {
+    override fun finishQuick(selection: QuickSelection, best: SmartConnectResult?): QuickStart? = synchronized(AppState) {
         val link = connection()
         AppState.quickBusy = false
         if (!HomeActionPolicy.quickStillCurrent(selection, link) || AppState.frozen) return null
-        val candidate = selection.pool.firstOrNull { it.id == best }
-        if (candidate == null) {
+        val candidate = selection.pool.firstOrNull { it.id == best?.decision?.serverId }
+        if (candidate == null || best == null) {
             AppState.message = I18n.tr("Не нашёл отвечающих серверов")
             return null
         }
+        val current = AppState.servers.firstOrNull { it.id == candidate.id }
+        val plan = if (candidate.isAuto) AutoStore.get(AppState.context(), candidate.link) else null
+        if (!best.matches(current, plan, AppState.balancerStrategy)) return null
         // IDs may survive a refresh; commit only the measured route and only after accepted save.
         if (!IdleServerSelection.commit(candidate)) return null
-        QuickStart(candidate.id, link.evidenceToken, candidate.link)
+        AppState.message = I18n.tr("Smart Connect: ${best.decision.pingMs} мс, история: ${best.decision.historyCount} проверок")
+        QuickStart(candidate.id, link.evidenceToken, candidate.link, plan, best.strategy)
     }
     override fun cancelQuick() { AppState.quickBusy = false }
-    override fun canStart(request: QuickStart): Boolean = HomeActionPolicy.canStart(request, connection()) &&
-        !AppState.frozen && request.matches(AppState.servers.firstOrNull { it.id == request.serverId })
+    override fun canStart(request: QuickStart): Boolean = synchronized(AppState) {
+        val server = AppState.servers.firstOrNull { it.id == request.serverId }
+        HomeActionPolicy.canStart(request, connection()) && !AppState.frozen && request.matches(server) &&
+            (server?.isAuto != true || (request.plan != null && request.strategy == AppState.balancerStrategy &&
+                AutoStore.get(AppState.context(), request.link) === request.plan))
+    }
 
     override suspend fun readIp(connection: HomeConnection): String = withContext(Dispatchers.IO) {
         val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(connection.socketPath))

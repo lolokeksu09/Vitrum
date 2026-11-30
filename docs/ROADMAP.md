@@ -183,3 +183,7 @@ See [2.1.8 candidate](releases/v2.1.8.md) for audited PR inventory, targeted rev
 ### 2.1.8 publication checkpoint
 
 All #216–235 merged; release PR #236 passed all four checks and merged as `8416dc541c8b42351a867694849afc41a449dc1c`. Main CI 46502024781 and signed release 46502467977 passed. 2.1.8 published as testing pre-release. Maintainer reports successful physical operation (2026-11-30); detailed Rust matrix and comparable resource evidence still unknown. No APK, tag, stable metadata or acceptance JSON changes in this documentation follow-up.
+
+## Vitrum Intelligence — approved next feature phase
+
+See [VITRUM-INTELLIGENCE.md](VITRUM-INTELLIGENCE.md). I1 Smart Connect extends the existing Home auto-pick and probe owner, rather than introducing a second VPN or probe engine. I2–I6 are planned, not implemented. Existing signed 2.1.8 unchanged; full Rust acceptance remains open.
