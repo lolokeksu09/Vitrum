@@ -314,8 +314,8 @@ internal object NetworkServerAutomation {
                     .putExtra(RayVpnService.EXTRA_SWITCH_AUTOMATIC, true))
             }.onFailure { AppState.message = "Не удалось отправить команду смены сервера" }
         } else {
-            AppState.selectedId = target
-            AppState.save()
+            val server = AppState.servers.firstOrNull { it.id == target } ?: return false
+            if (!IdleServerSelection.commit(server)) return false
         }
         return true
     }

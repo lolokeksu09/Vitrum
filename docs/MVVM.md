@@ -44,3 +44,7 @@ DiagnosticViewModel owns coroutine jobs for service diagnostics, single-server s
 ## Catalog IO owner
 
 CatalogActions is the process-scoped command boundary for catalog UI writes. CatalogActionQueue runs accepted operations in FIFO order on a bounded single IO worker, rejects overflow visibly and does not cancel accepted edits on ViewModel destruction. URL move approval is matched against the current pending offer before execution. Sort/favorites use SettingsMutation rollback; shared catalog commits retain existing preference keys and lock order. Existing network refresh workers, service selection, and other AppState mutations are unchanged. This moves the scoped calls off the UI thread, not all legacy lock contention or all disk IO. No WorkManager schedule or persistent queue changes.
+
+## Idle selection owner
+
+IdleServerSelection is shared by manual selection, quick-connect and idle network automation. It revalidates the target ID/link and rejects protected/busy/frozen state under AppState monitor; SettingsMutation rolls back a rejected submission. QuickStart and permission requests carry the link in memory, never saved state or logs. Home kill-switch and scenario override edit together. RayVpnService still owns active switch/failover publication; no changes to its lifecycle or routing. The AppState monitor does not globally serialize service transitions; physical VPN checks remain required.

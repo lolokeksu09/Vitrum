@@ -31,11 +31,18 @@ class HomeMvvmPolicyTest {
     }
 
     @Test fun queuedQuickStartNeverStopsOrRestartsNewVpn() {
-        val start = QuickStart("s", 1)
+        val start = QuickStart("s", 1, server.link)
         assertTrue(HomeActionPolicy.canStart(start, idle))
         assertFalse(HomeActionPolicy.canStart(start, active))
         assertFalse(HomeActionPolicy.canStart(start, idle.copy(blocked = true)))
         assertFalse(HomeActionPolicy.canStart(start, idle.copy(evidenceToken = 2)))
+    }
+
+    @Test fun queuedQuickStartRejectsReplacedLinkEvenWhenIdSurvives() {
+        val start = QuickStart("s", 1, server.link)
+        assertTrue(start.matches(server))
+        assertFalse(start.matches(Server("s", "Server", "changed", null)))
+        assertFalse(start.matches(null))
     }
 
     @Test fun externalIpResultBelongsOnlyToSameProbeSession() {

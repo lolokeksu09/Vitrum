@@ -4,14 +4,13 @@ package app.rayclient
  * No pending request is restored after process death. Never persist or log the selected link.
  */
 internal class VpnPermissionGate {
-    private class Request(val start: QuickStart, val link: String)
-    private var pending: Request? = null
+    private var pending: QuickStart? = null
 
     fun begin(source: HomeSource): Boolean {
         if (pending != null || !source.connection.idle) return false
         val server = source.selected ?: return false
         if (server.id != source.connection.selectedId) return false
-        pending = Request(QuickStart(server.id, source.connection.evidenceToken), server.link)
+        pending = QuickStart(server.id, source.connection.evidenceToken, server.link)
         return true
     }
 
@@ -19,7 +18,6 @@ internal class VpnPermissionGate {
     fun finish(granted: Boolean, current: HomeSource): Boolean {
         val request = pending ?: return false
         pending = null
-        return granted && HomeActionPolicy.canStart(request.start, current.connection) &&
-            current.selected?.let { it.id == request.start.serverId && it.link == request.link } == true
+        return granted && HomeActionPolicy.canStart(request, current.connection) && request.matches(current.selected)
     }
 }
