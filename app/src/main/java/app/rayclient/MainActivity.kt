@@ -104,6 +104,28 @@ class MainActivity : ComponentActivity() {
     }
     private var locked by mutableStateOf(false)
 
+    private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        finishVpnPermission(it.resultCode == Activity.RESULT_OK)
+    }
+
+    private fun finishVpnPermission(granted: Boolean) {
+        if (homeViewModel.finishVpnPermission(granted && !locked && !AppState.frozen && !Demo.active)) {
+            ContextCompat.startForegroundService(this, Intent(this, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
+        }
+    }
+
+    private fun requestVpnStart() {
+        if (locked || AppState.frozen || Demo.active || !homeViewModel.beginVpnPermission()) return
+        try {
+            val intent = VpnService.prepare(this)
+            if (intent != null) vpnPermission.launch(intent)
+            else finishVpnPermission(true)
+        } catch (_: Exception) {
+            homeViewModel.finishVpnPermission(false)
+            AppState.message = I18n.tr("Ошибка")
+        }
+    }
+
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.leftAt = android.os.SystemClock.elapsedRealtime() }
     override fun onStart() {
         super.onStart()
@@ -206,17 +228,10 @@ class MainActivity : ComponentActivity() {
         val tabState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         androidx.activity.compose.BackHandler(enabled = tab != RootTabs.HOME && !servers) { rootViewModel.back() }
         val ctx = this
-        val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == Activity.RESULT_OK) ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
-        }
         val toggle: () -> Unit = {
             if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching)
                 ctx.startService(Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_STOP))
-            else {
-                val i = VpnService.prepare(ctx)
-                if (i != null) permission.launch(i)
-                else ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
-            }
+            else requestVpnStart()
         }
         val quick: () -> Unit = homeViewModel::quickConnect
         val quickRequest by homeViewModel.pendingConnect.collectAsStateWithLifecycle()
@@ -224,16 +239,14 @@ class MainActivity : ComponentActivity() {
             val request = quickRequest ?: return@LaunchedEffect
             if (homeViewModel.takeQuickConnect(request)) {
                 // A stale probe must never toggle (and stop) a newer active VPN.
-                val i = VpnService.prepare(ctx)
-                if (i != null) permission.launch(i)
-                else ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
+                requestVpnStart()
             }
         }
         LaunchedEffect(AppState.pendingConnect) {
             if (!AppState.pendingConnect) return@LaunchedEffect
             AppState.pendingConnect = false
             if (AppState.selectedId == null) AppState.message = I18n.tr("Выберите сервер на главном экране")
-            else if (!RayVpnService.connected && !RayVpnService.busy && !RayVpnService.blocked) toggle()
+            else requestVpnStart()
         }
         val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { AppState.pendingInput = it } }
         val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -244,7 +257,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             // Notification access is requested by the explicit action on onboarding page 3.
             // Auto-prompting here obscures the first-run screen on Android 13+.
-            if (AppState.autoOpen && AppState.selectedId != null && !RayVpnService.connected && !RayVpnService.busy) toggle()
+            if (AppState.autoOpen && AppState.selectedId != null) requestVpnStart()
             AppState.autoCheckUpdate()
             if (AppState.scenariosOn) Scenarios.syncService(ctx)
         }

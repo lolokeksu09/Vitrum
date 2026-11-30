@@ -16,6 +16,18 @@ class DiagnosticMvvmPolicyTest {
         assertFalse(DiagnosticRequestPolicy.sameSession(session, session.copy(path = "/other")))
         assertFalse(DiagnosticRequestPolicy.sameSession(session.copy(ready = false), session))
     }
+    @Test fun reportOwnershipWorksOfflineAndRejectsChangedLinkOrSession() {
+        val offline = ProbeSession("a", 0, 7, "", false)
+        val owner = DiagnosticOwner(offline, "synthetic")
+        assertTrue(owner.matches(offline, "synthetic"))
+        assertFalse(owner.matches(offline.copy(token = 8), "synthetic"))
+        assertFalse(owner.matches(offline, "replaced"))
+        assertFalse(owner.matches(offline.copy(serverId = "b"), "synthetic"))
+        assertFalse(owner.matches(session, "synthetic"))
+        val connected = DiagnosticOwner(session, "synthetic")
+        assertFalse(connected.matches(session.copy(path = "/other"), "synthetic"))
+        assertFalse(connected.matches(session.copy(ready = false), "synthetic"))
+    }
     @Test fun directIpChecksRequireExplicitConsent() {
         for (kind in listOf(DiagnosticKind.PORTS, DiagnosticKind.ALL_PORTS)) {
             assertFalse(DiagnosticRequestPolicy.allow(kind, false))

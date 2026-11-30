@@ -2,6 +2,8 @@ package app.rayclient
 
 import android.content.Context
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -14,6 +16,11 @@ internal data class DiagnosticUiState(
     val candidates: List<Server>, val selected: Server?, val session: ProbeSession,
     val logTail: String
 )
+/** A report may be produced while disconnected; ownership still includes the selected link and connection epoch. */
+internal class DiagnosticOwner(private val session: ProbeSession, private val link: String?) {
+    fun matches(current: ProbeSession, currentLink: String?): Boolean =
+        session == current && link == currentLink
+}
 internal enum class DiagnosticKind { WIZARD, SERVER, PORTS, ALL_PORTS }
 internal object DiagnosticRequestPolicy {
     fun sameSession(original: ProbeSession, current: ProbeSession): Boolean =
@@ -28,8 +35,8 @@ internal interface DiagnosticRepository {
     suspend fun speed(session: ProbeSession, url: String): SpeedResult
     suspend fun traffic(period: AppTraffic.Period): AppTraffic.Result?
     fun setDiagnosticBusy(busy: Boolean)
-    fun setReport(report: String?)
-    fun setSpeed(result: SpeedResult?)
+    fun setReport(report: String?, owner: DiagnosticOwner? = null)
+    fun setSpeed(result: SpeedResult?, owner: ProbeSession? = null)
     fun setTrafficBusy(busy: Boolean)
     fun setTraffic(result: AppTraffic.Result?)
     fun speedAll(url: String, candidates: List<Server>)
@@ -44,12 +51,15 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
             !RayVpnService.blocked && !RayVpnService.switching && Pinger.probePath.isNotBlank())
     override val snapshots = snapshotFlow { current() }
     @Volatile private var speedSession: ProbeSession? = null
+    private var reportOwner by androidx.compose.runtime.mutableStateOf<DiagnosticOwner?>(null)
     override fun current(): DiagnosticUiState {
         val current = session()
         val result = SpeedTest.last.takeIf { speedSession?.let { DiagnosticRequestPolicy.sameSession(it, current) } == true }
-        return DiagnosticUiState(AppState.diag, AppState.diagBusy, result,
+        val selected = AppState.servers.firstOrNull { it.id == current.serverId }
+        val report = AppState.diag.takeIf { reportOwner?.matches(current, selected?.link) == true || Demo.active }
+        return DiagnosticUiState(report, AppState.diagBusy, result,
         AppState.appTraffic, AppState.appTrafficBusy, AppState.speedAllBusy, AppState.speedResults.toMap(),
-        HealthUi.version.let { Pinger.gameCandidates() }, AppState.servers.firstOrNull { it.id == AppState.selectedId },
+        HealthUi.version.let { Pinger.gameCandidates() }, selected,
         current, RayVpnService.logTail)
     }
     override suspend fun run(kind: DiagnosticKind, server: Server?): String = withContext(Dispatchers.IO) {
@@ -68,8 +78,16 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
     }
     override suspend fun traffic(period: AppTraffic.Period) = withContext(Dispatchers.IO) { AppTraffic.query(app, period) }
     override fun setDiagnosticBusy(busy: Boolean) { AppState.diagBusy = busy }
-    override fun setReport(report: String?) { AppState.diag = report }
-    override fun setSpeed(result: SpeedResult?) { speedSession = if (result == null) null else session(); SpeedTest.last = result }
+    override fun setReport(report: String?, owner: DiagnosticOwner?) {
+        if (report != null && owner?.matches(session(), AppState.servers.firstOrNull { it.id == AppState.selectedId }?.link) != true) return
+        reportOwner = if (report == null) null else owner
+        AppState.diag = report
+    }
+    override fun setSpeed(result: SpeedResult?, owner: ProbeSession?) {
+        if (result != null && (owner == null || !DiagnosticRequestPolicy.sameSession(owner, session()))) return
+        speedSession = if (result == null) null else owner
+        SpeedTest.last = result
+    }
     override fun setTrafficBusy(busy: Boolean) { AppState.appTrafficBusy = busy }
     override fun setTraffic(result: AppTraffic.Result?) { AppState.appTraffic = result }
     override fun speedAll(url: String, candidates: List<Server>) {

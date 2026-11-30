@@ -47,6 +47,25 @@ class HomeMvvmPolicyTest {
         assertFalse(HomeActionPolicy.sameProbeSession(active, idle))
     }
 
+    @Test fun vpnPermissionIsSingleUseAndRejectsChangedSelectionOrSession() {
+        val gate = VpnPermissionGate()
+        assertTrue(gate.begin(source()))
+        assertFalse(gate.begin(source()))
+        assertFalse(gate.finish(true, source(active)))
+        assertFalse(gate.finish(true, source()))
+        assertTrue(gate.begin(source()))
+        assertFalse(gate.finish(true, source(idle.copy(evidenceToken = 2))))
+        assertTrue(gate.begin(source()))
+        assertFalse(gate.finish(true, source(selected = Server("s", "Server", "changed", null))))
+        assertTrue(gate.begin(source()))
+        assertFalse(gate.finish(false, source()))
+        assertTrue(gate.begin(source()))
+        assertTrue(gate.finish(true, source()))
+        assertFalse(gate.finish(true, source()))
+        assertFalse(gate.begin(source(active)))
+        assertFalse(gate.begin(source(selected = null)))
+    }
+
     @Test fun timerAndProofRemainSeparateAndExpire() {
         val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
         val ui = HomeUiState(source(active, proof = proof), 3000, false)
