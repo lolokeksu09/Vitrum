@@ -306,7 +306,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         // Manual HTTP evidence only; never imply device-wide leak protection.
         if (connected && !busy && !blocked && !switching) {
             HomeEvidencePanel(screen, model::checkAccess)
-            HomeConnectionIntelligence(screen)
+            HomeConnectionIntelligence(screen) { model.applyRecommendation(it, openServers) }
         }
         if (connected && !switching && !busy && !blocked) {
             HomeTrafficPanel(screen)
@@ -420,9 +420,10 @@ private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: 
 }
 
 @Composable
-private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>) {
+private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>, onRecommendation: (SmartRecommendation) -> Unit) {
     val analysis by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.connectionAnalysis } }
     val observation by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.failoverAdvisory } }
+    val recommendation by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.recommendation } }
     if (analysis.finding == ConnectionFinding.UNKNOWN) return
     val description = when (analysis.finding) {
         ConnectionFinding.UNKNOWN -> "Доступ не проверен"
@@ -453,6 +454,36 @@ private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>) 
             }
             Text(I18n.tr("HTTP-наблюдения не определяют точную причину сбоя и не доказывают отсутствие утечек."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            recommendation?.let { current ->
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Tone.divider)
+                SmartRecommendationContent(current) { onRecommendation(current) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartRecommendationContent(recommendation: SmartRecommendation, onAction: () -> Unit) {
+    val advice = when (recommendation.kind) {
+        RecommendationKind.CHECK_DEVICE_NETWORK -> "Проверьте Wi-Fi или мобильные данные. Состояние сервера пока неизвестно."
+        RecommendationKind.INSPECT_LOCAL_PROBE -> "Посмотрите журнал Xray. Недоступность служебной проверки не доказывает сбой сервера."
+        RecommendationKind.RECHECK_HTTP -> "Повторите проверку HTTP. Одного сбоя недостаточно для вывода о состоянии сервера."
+        RecommendationKind.RECHECK_MIXED -> "Повторите проверку: результаты различаются."
+        RecommendationKind.COMPARE_SERVERS -> "Сравните доступные серверы. Перед переключением выполните свежий замер."
+        RecommendationKind.RECHECK_DEGRADED -> "Повторите проверку качества. Другого сервера в списке нет."
+    }
+    val action = when (recommendation.action) {
+        RecommendationAction.NONE -> null
+        RecommendationAction.OPEN_JOURNAL -> "Открыть журнал"
+        RecommendationAction.RECHECK -> "Проверить снова"
+        RecommendationAction.OPEN_SERVERS -> "Открыть список серверов"
+    }
+    Text("Smart Recommendations", style = MaterialTheme.typography.titleSmall)
+    Text(I18n.tr(advice), style = MaterialTheme.typography.bodyMedium)
+    if (action != null) {
+        FilledTonalButton(onClick = onAction,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp)) {
+            Text(I18n.tr(action))
         }
     }
 }

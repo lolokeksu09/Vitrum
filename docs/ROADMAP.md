@@ -191,3 +191,5 @@ See [VITRUM-INTELLIGENCE.md](VITRUM-INTELLIGENCE.md). I1 Smart Connect extends t
 - Intelligence I2: read-only Smart Failover advisory with two-sample hysteresis and session-bound evidence. Stacked on corrected I1 head `f5a885b62e71c1825a4a117c6829130722073e2b`; no change to automatic switch behavior. See VITRUM-INTELLIGENCE.md.
 
 - Intelligence I3 Smart Gaming: complete-series recommendation, loss/jitter/latency-spike ranking, target/route freshness and explicit selection. Existing test limits unchanged. See VITRUM-INTELLIGENCE.md.
+
+- Intelligence I4: bounded opt-in background monitor adaptation; I5: current-session local HTTP findings; I6: contextual recommendations and explicit navigation/recheck. #239–241 integrated; I5/I6 require successful exact-head checks and physical acceptance before release qualification. See VITRUM-INTELLIGENCE.md.

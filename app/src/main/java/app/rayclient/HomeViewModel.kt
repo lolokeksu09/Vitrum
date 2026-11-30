@@ -68,6 +68,8 @@ internal data class HomeUiState(val source: HomeSource, val now: Long, val ipBus
         connection.canProbe && it.isCurrent(connection.since, connection.selectedId, connection.evidenceToken, now)
     }
     val connectionAnalysis get() = ConnectionIntelligence.evaluate(connection, source.proof, source.failoverAdvisory, now)
+    val recommendation get() = if (source.recommendationsEnabled) SmartRecommendations.evaluate(connection,
+        source.proof, source.failoverAdvisory, source.hasAlternative, now) else null
     val connection get() = source.connection
     val error get() = source.status.startsWith("Ошибка")
     val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,
@@ -141,6 +143,16 @@ internal class HomeViewModel(
         }
     }
     fun checkAccess() = repository.checkAccess()
+    fun applyRecommendation(expected: SmartRecommendation, openServers: () -> Unit) {
+        val current = HomeUiState(repository.current(), now(), false).recommendation ?: return
+        if (current != expected) return
+        when (current.action) {
+            RecommendationAction.NONE -> Unit
+            RecommendationAction.OPEN_JOURNAL -> repository.showJournal()
+            RecommendationAction.RECHECK -> repository.checkAccess()
+            RecommendationAction.OPEN_SERVERS -> openServers()
+        }
+    }
     fun toggleKillSwitch() = repository.toggleKillSwitch()
     fun requestAdd() = repository.requestAdd()
     fun showShield() = repository.showShield()
