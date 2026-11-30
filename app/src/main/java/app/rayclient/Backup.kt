@@ -193,10 +193,9 @@ object Backup {
         return synchronized(AppState) {
         if (AppState.frozen || RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching) return false
         val normalized = runCatching { normalizeRestore(values, Vault::open) }.getOrNull() ?: return false
-        val prepared = LinkedHashMap<String, Any>()
-        for ((k, v) in normalized) {
-            prepared[k] = if (k in SEALED) Vault.seal(v as String) ?: return false else v
-        }
+        val prepared = BackupRestoreTransaction.prepare(normalized, SEALED) {
+            Vault.sealFields(it, emptySet())
+        } ?: return false
         val p = prefs(ctx)
         val previous = p.all
         fun write(snapshot: Map<String, *>): Boolean {
@@ -211,14 +210,8 @@ object Backup {
             }
             return e.commit()
         }
-        AppState.frozen = true
-        if (write(prepared)) true
-        else {
-            // SharedPreferences can update memory even if its disk commit fails.
-            // Reinstall the previous snapshot; leave frozen if rollback itself fails.
-            if (write(previous)) AppState.frozen = false
-            false
-        }
+        BackupRestoreTransaction.replace(previous, prepared, { AppState.frozen = it }, ::write) ==
+            BackupRestoreTransaction.Result.RESTORED
     }
 
     }
