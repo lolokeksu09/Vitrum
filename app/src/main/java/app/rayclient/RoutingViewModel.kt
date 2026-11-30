@@ -49,8 +49,25 @@ internal class RoutingViewModel(private val repository: RoutingRepository) : Vie
     fun deleteProfile(id: String) { closeRule(); repository.deleteProfile(id) }
     fun flag(flag: RoutingFlag, on: Boolean) = repository.setFlag(flag, on)
     fun appMode(mode: Int) = repository.setAppMode(mode)
-    fun toggleApp(pkg: String, on: Boolean) = repository.toggleApp(pkg, on)
-    fun saveApps() = repository.saveApps()
+    private val appDraft = MutableStateFlow<RoutingAppsDraft?>(null)
+    val appsEditing = appDraft.asStateFlow()
+    fun openApps() {
+        if (appDraft.value != null) return
+        val current = repository.current()
+        if (current.appMode in 1..2) appDraft.value = RoutingAppsDraft(current.appMode, current.apps.toList())
+    }
+    fun closeApps() { appDraft.value = null }
+    fun toggleApp(pkg: String, on: Boolean) {
+        appDraft.value?.let { appDraft.value = it.toggle(pkg, on) }
+    }
+    fun saveApps() {
+        val draft = appDraft.value ?: return
+        when (repository.saveApps(draft)) {
+            AppsCommit.APPLIED -> closeApps()
+            AppsCommit.STALE -> appDraft.value = draft.copy(error = "Режим или список программ изменился. Откройте выбор заново.")
+            AppsCommit.SAVE_FAILED -> appDraft.value = draft.copy(error = "Не удалось сохранить список программ. Повторите попытку.")
+        }
+    }
     fun preset(id: String, enabled: Boolean) = repository.setPreset(id, enabled)
     fun defaultAction(profile: String, action: Int) = repository.setDefault(profile, action)
     fun domainStrategy(strategy: Int) = repository.setDomainStrategy(strategy)

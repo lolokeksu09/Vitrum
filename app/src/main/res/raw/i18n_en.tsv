@@ -1386,3 +1386,8 @@ S	Слишком много операций каталога. Повторит�
 S	Не удалось выполнить обновление подписки	Could not refresh the subscription
 S	Очередь обновления подписок заполнена. Повторите позже.	Subscription refresh queue is full. Try again later.
 S	Не удалось сохранить профиль: изменения отменены	Could not save the profile: changes reverted
+S	Изменения применятся при следующем подключении.	Changes take effect on the next connection.
+S	Режим или список программ изменился. Откройте выбор заново.	The mode or app list changed. Reopen the picker.
+S	Не удалось сохранить список программ. Повторите попытку.	Could not save the app list. Try again.
+S	Не удалось загрузить список программ	Could not load the app list
+S	Программы не найдены	No apps found

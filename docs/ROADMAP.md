@@ -119,3 +119,7 @@ Stacked on integrated #218 head `e81ef698c235cef02e50d4558f21ffe57014fdfe` while
 ### Routing profile transaction slice
 
 Stacked on #221 while its checks run. Stage activate/create/copy/rename/delete in RoutingProfileCatalog; preserve outgoing draft and rule identity, use the existing reversible SettingsMutation boundary to restore touched values after rejected submission. Routing flags, presets, rule edits and bank confirmation use the same boundary. A failed rule save keeps its editor open and a failed scenario profile change does not request reload. Four new JVM cases. App-selection dialog draft/save path, other legacy writers, global disk durability and physical VPN acceptance remain open. No schema or VPN engine change. Merge only after #221 and integrated checks.
+
+### App routing picker transaction
+
+#221 merged `93e9be37edf6b25ab9e83efdb6d3a4a53fd2f816` after exact-head checks 46444845908/46444845721. Stack on #222 while its checks run. Move app picker edits into RoutingViewModel draft; only explicit Done submits, dismiss cancels. Validate unchanged mode/list and frozen state, preserve unlisted package selections, rollback on rejected submission and keep draft for retry. Query launchable apps off UI thread, separate plain content and show loading/error/empty states. Four JVM regression cases; exact-head CI and actual picker/device acceptance pending. Existing app mode semantics, keys, VPN engine and next-connect application remain unchanged. No new APK.

@@ -50,7 +50,6 @@ internal interface RoutingRepository {
     fun deleteProfile(id: String)
     fun setFlag(flag: RoutingFlag, enabled: Boolean)
     fun setAppMode(mode: Int)
-    fun toggleApp(pkg: String, enabled: Boolean)
     fun setPreset(id: String, enabled: Boolean)
     fun setDefault(profile: String, action: Int)
     fun setDomainStrategy(strategy: Int)
@@ -63,7 +62,7 @@ internal interface RoutingRepository {
     fun bankPlan(installed: Set<String>): BankConfirmation?
     fun applyBank(confirmation: BankConfirmation)
     fun explain(pkg: String, target: String, port: Int?, protocol: String): RouteExplanation
-    fun saveApps()
+    fun saveApps(draft: RoutingAppsDraft): AppsCommit
 }
 
 internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
@@ -123,14 +122,15 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
         }
     }
     override fun setAppMode(mode: Int) { require(mode in 0..2); change { set(AppState::appMode, mode) } }
-    override fun toggleApp(pkg: String, enabled: Boolean) {
-        synchronized(AppState) {
-            if (AppState.frozen) return
-            if (enabled && pkg !in AppState.apps) AppState.apps += pkg
-            else if (!enabled) AppState.apps.removeAll { it == pkg }
+    override fun saveApps(draft: RoutingAppsDraft): AppsCommit = synchronized(AppState) {
+        RoutingAppsCommit.apply(draft, AppState.appMode, AppState.apps.toList(), AppState.frozen) { next ->
+            try {
+                SettingsMutation.apply(AppState.frozen, Demo.active, {
+                    set({ AppState.apps.toList() }, { AppState.apps.clear(); AppState.apps.addAll(it) }, next)
+                }) { AppState.trySave() }
+            } catch (_: Exception) { false }
         }
     }
-    override fun saveApps() { synchronized(AppState) { if (!AppState.frozen) AppState.save() } }
     override fun setPreset(id: String, enabled: Boolean) {
         change(profileOnly = true) {
             val current = AppState.presets.toList()
