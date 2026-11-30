@@ -137,7 +137,7 @@ internal fun MainActivity.GameDialog() {
                         FilledTonalButton({ model.setTarget(targetDraft.trim()) }, enabled = targetChanged && targetValid && !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Сохранить")) }
                     }
                 }
-                GroupTitle(I18n.tr("Тест серверов для игр"))
+                GroupTitle("Smart Gaming")
                 Panel {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(I18n.tr("Для каждого из 10 лучших серверов (сначала избранные) делает 12 замеров по уже открытому туннелю: задержка, джиттер, потери. Подключаться к VPN не нужно."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -145,7 +145,13 @@ internal fun MainActivity.GameDialog() {
                                 if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                                 Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Запустить тест")) }
                         ProbeTaskNotice(probeTasks, setOf(ProbeKind.GAME), model::cancelProbe)
-                        res.forEachIndexed { i, r ->
+                        val recommended = ui.recommendation.takeUnless { targetChanged || ui.busy }
+                        recommended?.let { best ->
+                            Text(I18n.tr("Рекомендован для текущей HTTP-цели"), style = MaterialTheme.typography.titleSmall)
+                            Text(I18n.tr("Успешные ответы: ${best.successCount}/${best.sampleCount}"), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(I18n.tr("Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        res.forEach { r ->
                             val isSelected = ui.selectedId == r.id
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -156,7 +162,7 @@ internal fun MainActivity.GameDialog() {
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (!ui.busy && i == 0 && r.avg >= 0) { Icon(RayIcons.StarFilled, null, Modifier.size(14.dp), tint = Pal.Amber); Spacer(Modifier.width(5.dp)) }
+                                        if (recommended === r) { Icon(RayIcons.StarFilled, null, Modifier.size(14.dp), tint = Pal.Amber); Spacer(Modifier.width(5.dp)) }
                                         Text(splitFlag(r.name).second, style = MaterialTheme.typography.titleSmall,
                                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -170,8 +176,11 @@ internal fun MainActivity.GameDialog() {
                                 Text(if (r.avg >= 0) I18n.tr("${r.avg} мс") else "—", color = col(r.avg), fontWeight = FontWeight.Bold)
                             }
                         }
-                        res.firstOrNull()?.takeIf { !ui.busy && it.avg >= 0 && it.id != ui.selectedId }?.let { best ->
-                            TextButton({ choose(best) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        recommended?.takeIf { it.id != ui.selectedId }?.let { best ->
+                            TextButton({
+                                if (model.canRecommend(best)) choose(best)
+                                else AppState.message = I18n.tr("Рекомендация устарела, повторите тест")
+                            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text(I18n.tr(if (ui.connected) "Переключиться на лучший сервер" else "Выбрать лучший сервер"))
                             }
                         }

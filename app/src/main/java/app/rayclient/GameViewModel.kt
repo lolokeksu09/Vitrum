@@ -12,6 +12,7 @@ internal class GameViewModel(private val repository: GameRepository) : ViewModel
     val probeTasks = Pinger.taskState
     fun cancelProbe(id: Long) { Pinger.cancelTask(id) }
     fun test() = repository.test()
+    fun canRecommend(row: GameRow) = repository.canRecommend(row)
     fun addGames(packages: List<String>) = repository.addGames(packages)
     fun setAppMode(mode: Int) = repository.setAppMode(mode)
 }

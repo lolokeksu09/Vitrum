@@ -5,7 +5,8 @@ import java.io.Closeable
 import java.net.URL
 
 class GameLive(val last: Int, val avg: Int, val jitter: Int, val loss: Int, val samples: List<Int>)
-class GameRow(val id: String, val name: String, val avg: Int, val min: Int, val max: Int, val jitter: Int, val loss: Int, val connectMs: Int, val note: String) {
+class GameRow(val id: String, val name: String, val avg: Int, val min: Int, val max: Int, val jitter: Int, val loss: Int, val connectMs: Int, val note: String,
+    val sampleCount: Int = 0, val successCount: Int = 0) {
     /** Меньше — лучше: средняя задержка + штраф за джиттер и потери. Сервер без ответов — в конец. */
     val score: Double get() = if (avg < 0) 1e9 else avg + 2.0 * jitter + 8.0 * loss
 }
@@ -23,7 +24,7 @@ object GameStats {
 
     fun row(id: String, name: String, s: Series): GameRow {
         val l = live(s.rtts); val oks = s.rtts.filter { it >= 0 }
-        return GameRow(id, name, l.avg, oks.minOrNull() ?: -1, oks.maxOrNull() ?: -1, l.jitter, l.loss, s.connectMs, s.note)
+        return GameRow(id, name, l.avg, oks.minOrNull() ?: -1, oks.maxOrNull() ?: -1, l.jitter, l.loss, s.connectMs, s.note, s.rtts.size, oks.size)
     }
 
     /** "http://адрес/путь" или "хост[:порт]" (тогда HEAD на "/"). Замер всегда по HTTP: Xray отвечает на CONNECT сразу, не дожидаясь сервера, поэтому время самого соединения так не измерить. */

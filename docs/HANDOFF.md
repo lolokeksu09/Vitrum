@@ -148,3 +148,5 @@ PRs #234–236 merged after exact-head checks. #236 candidate head `24a9305a7223
 - #237 documentation merged `76d2f59a7033372f48bd55a6cee3fa6b9bcdcca6` after PR checks 46505548924 passed; merge tree matches. Approved Vitrum Intelligence roadmap and I1 Smart Connect implementation submitted. Signed 2.1.8 unchanged.
 
 - I1 #238 corrected head `f5a885b62e71c1825a4a117c6829130722073e2b` checks pending. I2 Smart Failover advisory stacked on it; existing automatic switch policy unchanged. Signed 2.1.8 unchanged.
+
+- #238 merged `44cefacd7129eb4b4de99817e779f1b915d87450` after both exact-head checks passed; merge tree matches. I3 Smart Gaming stacked on #239 exact head; signed 2.1.8 unchanged.
