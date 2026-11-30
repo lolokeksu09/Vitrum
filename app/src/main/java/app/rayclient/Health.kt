@@ -84,6 +84,10 @@ object Health {
     @Synchronized fun catalogStats(link: String, now: Long = System.currentTimeMillis()): Stat? =
         summarize(link, now, true)
 
+    @Synchronized internal fun smartSamples(link: String, now: Long): List<Sample> =
+        map[k(link)]?.filter { it.t in (now - DAY_MS)..now && SmartConnectPolicy.comparable(it.method) }
+            ?: emptyList()
+
     private fun summarize(link: String, now: Long, includeMethods: Boolean): Stat? {
         val day = (map[k(link)] ?: return null).filter { now - it.t <= DAY_MS }
         if (day.isEmpty()) return null

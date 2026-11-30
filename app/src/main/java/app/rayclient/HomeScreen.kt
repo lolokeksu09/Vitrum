@@ -319,7 +319,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 first = { actionModifier ->
                     if (connected) QuickAction(actionModifier, "Мой IP",
                         enabled = !busy && !switching && !ui.ipBusy, onClick = model::checkIp)
-                    else QuickAction(actionModifier, "Авто-выбор",
+                    else QuickAction(actionModifier, "Smart Connect",
                         enabled = connection.idle && source.hasServers, onClick = quick)
                 },
                 second = { QuickAction(it, "Журнал", onClick = model::showJournal) }

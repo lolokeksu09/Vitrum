@@ -144,3 +144,5 @@ Repository comparison of signed 2.1.7 source `178746a4efe0e47e13f6705f1148f85e53
 ## 2.1.8 publication and maintainer feedback — 2026-11-30
 
 PRs #234–236 merged after exact-head checks. #236 candidate head `24a9305a7223b74d91fb57e6e4ee772359c69b4c` passed 46499729583, 46499729617, 46499729651 and 46499729783; merge tree matches. Main CI 46502024781 and author-signed publication 46502467977 passed. Maintainer reports all physical checks work; scope and per-scenario measurements were not supplied. Record positive device feedback, not independent exhaustive verification. Rust promotion remains pending; no stable metadata change. See [2.1.8](releases/v2.1.8.md).
+
+- #237 documentation merged `76d2f59a7033372f48bd55a6cee3fa6b9bcdcca6` after PR checks 46505548924 passed; merge tree matches. Approved Vitrum Intelligence roadmap and I1 Smart Connect implementation submitted. Signed 2.1.8 unchanged.
