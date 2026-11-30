@@ -73,6 +73,29 @@ class HomeMvvmPolicyTest {
         assertFalse(gate.begin(source(selected = null)))
     }
 
+    @Test fun clockAndTrafficChangesDoNotChangeChromeProjection() {
+        val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
+        val ui = HomeUiState(source(active, proof = proof), 3000, false)
+        val next = ui.copy(now = 4000, source = ui.source.copy(down = listOf(100L), up = listOf(20L),
+            total = 120L, today = 120L))
+        assertEquals(ui.chrome, next.chrome)
+        assertNotEquals(ui.traffic, next.traffic)
+        assertNotEquals(ui.elapsedSeconds, next.elapsedSeconds)
+        assertEquals(2L, next.evidence.ageSeconds)
+        assertNotEquals(ui.chrome, next.copy(ipBusy = true).chrome)
+        assertNotEquals(ui.chrome, next.copy(source = next.source.copy(connection = idle)).chrome)
+    }
+
+    @Test fun evidenceProjectionExpiresAndDoesNotShowAgeForWrongSession() {
+        val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
+        val ui = HomeUiState(source(active, proof = proof), 3000, false)
+        assertEquals(1L, ui.evidence.ageSeconds)
+        assertTrue(ui.evidence.fresh)
+        assertEquals(HomeEvidence(null, false, null), ui.copy(now = 63000).evidence)
+        assertEquals(HomeEvidence(null, false, null),
+            ui.copy(source = source(active.copy(evidenceToken = 2), proof = proof)).evidence)
+    }
+
     @Test fun timerAndProofRemainSeparateAndExpire() {
         val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
         val ui = HomeUiState(source(active, proof = proof), 3000, false)
