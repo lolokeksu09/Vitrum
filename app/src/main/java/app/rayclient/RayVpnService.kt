@@ -1,12 +1,6 @@
 package app.rayclient
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -14,15 +8,11 @@ import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.service.quicksettings.TileService
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.app.ServiceCompat
 import java.io.File
-import java.net.Inet4Address
-import java.net.InetAddress
 
 class RayVpnService : VpnService() {
     companion object {
@@ -142,23 +132,10 @@ class RayVpnService : VpnService() {
     }
 
     // ---------- уведомление и плитка ----------
-    private fun notification(text: String): Notification {
-        val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("vpn", "VPN", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val stopI = PendingIntent.getService(this, 1, Intent(this, RayVpnService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        @Suppress("DEPRECATION")
-        val b = Notification.Builder(this, "vpn").setSmallIcon(R.drawable.ic_tile)
-            .setContentTitle(getString(R.string.app_name)).setContentText(I18n.tr(text)).setContentIntent(open).setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, I18n.tr("Отключить"), stopI)
-        if (AppState.privateNotif) b.setVisibility(Notification.VISIBILITY_PRIVATE)   // на заблокированном экране названия сервера нет
-            .setPublicVersion(Notification.Builder(this, "vpn").setSmallIcon(R.drawable.ic_tile).setContentTitle(BRAND).setContentText(I18n.tr("VPN работает")).build())
-        return b.build()
-    }
+    private val foregroundUi = VpnForegroundUi(this)
 
     private fun goForeground(text: String): Boolean = try {
-        ServiceCompat.startForeground(this, 1, notification(text),
-            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        foregroundUi.start(text)
         true
     } catch (e: RuntimeException) {
         // An Android foreground-service rejection must not start Xray.
@@ -171,12 +148,12 @@ class RayVpnService : VpnService() {
         false
     }
 
-    private fun updateNotification(text: String) { runCatching { getSystemService(NotificationManager::class.java).notify(1, notification(text)) } }
+    private fun updateNotification(text: String) = foregroundUi.update(text)
 
-    private fun tileRefresh() { VpnWidget.refresh(this); runCatching { TileService.requestListeningState(this, ComponentName(this, VpnTileService::class.java)) } }
+    private fun tileRefresh() = foregroundUi.refreshSurfaces()
 
     private fun stopForegroundAndSelf() {
-        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+        foregroundUi.stop()
         stopSelf(lastStartId)
     }
 
@@ -308,34 +285,18 @@ class RayVpnService : VpnService() {
         val sock = File(File(filesDir, "probe"), "main.sock")
         val acc = File(filesDir, "access.log")
         val accessPath = if (AppState.connLog) acc.absolutePath else null
-        val parsed: ParsedLink
-        val cfgText: String
-        val hysteria: Boolean
-        if (sv.isAuto) {
-            val plan = AutoStore.get(this, sv.link) ?: error("конфигурация авто-сервера не найдена, обновите подписку")
-            val ips = AutoSub.resolveAll(AutoSub.domains(plan), 8000) { runCatching { hostIp(it) }.getOrNull() }
-            val pinned = AutoSub.pinAddresses(plan) { ips[it] } ?: throw java.net.UnknownHostException()
-            cfgText = ConfigBuilder.buildAuto(pinned, AppState.routingOptions(), sock.absolutePath, accessPath)
-            parsed = ParsedLink(sv.name, "auto", "", 0, org.json.JSONObject())
-            hysteria = HyRestart.usesHysteria("auto", cfgText)
-        } else {
-            parsed = Links.parse(sv.link)
-            val ip = hostIp(parsed.host)
-            cfgText = ConfigBuilder.build(parsed, Links.withAddress(parsed, ip), AppState.routingOptions(), sock.absolutePath, accessPath)
-            hysteria = HyRestart.usesHysteria(parsed.proto, null)
-        }
+        val prepared = VpnConfigPreparation.build(this, sv, sock.absolutePath, accessPath) { AppState.routingOptions() }
         if (!sessions.commit(g) {
                 sock.parentFile?.mkdirs()
-                cfgPath = writeConfig(cfgText)
+                cfgPath = writeConfig(prepared.text)
                 sock.delete()
                 acc.delete()
                 Pinger.probePath = sock.absolutePath
-                usesHy = hysteria
+                usesHy = prepared.hysteria
             }) throw ObsoleteVpnSession()
-        return parsed
+        return prepared.parsed
     }
 
-    private fun hostIp(host: String): String = InetAddress.getAllByName(host).let { a -> (a.firstOrNull { it is Inet4Address } ?: a.first()).hostAddress!! }
 
     /** Выбранный сервер — авто: переключением между серверами занимается балансировщик Xray, поэтому своё автопереключение не нужно. */
     private fun selectedIsAuto() = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.isAuto == true
@@ -845,11 +806,11 @@ class RayVpnService : VpnService() {
             if (g != gen || pfd == null) return
             if (step++ % 5 == 4) mobile = TrafficLog.mobileNow(this)
             val r = TrafficStats.getUidRxBytes(uid); val x = TrafficStats.getUidTxBytes(uid); val now = System.nanoTime()
-            val sec = ((now - t) / 1e9).coerceAtLeast(0.2)
-            val d = ((r - lr).coerceAtLeast(0) / sec).toLong(); val u = ((x - lt).coerceAtLeast(0) / sec).toLong()
+            val sample = VpnTrafficSample.calculate(lr, lt, r, x, r0, t0, now - t)
+            val d = sample.downPerSecond; val u = sample.upPerSecond
             if (!sessions.commit(g) {
-                Speed.add(d, u, (r - r0) + (x - t0))
-                if (lr >= 0 && lt >= 0 && r >= 0 && x >= 0) TrafficLog.add(TrafficLog.today(), (r - lr).coerceAtLeast(0), (x - lt).coerceAtLeast(0), mobile)
+                Speed.add(d, u, sample.sessionTotal)
+                if (sample.accountable) TrafficLog.add(TrafficLog.today(), sample.rxDelta, sample.txDelta, mobile)
             }) return
             // «Показывать скорость в уведомлении» (по умолчанию выключено): раз в секунду, только пока подключено
             if (!sessions.commit(g) {
