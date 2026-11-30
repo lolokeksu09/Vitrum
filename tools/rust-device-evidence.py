@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 PACKAGES = ("app.rayclient", "app.rayclient.clone")
 PHASES = ("idle", "connected", "reconnect", "failover", "probe", "after-stop")
@@ -22,8 +23,9 @@ def processes(raw, package):
     rows = []
     for line in lines[1:]:
         fields = line.split(maxsplit=2)
-        if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
-            rows.append((int(fields[0]), int(fields[1]), fields[2]))
+        if len(fields) != 3 or not fields[0].isdigit() or not fields[1].isdigit():
+            return None
+        rows.append((int(fields[0]), int(fields[1]), fields[2]))
     apps = sorted(pid for pid, _, name in rows if name == package)
     children = sorted(pid for pid, parent, name in rows
                       if parent in apps and name.rsplit("/", 1)[-1] == "libxray.so")
@@ -134,6 +136,25 @@ class ParserTests(unittest.TestCase):
         self.assertIsNone(sum_known([1, None]))
         self.assertIsNone(sum_known([]))
         self.assertEqual(sum_known([0, 2]), 2)
+
+    def test_snapshot_rejects_mismatched_apk(self):
+        with patch(__name__ + ".adb_read", side_effect=[
+            "package:/data/app/test/base.apk", "a" * 64 + "  base.apk"
+        ]) as read:
+            with self.assertRaisesRegex(ValueError, "digest missing or different"):
+                snapshot("test", "app.rayclient", "b" * 64, "idle")
+            self.assertEqual(read.call_count, 2)
+
+    def test_snapshot_rejects_process_restart(self):
+        with patch(__name__ + ".adb_read", side_effect=[
+            "package:/data/app/test/base.apk", "a" * 64 + "  base.apk",
+            "aarch64", "35", "4096", "PID PPID NAME\n10 1 app.rayclient",
+            "0% 10/app.rayclient: 0% user",
+            "TOTAL PSS: 100 TOTAL RSS: 200", None,
+            "PID PPID NAME\n11 1 app.rayclient"
+        ]):
+            with self.assertRaisesRegex(ValueError, "Process inventory changed"):
+                snapshot("test", "app.rayclient", "a" * 64, "connected")
 
     def test_cpu_uses_pid(self):
         raw = "  2.3% 12/app.rayclient: 2% user\n  0% 13/libxray.so: 0% user\n"
