@@ -32,7 +32,7 @@ internal data class RoutingUiState(
 internal data class RuleTarget(val profile: String, val index: Int, val original: Rule?)
 internal data class BankConfirmation(val mode: Int, val apps: List<String>, val plan: BankApps.Plan)
 internal enum class RoutingFlag { EXCEPT_RU, WHITELIST, ADS, LAN, SNIFF, IPV6 }
-internal enum class RuleCommit { APPLIED, STALE }
+internal enum class RuleCommit { APPLIED, STALE, SAVE_FAILED }
 internal object RoutingEditPolicy {
     fun matches(profile: String, rules: List<Rule>, target: RuleTarget): Boolean =
         profile != "sub" && profile == target.profile &&
@@ -76,13 +76,17 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
         AppState.defaultAction, AppState.domainStrategy, AppState.balancerStrategy,
         AppState.subs.any { it.json }, AppState.blockAds, AppState.bypassLan, AppState.sniff, AppState.blockV6
     )
-    private fun change(profileOnly: Boolean = false, reload: Boolean = false, block: () -> Unit) {
-        synchronized(AppState) {
+    private fun change(profileOnly: Boolean = false, reload: Boolean = false, block: SettingsEdit.() -> Unit) {
+        val accepted = synchronized(AppState) {
             if (AppState.frozen || (profileOnly && AppState.activeProfile == "sub")) return
-            block()
-            AppState.save()
+            try {
+                SettingsMutation.apply(AppState.frozen, Demo.active, block) { AppState.trySave() }
+            } catch (_: Exception) {
+                AppState.message = "Не удалось сохранить профиль: изменения отменены"
+                false
+            }
         }
-        if (reload && RayVpnService.connected) RayVpnService.requestReload()
+        if (accepted && reload && !Demo.active && RayVpnService.connected) RayVpnService.requestReload()
     }
     private fun stale() { AppState.message = I18n.tr("Профиль недоступен") }
     override fun activate(id: String) {
@@ -109,16 +113,16 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
         val profileOnly = flag == RoutingFlag.EXCEPT_RU || flag == RoutingFlag.WHITELIST
         change(profileOnly, reload = !profileOnly) {
             when (flag) {
-                RoutingFlag.EXCEPT_RU -> AppState.exceptRu = enabled
-                RoutingFlag.WHITELIST -> AppState.useWhitelist = enabled
-                RoutingFlag.ADS -> AppState.blockAds = enabled
-                RoutingFlag.LAN -> AppState.bypassLan = enabled
-                RoutingFlag.SNIFF -> AppState.sniff = enabled
-                RoutingFlag.IPV6 -> AppState.blockV6 = enabled
+                RoutingFlag.EXCEPT_RU -> set(AppState::exceptRu, enabled)
+                RoutingFlag.WHITELIST -> set(AppState::useWhitelist, enabled)
+                RoutingFlag.ADS -> set(AppState::blockAds, enabled)
+                RoutingFlag.LAN -> set(AppState::bypassLan, enabled)
+                RoutingFlag.SNIFF -> set(AppState::sniff, enabled)
+                RoutingFlag.IPV6 -> set(AppState::blockV6, enabled)
             }
         }
     }
-    override fun setAppMode(mode: Int) { require(mode in 0..2); change { AppState.appMode = mode } }
+    override fun setAppMode(mode: Int) { require(mode in 0..2); change { set(AppState::appMode, mode) } }
     override fun toggleApp(pkg: String, enabled: Boolean) {
         synchronized(AppState) {
             if (AppState.frozen) return
@@ -126,49 +130,62 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
             else if (!enabled) AppState.apps.removeAll { it == pkg }
         }
     }
-    override fun saveApps() { change {} }
+    override fun saveApps() { synchronized(AppState) { if (!AppState.frozen) AppState.save() } }
     override fun setPreset(id: String, enabled: Boolean) {
-        change(profileOnly = true) { if (enabled) AppState.presets += id else AppState.presets -= id }
+        change(profileOnly = true) {
+            val current = AppState.presets.toList()
+            val next = if (enabled && id !in current) current + id else if (!enabled) current.filterNot { it == id } else current
+            set({ AppState.presets.toList() }, { AppState.presets.clear(); AppState.presets.addAll(it) }, next)
+        }
     }
     override fun setDefault(profile: String, action: Int) {
         require(action in 0..2)
         synchronized(AppState) {
             if (profile != AppState.activeProfile) { stale(); return }
-            change(profileOnly = true) { AppState.defaultAction = action }
+            change(profileOnly = true) { set(AppState::defaultAction, action) }
         }
     }
-    override fun setDomainStrategy(strategy: Int) { require(strategy in 0..2); change(profileOnly = true) { AppState.domainStrategy = strategy } }
-    override fun setBalancerStrategy(strategy: Int) { require(strategy in 0..3); change(profileOnly = true) { AppState.balancerStrategy = strategy } }
-    private fun mutateRule(target: RuleTarget, block: () -> Unit): RuleCommit = synchronized(AppState) {
+    override fun setDomainStrategy(strategy: Int) { require(strategy in 0..2); change(profileOnly = true) { set(AppState::domainStrategy, strategy) } }
+    override fun setBalancerStrategy(strategy: Int) { require(strategy in 0..3); change(profileOnly = true) { set(AppState::balancerStrategy, strategy) } }
+    private fun mutateRule(target: RuleTarget, block: (MutableList<Rule>) -> Unit): RuleCommit = synchronized(AppState) {
         if (AppState.frozen || !RoutingEditPolicy.matches(AppState.activeProfile, AppState.rules, target)) {
             stale()
             return RuleCommit.STALE
         }
-        block()
-        AppState.save()
-        RuleCommit.APPLIED
+        val before = AppState.rules.toList()
+        val next = before.toMutableList().apply { block(this) }
+        if (before == next) return RuleCommit.APPLIED
+        val accepted = try {
+            SettingsMutation.apply(AppState.frozen, Demo.active, {
+                set({ AppState.rules.toList() }, { AppState.rules.clear(); AppState.rules.addAll(it) }, next.toList())
+            }) { AppState.trySave() }
+        } catch (_: Exception) { false }
+        if (!accepted) {
+            AppState.message = "Не удалось сохранить профиль: изменения отменены"
+            RuleCommit.SAVE_FAILED
+        } else RuleCommit.APPLIED
     }
     override fun toggleRule(target: RuleTarget, enabled: Boolean) {
         val r = target.original ?: return
-        mutateRule(target) { AppState.rules[target.index] = Rule(r.kind, r.value, r.action, enabled) }
+        mutateRule(target) { it[target.index] = Rule(r.kind, r.value, r.action, enabled) }
     }
     override fun moveRule(target: RuleTarget, direction: Int) {
         if (target.original == null) return
-        mutateRule(target) {
-            RuleOrder.move(AppState.rules.toList(), target.index, direction)?.let {
-                AppState.rules.clear(); AppState.rules.addAll(it)
+        mutateRule(target) { rows ->
+            RuleOrder.move(rows.toList(), target.index, direction)?.let {
+                rows.clear(); rows.addAll(it)
             }
         }
     }
     override fun deleteRule(target: RuleTarget) {
-        if (target.original != null) mutateRule(target) { AppState.rules.removeAt(target.index) }
+        if (target.original != null) mutateRule(target) { it.removeAt(target.index) }
     }
     override suspend fun validateGeo(rule: Rule): List<String> = withContext(Dispatchers.IO) {
         GeoTags.sanitize(rule, GeoTags.load(GeoData.assetDir(app))).dropped
     }
-    override fun commitRule(target: RuleTarget, rule: Rule): RuleCommit = mutateRule(target) {
-        if (target.original == null) AppState.rules += rule
-        else AppState.rules[target.index] = rule
+    override fun commitRule(target: RuleTarget, rule: Rule): RuleCommit = mutateRule(target) { rows ->
+        if (target.original == null) rows += rule
+        else rows[target.index] = rule
     }
     override fun bankPlan(installed: Set<String>): BankConfirmation? {
         val ui = current()
@@ -181,8 +198,10 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
         synchronized(AppState) {
             if (AppState.frozen || !RoutingEditPolicy.canApplyBank(AppState.appMode, AppState.apps, confirmation)) { stale(); return }
             change {
-                confirmation.plan.added.forEach { if (it !in AppState.apps) AppState.apps += it }
-                AppState.appMode = confirmation.plan.mode
+                val old = AppState.apps.toList()
+                val next = old + confirmation.plan.added.filterNot { it in old }
+                set({ AppState.apps.toList() }, { AppState.apps.clear(); AppState.apps.addAll(it) }, next)
+                set(AppState::appMode, confirmation.plan.mode)
             }
         }
     }

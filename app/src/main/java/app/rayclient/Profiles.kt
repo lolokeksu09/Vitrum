@@ -22,29 +22,46 @@ internal fun AppState.loadProfile(p: Profile) { rules.clear(); rules.addAll(p.ru
 internal fun AppState.subProfile(): Profile? = subs.firstNotNullOfOrNull { s -> if (s.routing.isBlank()) null else HappRouting.parse(s.routing) }
     ?.let { Profile("sub", "Из подписки", it.rules, emptySet(), false, false, it.domainStrategy) }
 
-internal fun AppState.activateProfile(id: String) {
-    if (id == activeProfile) return
-    captureActiveProfile()
-    val target = if (id == "sub") subProfile() else profiles.firstOrNull { it.id == id }
-    if (target == null) { message = "Профиль недоступен"; return }
-    loadProfile(target); activeProfile = id; save()
-}
+private fun AppState.profileCatalog() = RoutingProfileCatalog(profiles.toList(), activeProfile,
+    RoutingProfileDraft(rules.toList(), presets.toSet(), exceptRu, useWhitelist, domainStrategy, defaultAction))
 
-internal fun AppState.newProfile(name: String, copy: Boolean) {
-    captureActiveProfile()
-    val id = UUID.randomUUID().toString()
-    val p = if (copy) Profile(id, name, rules.toList(), presets.toSet(), exceptRu, useWhitelist, domainStrategy, defaultAction) else Profile(id, name, emptyList(), emptySet(), false, false, 1, 0)
-    profiles += p; loadProfile(p); activeProfile = id; save()
-}
+private fun AppState.editProfiles(transform: (RoutingProfileCatalog) -> RoutingProfileCatalog?): Boolean =
+    synchronized(AppState) {
+        if (frozen) return@synchronized false
+        val before = profileCatalog()
+        val next = transform(before) ?: run {
+            message = "Профиль недоступен"
+            return@synchronized false
+        }
+        if (next == before) return@synchronized true
+        try {
+            SettingsMutation.apply(frozen, Demo.active, {
+                set({ profiles.toList() }, { profiles.clear(); profiles.addAll(it) }, next.profiles)
+                set(AppState::activeProfile, next.activeId)
+                set({ rules.toList() }, { rules.clear(); rules.addAll(it) }, next.draft.rules)
+                set({ presets.toList() }, { presets.clear(); presets.addAll(it) }, next.draft.presets.toList())
+                set(AppState::exceptRu, next.draft.exceptRu)
+                set(AppState::useWhitelist, next.draft.whitelist)
+                set(AppState::domainStrategy, next.draft.domainStrategy)
+                set(AppState::defaultAction, next.draft.defaultAction)
+            }) { trySave() }
+        } catch (_: Exception) {
+            message = "Не удалось сохранить профиль: изменения отменены"
+            false
+        }
+    }
 
-internal fun AppState.renameProfile(id: String, name: String) { profiles.indexOfFirst { it.id == id }.let { if (it >= 0) profiles[it] = Profile(id, name, profiles[it].rules, profiles[it].presets, profiles[it].exceptRu, profiles[it].wl, profiles[it].ds, profiles[it].dflt) }; save() }
+internal fun AppState.activateProfile(id: String): Boolean =
+    editProfiles { it.activate(id, if (id == "sub") subProfile() else null) }
 
-internal fun AppState.deleteProfile(id: String) {
-    if (profiles.size <= 1) return
-    profiles.removeAll { it.id == id }
-    if (activeProfile == id) { val f = profiles.first(); loadProfile(f); activeProfile = f.id }
-    save()
-}
+internal fun AppState.newProfile(name: String, copy: Boolean): Boolean =
+    editProfiles { it.create(UUID.randomUUID().toString(), name, copy) }
+
+internal fun AppState.renameProfile(id: String, name: String): Boolean =
+    editProfiles { it.rename(id, name) }
+
+internal fun AppState.deleteProfile(id: String): Boolean =
+    editProfiles { it.delete(id) }
 
 internal fun AppState.profileName(id: String) = if (id == "sub") "Из подписки" else profiles.firstOrNull { it.id == id }?.name ?: ""
 

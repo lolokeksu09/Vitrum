@@ -1385,3 +1385,4 @@ S	Не удалось выполнить операцию каталога	Could
 S	Слишком много операций каталога. Повторите позже.	Too many catalog operations. Try again later.
 S	Не удалось выполнить обновление подписки	Could not refresh the subscription
 S	Очередь обновления подписок заполнена. Повторите позже.	Subscription refresh queue is full. Try again later.
+S	Не удалось сохранить профиль: изменения отменены	Could not save the profile: changes reverted

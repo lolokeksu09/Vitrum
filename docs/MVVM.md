@@ -48,3 +48,7 @@ CatalogActions is the process-scoped command boundary for catalog UI writes. Cat
 ## Idle selection owner
 
 IdleServerSelection is shared by manual selection, quick-connect and idle network automation. It revalidates the target ID/link and rejects protected/busy/frozen state under AppState monitor; SettingsMutation rolls back a rejected submission. QuickStart and permission requests carry the link in memory, never saved state or logs. Home kill-switch and scenario override edit together. RayVpnService still owns active switch/failover publication; no changes to its lifecycle or routing. The AppState monitor does not globally serialize service transitions; physical VPN checks remain required.
+
+## Routing profile transactions
+
+RoutingProfileCatalog stages transitions independently of AppState and preserves existing rule references. Profile edits and scoped routing repository edits use SettingsMutation rollback; rule editors distinguish stale targets from rejected persistence. Scenarios request profile reload only on accepted activation. The app-selection draft flow is unchanged; SharedPreferences.apply remains asynchronous and full concurrent/disk/physical VPN acceptance is not established.

@@ -115,3 +115,7 @@ Stacked on integrated #218 head `e81ef698c235cef02e50d4558f21ffe57014fdfe` while
 ### Idle server selection and home mutation boundary
 
 #220 merged `607b5c740d905b1716a9d8f641bfb5d8e238a41b` after exact-head checks 46442800823 and 46442800815 passed. Share idle server validation/rollback between manual choice, quick connection and idle network policy selection; only an accepted save authorizes the new choice. QuickStart carries the measured link in memory so the queued request cannot match a different link under the same ID; reuse it for the permission gate. Home kill-switch edits use reversible compound mutation. Three new JVM cases. Active manual switching/failover and service session locks remain unchanged; no global isolation guarantee or physical VPN acceptance. Existing async preference submission remains async. Exact-head CI pending.
+
+### Routing profile transaction slice
+
+Stacked on #221 while its checks run. Stage activate/create/copy/rename/delete in RoutingProfileCatalog; preserve outgoing draft and rule identity, use the existing reversible SettingsMutation boundary to restore touched values after rejected submission. Routing flags, presets, rule edits and bank confirmation use the same boundary. A failed rule save keeps its editor open and a failed scenario profile change does not request reload. Four new JVM cases. App-selection dialog draft/save path, other legacy writers, global disk durability and physical VPN acceptance remain open. No schema or VPN engine change. Merge only after #221 and integrated checks.
