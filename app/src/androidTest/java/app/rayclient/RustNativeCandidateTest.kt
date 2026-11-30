@@ -29,6 +29,62 @@ class RustNativeCandidateTest {
         }
     }
 
+    @Test fun androidPipeDescriptorSurvivesExecAndParentFlagsRemain() {
+        requireArm64Candidate()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val exe = File(ctx.applicationInfo.nativeLibraryDir, "libvitrum_fd_probe.so")
+        assertTrue("Install the instrumented Rust Clone with FD fixture", exe.isFile)
+        val dir = java.nio.file.Files.createTempDirectory(ctx.cacheDir.toPath(), "rust-fd-").toFile()
+        val log = File(dir, "probe.log")
+        val pipe = android.os.ParcelFileDescriptor.createPipe()
+        var handle = -1
+        try {
+            val read = pipe[0]
+            val flags = android.system.Os.fcntlInt(read.fileDescriptor, android.system.OsConstants.F_GETFD, 0)
+            android.system.Os.fcntlInt(read.fileDescriptor, android.system.OsConstants.F_SETFD,
+                flags or android.system.OsConstants.FD_CLOEXEC)
+            val before = android.system.Os.fcntlInt(read.fileDescriptor, android.system.OsConstants.F_GETFD, 0)
+            assertTrue(before and android.system.OsConstants.FD_CLOEXEC != 0)
+            android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use {
+                it.write("VITRUM_FD_TEST\n".toByteArray(Charsets.US_ASCII))
+            }
+            handle = Native.start(exe.absolutePath, File(dir, "unused").absolutePath,
+                ctx.filesDir.absolutePath, log.absolutePath, read.fd)
+            assertTrue("FD probe spawn failed", handle > 0)
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5000
+            while (Native.isRunning(handle) && android.os.SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(20)
+            }
+            assertFalse("FD probe did not exit", Native.isRunning(handle))
+            assertEquals("FD_PROBE_PASS", log.readText().trim())
+            assertEquals("Parent FD flags changed", before,
+                android.system.Os.fcntlInt(read.fileDescriptor, android.system.OsConstants.F_GETFD, 0))
+        } finally {
+            Native.stop(handle)
+            pipe.forEach { runCatching { it.close() } }
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun invalidDescriptorRejectsSpawnBeforeExec() {
+        requireArm64Candidate()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val exe = File(ctx.applicationInfo.nativeLibraryDir, "libvitrum_fd_probe.so")
+        assertTrue(exe.isFile)
+        val dir = java.nio.file.Files.createTempDirectory(ctx.cacheDir.toPath(), "rust-bad-fd-").toFile()
+        val log = File(dir, "probe.log")
+        var handle = -1
+        try {
+            handle = Native.start(exe.absolutePath, File(dir, "unused").absolutePath,
+                ctx.filesDir.absolutePath, log.absolutePath, Int.MAX_VALUE)
+            assertTrue("Invalid descriptor must fail before exec", handle <= 0)
+            assertFalse(log.exists() && log.readText().contains("FD_PROBE_PASS"))
+        } finally {
+            Native.stop(handle)
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun isolatedXrayHandlesRemainIndependent() {
         val i = InstrumentationRegistry.getInstrumentation()
         requireArm64Candidate()

@@ -59,7 +59,7 @@ jobs:
         run: |
           python3 tools/verify-clone-shortcuts.py --self-test
           bash tools/verify-clone-apk.sh app/build/outputs/apk/clone/app-clone.apk
-          python3 tools/verify-rust-apk.py candidate app/build/outputs/apk/clone/app-clone.apk
+          python3 tools/verify-rust-apk.py device-test app/build/outputs/apk/clone/app-clone.apk
       - uses: actions/upload-artifact@v7
         with:
           name: Vitrum-Rust-Clone-device-test

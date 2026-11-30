@@ -60,6 +60,9 @@ android {
     // Candidate libraries are opt-in. The Release qualification path is unsigned only.
     if (rustCandidate) {
         sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)
+        if (!optimizedRustClone) {
+            sourceSets.getByName("clone").jniLibs.srcDir(layout.buildDirectory.dir("rust-device-fixture/jniLibs").get().asFile)
+        }
     }
     if (rustReleaseQualification) {
         sourceSets.getByName("release").jniLibs.srcDir(layout.buildDirectory.dir("rust-candidate/jniLibs").get().asFile)

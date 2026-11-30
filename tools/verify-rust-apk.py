@@ -7,14 +7,17 @@ import zipfile
 
 mode, apk, *args = sys.argv[1:]
 names = ("libvitrum_process.so", "libspawn_rust_jni.so")
+fixture = "libvitrum_fd_probe.so"
 with zipfile.ZipFile(apk) as archive:
     entries = archive.namelist()
-    matching = [n for n in entries if n.startswith("lib/") and n.rsplit("/", 1)[-1] in names]
+    matching = [n for n in entries if n.startswith("lib/") and n.rsplit("/", 1)[-1] in (*names, fixture)]
     if mode == "absent":
         if matching:
             raise SystemExit("Unexpected Rust libraries in regular APK")
-    elif mode == "candidate":
+    elif mode in ("candidate", "device-test"):
         expected = ["lib/arm64-v8a/" + name for name in names]
+        if mode == "device-test":
+            expected.append("lib/arm64-v8a/" + fixture)
         if sorted(matching) != sorted(expected):
             raise SystemExit("Candidate native library set mismatch")
         if "lib/arm64-v8a/libxray.so" not in entries:
