@@ -46,6 +46,8 @@ internal fun MainActivity.ServersTab() {
     val internetAvailable = ui.internetAvailable
     var confirmDel by remember { mutableStateOf<Sub?>(null) }
     var infoSub by remember { mutableStateOf<Sub?>(null) }
+    val comparison by model.comparison.collectAsStateWithLifecycle()
+    var showComparison by remember { mutableStateOf(false) }
     val countries = ui.countries
     val countryNow = ui.effectiveCountry
     val favList = ui.favorites
@@ -91,6 +93,16 @@ internal fun MainActivity.ServersTab() {
             }
             Segmented(listOf("Все", "Избранное").map(I18n::tr), if (ui.filters.favoritesOnly) 1 else 0,
                 Modifier.padding(top = 10.dp)) { model.showFavorites(it == 1) }
+            if (ui.hasAuto || ui.filters.type != CatalogType.ALL) {
+                Segmented(listOf("Все", "Обычные серверы", "Авто-серверы").map(I18n::tr), ui.filters.type.ordinal,
+                    Modifier.padding(top = 6.dp)) { model.selectType(CatalogType.entries[it]) }
+            }
+            if (comparison.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ showComparison = true }, Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(I18n.tr("Сравнение серверов") + " · " + comparison.size + "/" + CatalogComparison.LIMIT)
+                }
+                TextButton({ model.clearComparison() }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
+            }
             FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (countries.size >= 2) {
                     var countryMenu by remember { mutableStateOf(false) }
@@ -222,6 +234,12 @@ internal fun MainActivity.ServersTab() {
                                 Text(sub.name, style = MaterialTheme.typography.titleSmall)
                                 val upd = if (sub.updated == 0L) I18n.tr("обновления ещё не было") else I18n.tr("обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(sub.updated)))
                                 Text(I18n.tr("${group.count} серверов · $upd"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (group.autoCount > 0) Text(I18n.tr("Авто-серверы") + ": " + group.autoCount, style = MaterialTheme.typography.labelSmall)
+                                group.refresh?.let { status ->
+                                    Text(subscriptionRefreshLabel(status.phase),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (status.phase in setOf(SubscriptionRefreshPhase.FAILED, SubscriptionRefreshPhase.PARTIAL, SubscriptionRefreshPhase.PROTECTED, SubscriptionRefreshPhase.UNSUPPORTED)) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             }
                             Box {
@@ -247,6 +265,26 @@ internal fun MainActivity.ServersTab() {
                 if (expanded) items(list, key = { it.server.id }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem(), showSubscription = false) }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+    if (showComparison) {
+        val rows = comparison.mapNotNull { id -> ui.comparisonRows.firstOrNull { it.server.id == id } }
+        RayDialogFrame(title = I18n.tr("Сравнение серверов"), onDismiss = { showComparison = false },
+            content = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(I18n.tr("Последние доступные замеры могут отличаться по методу и времени."), style = MaterialTheme.typography.bodySmall)
+                    if (rows.isEmpty()) Text(I18n.tr("Нет данных"))
+                    rows.forEach { row ->
+                        Column {
+                            Text(row.server.name, style = MaterialTheme.typography.titleSmall)
+                            Text(I18n.tr("Задержка") + ": " + (row.ping?.takeIf { it >= 0 }?.let { "$it " + I18n.tr("мс") } ?: "—"))
+                            Text(I18n.tr("Стабильность") + ": " + (if (row.sampleCount >= 3) "${(row.uptime * 100).roundToInt()}% · ${row.sampleCount}" else I18n.tr("Нет данных")),
+                                style = MaterialTheme.typography.bodySmall)
+                            row.note?.takeIf { it.isNotBlank() && (row.ping ?: 0) < 0 }?.let { Text(I18n.tr(it), style = MaterialTheme.typography.bodySmall, color = Pal.Amber) }
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton({ model.clearComparison(); showComparison = false }) { Text(I18n.tr("Очистить")) } },
+            dismissButton = { TextButton({ showComparison = false }) { Text(I18n.tr("Закрыть")) } })
     }
     confirmDel?.let { s ->
         RayConfirmDialog(
@@ -284,6 +322,23 @@ internal fun MainActivity.ServersTab() {
 internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifier: Modifier = Modifier, showSubscription: Boolean = true) {
     val model = serverCatalogViewModel
     val s = row.server
+    val compared by model.comparison.collectAsStateWithLifecycle()
+    var details by remember(s.id) { mutableStateOf(false) }
+    if (details) {
+        val summary = model.autoSummary(s.id)
+        RayDialogFrame(title = s.name, onDismiss = { details = false }, content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (summary == null) Text(I18n.tr("Конфигурация авто-сервера недоступна"))
+                else {
+                    Text(I18n.tr("Серверов в конфигурации") + ": " + summary.outbounds)
+                    Text(I18n.tr("Балансировщики") + ": " + summary.balancers)
+                    Text(I18n.tr("Кандидаты основного балансировщика") + ": " + summary.candidates)
+                    Text(I18n.tr("Стратегия панели") + ": " + (summary.strategy ?: "—"))
+                    Text(I18n.tr("Наблюдатель") + ": " + I18n.tr(if (summary.observer) "Включён" else "Выключен"))
+                }
+            }
+        }, confirmButton = { TextButton({ details = false }) { Text(I18n.tr("Закрыть")) } })
+    }
     val selected = row.selected
     val fav = row.favorite
     val (flag, nm) = remember(s.name) { splitFlag(s.name) }
@@ -368,6 +423,9 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
             }
         }
         DropdownMenu(menu, { menu = false }) {
+            if (s.isAuto) DropdownMenuItem({ Text(I18n.tr("Состав авто-сервера")) }, { menu = false; details = true })
+            DropdownMenuItem({ Text(I18n.tr(if (s.id in compared) "Убрать из сравнения" else "Добавить к сравнению")) },
+                { menu = false; model.toggleComparison(s.id) }, enabled = s.id in compared || compared.size < CatalogComparison.LIMIT)
             if (!s.isAuto) DropdownMenuItem({ Text(I18n.tr("Копировать адрес")) }, { menu = false; copy(s.link) })
             if (!s.isAuto) DropdownMenuItem({ Text(I18n.tr("Показать QR-код")) }, { menu = false; qrAsk = true })
             DropdownMenuItem({ Text(I18n.tr(if (fav) "Убрать из избранного" else "В избранное")) }, { menu = false; model.toggleFavorite(s.id) })
@@ -407,3 +465,13 @@ internal fun MainActivity.AddDialog(onClose: () -> Unit) {
 }
 
 // ================================================================ Маршруты
+
+private fun subscriptionRefreshLabel(phase: SubscriptionRefreshPhase): String = I18n.tr(when (phase) {
+    SubscriptionRefreshPhase.DOWNLOADING -> "Обновление подписок…"
+    SubscriptionRefreshPhase.JSON -> "Загрузка авто-серверов"
+    SubscriptionRefreshPhase.DONE -> "Обновление завершено"
+    SubscriptionRefreshPhase.PARTIAL -> "Обычные серверы обновлены; JSON не обновлён"
+    SubscriptionRefreshPhase.FAILED -> "Ошибка обновления подписки"
+    SubscriptionRefreshPhase.PROTECTED -> "Обновление не применено: активный сервер"
+    SubscriptionRefreshPhase.UNSUPPORTED -> "Нет поддерживаемых серверов"
+})

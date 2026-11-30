@@ -15,6 +15,26 @@ class ServerCatalogProjectionTest {
     private fun project(input: CatalogSource = source, filters: CatalogFilters = CatalogFilters(), online: Boolean = true) =
         CatalogProjection.build(input, filters, online, { null }, { _, _ -> 0.5 })
 
+    @Test fun typeFiltersAndComparisonRetainAllSources() {
+        val auto = Server("auto", "Auto", "vitrum-auto://sub/auto", "sub")
+        val data = source.copy(servers = source.servers + auto)
+        val filtered = project(data, CatalogFilters(type = CatalogType.AUTO))
+        assertTrue(filtered.hasAuto)
+        assertEquals(listOf("auto"), filtered.groups.single().rows.map { it.server.id })
+        assertEquals(1, filtered.groups.single().autoCount)
+        assertEquals(3, filtered.groups.single().count)
+        assertTrue(filtered.manual.isEmpty())
+        assertEquals(4, filtered.comparisonRows.size)
+        assertEquals(3, project(data, CatalogFilters(type = CatalogType.ORDINARY)).let { it.favorites.size + it.manual.size + it.groups.sumOf { g -> g.rows.size } })
+        assertTrue(CatalogGroupPolicy.filtered(CatalogFilters(type = CatalogType.AUTO)))
+    }
+
+    @Test fun comparisonSelectionIsBoundedAndToggleable() {
+        val ids = (1..5).fold(emptyList<String>()) { a, n -> CatalogComparison.toggle(a, n.toString()) }
+        assertEquals(listOf("1", "2", "3", "4"), ids)
+        assertEquals(listOf("1", "3", "4"), CatalogComparison.toggle(ids, "2"))
+    }
+
     @Test fun favoritesAreNotDuplicatedAndSubscriptionRemainsManageable() {
         val ui = project()
         assertEquals(listOf(de.id), ui.favorites.map { it.server.id })

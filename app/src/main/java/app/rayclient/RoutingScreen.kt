@@ -302,6 +302,28 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     TextButton({ AppState.ruGeo = false; GeoData.delete(ctx); AppState.save() }, enabled = !AppState.ruGeoBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Удалить файл")) }
                 }
             }
+            GeoData.attempt?.let { attempt ->
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val stage = when (attempt.stage) {
+                        GeoData.Stage.DOWNLOAD -> I18n.tr("Загрузка базы")
+                        GeoData.Stage.CONTENT -> I18n.tr("Проверка содержимого")
+                        GeoData.Stage.XRAY -> I18n.tr("Проверка Xray")
+                        GeoData.Stage.PUBLISH -> I18n.tr("Установка базы")
+                        GeoData.Stage.DONE -> I18n.tr("Базы для России обновлены")
+                    }
+                    Text(stage, style = MaterialTheme.typography.titleSmall)
+                    attempt.reason?.let { reason ->
+                        val title = reason.substringBefore(": ")
+                        val detail = reason.substringAfter(": ", "")
+                        Text(I18n.tr(title) + if (detail.isEmpty()) "" else ": " + detail,
+                            color = Pal.Amber, style = MaterialTheme.typography.bodyMedium)
+                        Text(I18n.tr("Кандидат не установлен. Рабочая база сохранена."),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(attempt.at)), style = MaterialTheme.typography.labelSmall)
+                    attempt.digest?.let { Text("SHA-256: " + it, style = MaterialTheme.typography.labelSmall) }
+                }
+            }
             if (askGeo) RayConfirmDialog(
                 title = I18n.tr("Скачать базу IP для России?"),
                 message = I18n.tr("Будет скачано около 18 МБ с github.com. Если вы на мобильном интернете, это расходует трафик. Применится при следующем подключении."),

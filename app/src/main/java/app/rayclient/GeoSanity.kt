@@ -172,14 +172,25 @@ object GeoSanity {
     private fun checkParsed(parse: () -> Map<String, List<Cidr>>): String? {
         val m = try { parse() } catch (_: Exception) { return "файл не разобрался" }
         val priv = m["private"]; if (priv.isNullOrEmpty() || m["ru"].isNullOrEmpty()) return "нет меток private или ru"
-        if (priv.any { c -> RESERVED.none { inside(c, it) } }) return "метка private выходит за зарезервированные диапазоны"
+        val outside = priv.firstOrNull { c -> RESERVED.none { inside(c, it) } }
+        if (outside != null) return "метка private выходит за зарезервированные диапазоны: ${formatCidr(outside)}"
         for (t in GUARDED) {
             val list = m[t] ?: continue
-            if (list.any { (it.ip.size == 4 && it.prefix < MIN_V4_PREFIX) || (it.ip.size == 16 && it.prefix < MIN_V6_PREFIX) }) return "метка $t содержит слишком широкий диапазон"
+            val broad = list.firstOrNull { (it.ip.size == 4 && it.prefix < MIN_V4_PREFIX) || (it.ip.size == 16 && it.prefix < MIN_V6_PREFIX) }
+            if (broad != null) return "метка $t содержит слишком широкий диапазон: ${formatCidr(broad)}"
             val share = list.filter { it.ip.size == 4 }.sumOf { 2.0.pow(32 - it.prefix) } / 4294967296.0 * 100
             if (share > MAX_SHARE) return "метка $t занимает слишком большую долю адресов"
         }
         return null
+    }
+
+    /** Numeric only: no reverse DNS or untrusted protobuf tag text. Preserve IPv6 width. */
+    private fun formatCidr(c: Cidr): String {
+        val ip = if (c.ip.size == 4) c.ip.joinToString(".") { (it.toInt() and 255).toString() }
+        else c.ip.toList().chunked(2).joinToString(":") { pair ->
+            (((pair[0].toInt() and 255) shl 8) or (pair[1].toInt() and 255)).toString(16)
+        }
+        return "$ip/${c.prefix}"
     }
 
     private fun Double.pow(e: Int): Double = Math.pow(this, e.toDouble())

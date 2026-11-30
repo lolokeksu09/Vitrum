@@ -2,6 +2,9 @@ package app.rayclient
 
 import android.content.Context
 import android.system.Os
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -15,6 +18,13 @@ import java.security.MessageDigest
  */
 object GeoData {
     const val BASE = "https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/"
+    internal enum class Stage { DOWNLOAD, CONTENT, XRAY, PUBLISH, DONE }
+    internal data class Attempt(val stage: Stage, val at: Long, val reason: String? = null, val digest: String? = null)
+    internal var attempt by mutableStateOf<Attempt?>(null)
+        private set
+    private fun report(stage: Stage, reason: String? = null, digest: String? = null) {
+        attempt = Attempt(stage, System.currentTimeMillis(), reason, digest)
+    }
     private const val MIN = 1_000_000L
     private const val MAX = 120_000_000L
 
@@ -80,13 +90,14 @@ object GeoData {
             var alive = pid > 0; repeat(12) { if (alive) { Thread.sleep(250); alive = Native.isRunning(pid) } }
             if (!alive) pid = 0   // завершившийся процесс уже убран alive(): его PID трогать нельзя
             alive
-        } finally { Native.stop(pid); runCatching { cfg.delete(); log.delete() } }
+        } finally { stopNativeProcessIfStarted(pid) { Native.stop(it) }; runCatching { cfg.delete(); log.delete() } }
     }
 
     /** Скачать, проверить и включить базу. Работает в фоне, итог в AppState.message. */
     @Synchronized fun update(ctx: Context, enableAfter: Boolean = false) {
         if (AppState.ruGeoBusy || AppState.frozen) return
         AppState.ruGeoBusy = true
+        report(Stage.DOWNLOAD)
         val app = ctx.applicationContext
         Thread {
             var staging: File? = null
@@ -96,18 +107,32 @@ object GeoData {
                 staging = work
                 val candidate = File(work, "geoip.dat")
                 val err = fetchVerified(BASE + "geoip.dat", BASE + "geoip.dat.sha256sum", candidate)
-                if (err != null) { AppState.message = "Не удалось скачать базу: $err"; return@Thread }
+                if (err != null) {
+                    report(Stage.DOWNLOAD, "Не удалось скачать базу")
+                    AppState.message = "Не удалось скачать базу"; return@Thread
+                }
+                val digest = sha256(candidate)
+                report(Stage.CONTENT, digest = digest)
                 val bad = GeoSanity.check(candidate)
-                if (bad != null) { AppState.message = "База отклонена: $bad"; return@Thread }
+                if (bad != null) {
+                    report(Stage.CONTENT, bad, digest)
+                    AppState.message = "База отклонена: $bad"; return@Thread
+                }
                 val bundled = File(app.filesDir, "geosite.dat")
                 val gs = File(work, "geosite.dat")
                 runCatching { Os.symlink(bundled.absolutePath, gs.absolutePath) }.onFailure { bundled.copyTo(gs, overwrite = true) }
+                report(Stage.XRAY, digest = digest)
                 if (!validate(app, work)) {
+                    report(Stage.XRAY, "Xray не принял скачанную базу, оставлена прежняя", digest)
                     AppState.message = "Xray не принял скачанную базу, оставлена прежняя"
                     return@Thread
                 }
+                report(Stage.PUBLISH, digest = digest)
                 synchronized(AppState) {
-                    if (AppState.frozen) return@Thread
+                    if (AppState.frozen) {
+                        report(Stage.PUBLISH, "Обновление не применено", digest)
+                        return@Thread
+                    }
                     val liveSite = File(d, "geosite.dat")
                     if (!liveSite.exists()) {
                         runCatching { Os.symlink(bundled.absolutePath, liveSite.absolutePath) }
@@ -130,8 +155,13 @@ object GeoData {
                     if (enableAfter) AppState.ruGeo = true
                     AppState.save()
                 }
+                report(Stage.DONE, digest = digest)
                 AppState.message = if (RayVpnService.connected) "Базы для России обновлены. Они применятся при следующем подключении" else "Базы для России обновлены"
-            } catch (e: Exception) { AppState.message = "Не удалось обновить базу: ${e.message ?: e.javaClass.simpleName}" }
+            } catch (_: Exception) {
+                val previous = attempt
+                report(previous?.stage ?: Stage.DOWNLOAD, "Не удалось обновить базу", previous?.digest)
+                AppState.message = "Не удалось обновить базу"
+            }
             finally { staging?.deleteRecursively(); AppState.ruGeoBusy = false }
         }.start()
     }

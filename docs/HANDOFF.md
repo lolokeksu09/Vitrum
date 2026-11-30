@@ -64,7 +64,7 @@ The Lite workflow must not automatically create or overwrite the already publish
 - Historical plans and intermediate release notes are retained. Their historical status is stated in the documents; deletion is not required.
 - Subscription error messages must not include untrusted response body snippets, URLs or raw exception messages. Regression checks live in `SubscriptionErrorTextTest.kt`; this change is part of the 2.1.2 release candidate.
 
-- Post-2.1.4 modernization approved: see ROADMAP. Patch 1 merged #194 as f19b8f1c8fe2da93c05b8e54b22c4f57ab3d0627; 499 tests, 494 passed, 5 skipped, startup PASS. Physical acceptance pending. Patch 2 adds owned probe tasks, cooperative cancellation, progress, bounded transient history and DNS. Checks pending.
+- Post-2.1.4 modernization approved: see ROADMAP. Patch 1 merged #194 as f19b8f1c8fe2da93c05b8e54b22c4f57ab3d0627; 499 tests, 494 passed, 5 skipped, startup PASS. Physical acceptance pending. Patch 2 merged #195 as 1138a7b350a401c063611e3b9fb2dbcd2d38ebbf; 503 tests / 498 passed / 5 skipped, startup PASS. Patch 3 catalog comparison, type filter, safe plan summary, subscription refresh status and GeoIP failure details pending CI. No GeoIP allowlist change.
 
 ## Verification limits
 

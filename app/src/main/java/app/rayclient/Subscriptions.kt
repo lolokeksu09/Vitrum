@@ -55,6 +55,10 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             if (!current(s, expectedEpoch)) return
             expectedEpoch
         }
+        fun status(phase: SubscriptionRefreshPhase) = synchronized(AppState) {
+            if (current(s, epoch)) SubscriptionRefreshUi.set(s.id, phase)
+        }
+        status(SubscriptionRefreshPhase.DOWNLOADING)
         var connection: HttpURLConnection? = null
         try {
             val conn = (URL(urlOverride ?: s.url).openConnection() as HttpURLConnection).also { connection = it }
@@ -84,12 +88,13 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             val known = servers.filter { it.subId == s.id && !it.isAuto }.associate { it.link to it.id }
             val fresh = text.lines().map { it.trim() }.filter { Links.isSupported(it) }.mapNotNull { l ->
                 runCatching { Server(known[l] ?: UUID.randomUUID().toString(), Links.parse(l).name, l, s.id) }.getOrNull() }.distinctBy { it.id }
-            if (fresh.isEmpty()) { message = SubscriptionErrorText.unsupportedResponse(ctype); return }
+            if (fresh.isEmpty()) { status(SubscriptionRefreshPhase.UNSUPPORTED); message = SubscriptionErrorText.unsupportedResponse(ctype); return }
             val selectedBefore = servers.firstOrNull { it.id == selectedId }
             val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
             val incomingLinks = fresh.mapTo(mutableSetOf()) { it.link }
             if (selectedBefore?.subId == s.id && !selectedBefore.isAuto &&
                 !SubscriptionRefreshPolicy.mayApply(selectedBefore.subId, selectedBefore.link, s.id, incomingLinks, routeProtected)) {
+                status(SubscriptionRefreshPhase.PROTECTED)
                 message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
                 return
             }
@@ -110,14 +115,21 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             HappRouting.parse(routingHdr)?.dropped?.size?.takeIf { it > 0 }?.let { n -> message = "Подписка обновлена: ${fresh.size}. Пропущено слишком широких правил «напрямую»: $n" }
             fresh.size
             }
-            if (s.json) fetchAuto(s, urlOverride ?: s.url, epoch)?.let { n ->
-                synchronized(AppState) { if (current(s, epoch, requireJson = true)) message = "Подписка обновлена: ${freshCount}, авто-серверов: $n" }
-            }
+            if (s.json) {
+                status(SubscriptionRefreshPhase.JSON)
+                val n = fetchAuto(s, urlOverride ?: s.url, epoch)
+                synchronized(AppState) {
+                    if (current(s, epoch, requireJson = true)) {
+                        status(if (n == null) SubscriptionRefreshPhase.PARTIAL else SubscriptionRefreshPhase.DONE)
+                        if (n != null) message = "Подписка обновлена: ${freshCount}, авто-серверов: $n"
+                    }
+                }
+            } else status(SubscriptionRefreshPhase.DONE)
 
         } catch (e: Exception) {
             if (!synchronized(AppState) { current(s, epoch) }) return
             val fb = s.fallback
-            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch) } else message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
+            if (urlOverride == null && fb.startsWith("https://")) { message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch) } else { status(SubscriptionRefreshPhase.FAILED); message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}" }
         } finally { connection?.disconnect() }
     }
 }
@@ -182,6 +194,7 @@ internal fun AppState.deleteSub(s: Sub) {
         return
     }
     refreshEpoch.invalidate(s.id)
+    SubscriptionRefreshUi.clear(s.id)
     servers.removeAll { it.subId == s.id }; subs.removeAll { it.id == s.id }
     networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
     if (servers.none { it.id == selectedId }) selectedId = servers.firstOrNull()?.id
@@ -195,6 +208,7 @@ internal fun AppState.acceptMove(subId: String, newUrl: String) {
     synchronized(AppState) {
     if (frozen) return
     refreshEpoch.invalidate(subId)
+    SubscriptionRefreshUi.clear(subId)
     val i = subs.indexOfFirst { it.id == subId }
     if (i >= 0) { subs[i] = subs[i].copy(url = newUrl, declinedUrl = ""); save(); val s = subs[i]; refreshSub(s) }
     pendingMove = null
@@ -280,6 +294,7 @@ internal fun AppState.setJson(s: Sub, on: Boolean) {
         }
     }
     refreshEpoch.invalidate(s.id)
+    SubscriptionRefreshUi.clear(s.id)
     subs[i] = subs[i].copy(json = on)
     if (!on) {
         servers.removeAll { it.subId == s.id && it.isAuto }
