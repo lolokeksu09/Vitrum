@@ -15,9 +15,14 @@ internal object SmartGamingPolicy {
     fun choose(rows: List<GameRow>): GameRow? = rows.filter(::eligible).minWithOrNull(
         compareBy<GameRow>(::score).thenBy { it.loss }.thenBy { it.avg }.thenBy { it.id })
 
+    /** Exclusive expiry, matching the inclusive age check below. */
+    fun expiresAt(startedAt: Long): Long = startedAt + MAX_AGE_MS + 1L
+
     fun fresh(startedAt: Long, now: Long): Boolean =
         startedAt >= 0 && now >= startedAt && now - startedAt <= MAX_AGE_MS
 }
+
+internal data class CurrentGamingRecommendation(val row: GameRow, val expiresAt: Long)
 
 /** Keep measured identities local; never print links, target URLs or plan data. */
 internal class SmartGamingMeasurement(val target: ServerProbeEngine.Target, val row: GameRow) {
