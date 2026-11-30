@@ -15,10 +15,8 @@ internal class GameViewModel(private val repository: GameRepository,
         emit(snapshot.withoutExpiredRecommendation(now()))
         val expiresAt = snapshot.recommendationExpiresAt ?: return@transformLatest
         val remaining = expiresAt - now()
-        if (remaining > 0) {
-            delay(remaining)
-            emit(snapshot.withoutExpiredRecommendation(expiresAt))
-        }
+        if (remaining > 0) delay(remaining)
+        emit(snapshot.withoutExpiredRecommendation(expiresAt))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current().withoutExpiredRecommendation(now()))
     fun setMode(enabled: Boolean) = repository.setMode(enabled)
     fun setTarget(target: String) = repository.setTarget(target)
