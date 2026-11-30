@@ -49,4 +49,4 @@ Patch 2 first delivery: token-owned cooperative cancellation, progress and bound
 
 Patch 3: ordinary/auto filter, up to four selected catalog rows for comparison, safe plan counts/strategy, transient per-subscription refresh status, detailed GeoIP validation stage and numeric rejected CIDR. No changes to reserved CIDR policy or active VPN semantics. Actual upstream rejected file still needed to diagnose compatibility; status/history transient, per-server method-aware persistent history still open.
 
-Patch 4 first delivery: single-use permission ownership, no automatic toggle of an existing VPN from connect-only triggers, report and speed session ownership, stale rule-save feedback. Rule conflict/order and physical recovery observations remain open.
+Patch 4 first delivery: single-use permission ownership, no automatic toggle of an existing VPN from connect-only triggers, report and speed session ownership, stale rule-save feedback. Add bounded, advisory literal domain/IP/port overlap warnings (same-kind, different action) and invalidate DNS inspection on visible settings/session changes. Actual DNS/routes and physical recovery remain open.

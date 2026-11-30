@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -91,9 +92,19 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
         while (true) { delay(10_000); emit(Unit) }
     }.flatMapLatest { snapshotFlow { repository.current() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
-    private val inspection = MutableStateFlow<DnsInspection?>(null)
-    val dns = inspection.asStateFlow()
-    fun inspectDns() { inspection.value = repository.inspectDns() }
+    private val inspection = MutableStateFlow<OwnedDnsInspection?>(null)
+    // Poll non-Compose Android network state as well as observing Compose settings.
+    private val dnsKeys = flow {
+        emit(Unit)
+        while (true) { delay(10_000); emit(Unit) }
+    }.flatMapLatest { snapshotFlow { repository.dnsKey() } }
+    val dns = combine(inspection, dnsKeys) { value, key -> value?.current(key) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), null)
+    fun inspectDns() {
+        val key = repository.dnsKey()
+        val value = repository.inspectDns()
+        inspection.value = if (key == repository.dnsKey()) OwnedDnsInspection(value, key) else null
+    }
     fun reset() { inspection.value = null }
     fun full() = repository.full()
     fun family() = repository.family()

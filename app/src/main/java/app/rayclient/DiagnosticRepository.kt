@@ -108,6 +108,17 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
 }
 
 internal data class DnsInspection(val plain: DnsAuditResult?, val encrypted: EncryptedDnsRouteResult?, val privateDns: AndroidPrivateDnsMode)
+
+/** Snapshot identity for visible routing settings and connection changes. No credentials. */
+internal data class DnsInspectionKey(
+    val profile: String,
+    val rules: List<List<Any>>,
+    val settings: List<Any>,
+    val token: Long
+)
+internal data class OwnedDnsInspection(val value: DnsInspection, val key: DnsInspectionKey) {
+    fun current(currentKey: DnsInspectionKey): DnsInspection? = value.takeIf { key == currentKey }
+}
 internal data class ShieldUiState(
     val checks: List<Check>, val score: ShieldScore, val family: FamilyHttpSnapshot?,
     val history: List<ShieldAuditEntry>, val busy: Boolean, val ready: Boolean, val connected: Boolean,
@@ -118,6 +129,7 @@ internal data class ShieldUiState(
 internal interface ShieldRepository {
     fun current(): ShieldUiState
     fun inspectDns(): DnsInspection
+    fun dnsKey(): DnsInspectionKey
     fun full()
     fun family()
     fun compareDirect()
@@ -141,6 +153,18 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
             AppState.shieldNet?.ports?.isNotEmpty() == true, AppState.rootOn, AppState.ownersBusy,
             AppState.portOwners, AppState.traceBusy, AppState.traceResult, AppState.truthBusy, AppState.truthResult)
     }
+    override fun dnsKey() = DnsInspectionKey(
+        AppState.activeProfile,
+        AppState.rules.map { listOf(it.kind, it.value, it.action, it.enabled) },
+        listOf(AppState.presets.toSet(), AppState.exceptRu, AppState.useWhitelist,
+            AppState.ruGeo, AppState.ruGeoAt, AsnUi.version, AppState.domainStrategy,
+            AppState.transport, AppState.gameMode, AppState.dnsIps().toList(), AppState.dnsDoh,
+            AppState.dnsTcp, AppState.dnsQuery, AppState.fakeDns, AppState.blockV6,
+            AppState.blockAds, AppState.bypassLan, AppState.sniff, AppState.defaultAction,
+            RayVpnService.connected, RayVpnService.busy, RayVpnService.blocked,
+            RayVpnService.switching, RayVpnService.since, AndroidPrivateDnsObservation.read(app)),
+        ConnectionEvidence.token
+    )
     override fun inspectDns(): DnsInspection {
         val options = runCatching { AppState.routingOptions() }.getOrNull()
         val resolvers = AppState.dnsIps()

@@ -28,6 +28,16 @@ class DiagnosticMvvmPolicyTest {
         assertFalse(connected.matches(session.copy(path = "/other"), "synthetic"))
         assertFalse(connected.matches(session.copy(ready = false), "synthetic"))
     }
+    @Test fun dnsSnapshotRejectsChangedProfileRulesSettingsOrEpoch() {
+        val key = DnsInspectionKey("a", listOf(listOf(2, "53", 0, true)), listOf(false, "1.1.1.1"), 7)
+        val snapshot = DnsInspection(null, null, AndroidPrivateDnsMode.UNKNOWN)
+        val owned = OwnedDnsInspection(snapshot, key)
+        assertSame(snapshot, owned.current(key.copy()))
+        assertNull(owned.current(key.copy(profile = "b")))
+        assertNull(owned.current(key.copy(rules = emptyList())))
+        assertNull(owned.current(key.copy(settings = listOf(true, "1.1.1.1"))))
+        assertNull(owned.current(key.copy(token = 8)))
+    }
     @Test fun directIpChecksRequireExplicitConsent() {
         for (kind in listOf(DiagnosticKind.PORTS, DiagnosticKind.ALL_PORTS)) {
             assertFalse(DiagnosticRequestPolicy.allow(kind, false))
