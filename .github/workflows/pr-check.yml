@@ -36,6 +36,8 @@ jobs:
       - name: Fetch verified Xray runtime assets
         run: tools/FETCH_BINARIES.sh --linux
       - name: Run full JVM unit test suite
+        env:
+          VITRUM_REQUIRE_GEO_ASSETS: 'true'
         run: ./gradlew :app:testCloneUnitTest --no-daemon --no-build-cache --console=plain
       - name: Upload JVM unit test reports
         if: always()

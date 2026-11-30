@@ -155,44 +155,27 @@ object AppState {
     private val lockedKeys = mutableSetOf<String>()
 
     /** Prepare every sensitive field before editing preferences. Never persist a partial snapshot. */
-    internal fun sealSnapshot(fields: Map<String, String>, locked: Set<String>, seal: (String) -> String?): Map<String, String>? {
-        if (fields.keys.any { it in locked }) return null
-        val result = LinkedHashMap<String, String>()
-        for ((key, value) in fields) result[key] = seal(value) ?: return null
-        return result
-    }
+    internal fun sealSnapshot(fields: Map<String, String>, locked: Set<String>, seal: (String) -> String?): Map<String, String>? =
+        AppStatePersistence.sealSnapshot(fields, locked, seal)
 
     @Synchronized fun init(c: Context) {
         if (ctx != null) return
         ctx = c.applicationContext
         val p = prefs()
-        fun sealed(key: String): String = p.safeString(key, "[]")!!.let { raw -> Vault.open(raw) ?: run { lockedKeys += key; "[]" } }
-        runCatching {
-            JSONArray(sealed("servers")).let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let {
-                servers += Server(it.getString("id"), it.getString("name"), it.getString("link"), it.optString("subId").ifEmpty { null }) } }
-            JSONArray(sealed("subs")).let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let {
-                subs += Sub(it.getString("id"), it.getString("url"), it.getString("name"), it.optLong("updated"),
-                    it.optLong("used"), it.optLong("total"), it.optLong("expire"), it.optString("support"), it.optString("announce"), it.optString("routing"),
-                    it.optInt("ih"), it.optLong("rf"), it.optString("pg"), it.optString("fb"), it.optString("dn"), it.optBoolean("js")) } }
-            JSONArray(p.safeString("apps", "[]")).let { a -> for (i in 0 until a.length()) apps += a.getString(i) }
-            JSONArray(p.safeString("presets", "[]")).let { a -> for (i in 0 until a.length()) presets += a.getString(i) }
-            JSONArray(sealed("favs")).let { a -> for (i in 0 until a.length()) favs += a.getString(i) }
-            JSONArray(sealed("ssids")).let { a -> for (i in 0 until a.length()) trustedSsids += a.getString(i) }
-            p.safeString("networkServerPolicy", null)?.let { stored ->
-                val plain = Vault.open(stored)
-                if (plain == null) lockedKeys += "networkServerPolicy"
-                else runCatching {
-                    networkServerPolicy = NetworkServerPolicy.fromJson(JSONObject(plain))
-                }.onFailure { lockedKeys += "networkServerPolicy" }
-            }
-            JSONArray(p.safeString("rules", "[]")).let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { rules += Rule(it.getInt("k"), it.getString("v"), it.getInt("a"), it.optBoolean("e", true)) } }
-        }
-        runCatching {
-            JSONArray(p.safeString("profiles", "[]")).let { arr -> for (i in 0 until arr.length()) arr.getJSONObject(i).let { o ->
-                profiles += Profile(o.getString("id"), o.getString("name"),
-                    o.getJSONArray("rules").let { r -> (0 until r.length()).map { k -> r.getJSONObject(k).let { x -> Rule(x.getInt("k"), x.getString("v"), x.getInt("a"), x.optBoolean("e", true)) } } },
-                    o.getJSONArray("presets").let { r -> (0 until r.length()).map { k -> r.getString(k) }.toSet() }, o.optBoolean("exRu"), o.optBoolean("wl"), o.optInt("ds", 1), o.optInt("df", 0).coerceIn(0, 2)) } }
-        }
+        fun <T> field(key: String, encrypted: Boolean = false, default: String = "[]", decode: (String) -> T): T? =
+            AppStatePersistence.readField(key, lockedKeys, { p.getString(key, default) },
+                { if (encrypted) Vault.open(it) else it }, decode)
+        field("servers", true, decode = AppStatePersistence::servers)?.let { servers.addAll(it) }
+        field("subs", true, decode = AppStatePersistence::subscriptions)?.let { subs.addAll(it) }
+        field("apps", decode = AppStatePersistence::strings)?.let { apps.addAll(it) }
+        field("presets", decode = AppStatePersistence::strings)?.let { presets.addAll(it) }
+        field("favs", true, decode = AppStatePersistence::strings)?.let { favs.addAll(it) }
+        field("ssids", true, decode = AppStatePersistence::strings)?.let { trustedSsids.addAll(it) }
+        if (p.contains("networkServerPolicy")) field("networkServerPolicy", true, "{}") {
+            NetworkServerPolicy.fromJson(JSONObject(it))
+        }?.let { networkServerPolicy = it }
+        field("rules", decode = AppStatePersistence::rules)?.let { rules.addAll(it) }
+        field("profiles", decode = AppStatePersistence::profiles)?.let { profiles.addAll(it) }
         if (lockedKeys.isNotEmpty()) message = "Не удалось расшифровать сохранённые серверы. Данные на диске не тронуты; перезапустите приложение"
         networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
         selectedId = p.safeString("selected", null)
@@ -207,7 +190,9 @@ object AppState {
         connLog = p.safeBoolean("connLog", false)
         fragment = p.safeBoolean("fragment", false); mtu = TunParams.orDefault(p.safeInt("mtu", TunParams.DEFAULT_MTU)); speedUrl = p.safeString("speedUrl", SpeedTest.DEFAULT_URL)!!.ifBlank { SpeedTest.DEFAULT_URL }; bgHintShown = p.safeBoolean("bgHint", false); trafficLimitMobileOnly = p.safeBoolean("trLimMob", false); trafficLimitGb = p.safeInt("trLimitGb", 0).coerceIn(0, 100000); memLimit = p.safeInt("memLimit", 0).coerceIn(0, MemLimit.CHOICES.lastIndex); updAutoDefault = p.safeBoolean("updAutoDef", false); fakeDns = p.safeBoolean("fakeDns", false); dnsTcp = p.safeBoolean("dnsTcp", false); dnsQuery = p.safeInt("dnsQ", 0).coerceIn(0, 2); xrayLog = XrayLog.orDefault(p.safeString("xlog", XrayLog.DEFAULT)!!); notifSpeed = p.safeBoolean("notifSpeed", false); haptics = p.safeBoolean("haptics", true); rootOn = p.safeBoolean("rootOn", false);blockAds = p.safeBoolean("blockAds", false); blockV6 = p.safeBoolean("blockV6", false); bypassLan = p.safeBoolean("bypassLan", true); sniff = p.safeBoolean("sniff", true); fragLength = p.safeString("fragLen", fragLength)!!; fragInterval = p.safeString("fragInt", fragInterval)!!; fingerprint = p.safeString("fp", "")!!; secureScreen = p.safeBoolean("secure", false); shieldAuto = p.safeBoolean("shieldAuto", false); appLock = p.safeBoolean("appLock", false); privateNotif = p.safeBoolean("privNotif", true); gameMode = p.safeBoolean("gameMode", false); gameTarget = p.safeString("gameTarget", gameTarget)!!
         scenariosOn = p.safeBoolean("scenOn", false); balancerStrategy = p.safeInt("balStrat", 0).coerceIn(0, 3); schedOn = p.safeBoolean("schOn", false); schedFrom = p.safeInt("schFrom", 23 * 60).coerceIn(0, 1439); schedTo = p.safeInt("schTo", 7 * 60).coerceIn(0, 1439); scenarioKs = p.safeInt("scenKs", 0)
-        runCatching { JSONArray(p.safeString("scen", "[]")).let { a -> for (i in 0 until minOf(4, a.length())) a.getJSONObject(i).let { scen[i] = Scen(it.optInt("v"), it.optString("p"), it.optInt("k")) } } }
+        field("scen") { raw -> JSONArray(raw).let { a -> List(minOf(4, a.length())) { i ->
+            a.getJSONObject(i).let { Scen(it.optInt("v"), it.optString("p"), it.optInt("k")) }
+        } } }?.forEachIndexed { i, value -> scen[i] = value }
         monitor = p.safeBoolean("mon", false); monitorMin = p.safeInt("monMin", 60); monitorWifi = p.safeBoolean("monWifi", true); sortRating = p.safeBoolean("sortRating", false)
         Health.onChange = { HealthUi.version++ }; Health.load(c); TrafficLog.load(c)
         dnsPreset = p.safeInt("dnsPreset", 0); dnsCustom = p.safeString("dnsCustom", "")!!; dnsDoh = p.safeBoolean("dnsDoh", false)
@@ -227,29 +212,25 @@ object AppState {
     /** После восстановления копии хранилище уже заменено, а приложение ждёт перезапуска: запись из памяти затёрла бы восстановленное. */
     @Volatile var frozen = false
 
-    @Synchronized fun save() {
-        if (frozen || !Demo.allowsPersistence) return
-        val sv = JSONArray(); servers.toList().forEach { sv.put(JSONObject().put("id", it.id).put("name", it.name).put("link", it.link).put("subId", it.subId ?: "")) }
-        val sb = JSONArray(); subs.toList().forEach { sb.put(JSONObject().put("id", it.id).put("url", it.url).put("name", it.name).put("updated", it.updated)
-            .put("used", it.used).put("total", it.total).put("expire", it.expire).put("support", it.support).put("announce", it.announce).put("routing", it.routing)
-                .put("ih", it.intervalH).put("rf", it.refill).put("pg", it.page).put("fb", it.fallback).put("dn", it.declinedUrl).put("js", it.json)) }
+    fun save() { trySave() }
+
+    @Synchronized internal fun trySave(): Boolean {
+        if (frozen || !Demo.allowsPersistence) return false
         if (activeProfile != "sub") profiles.indexOfFirst { it.id == activeProfile }.let { if (it >= 0) profiles[it] = snapshotOf(profiles[it]) }
-        val pf = JSONArray(); profiles.toList().forEach { pr -> pf.put(JSONObject().put("id", pr.id).put("name", pr.name).put("exRu", pr.exceptRu).put("wl", pr.wl).put("ds", pr.ds).put("df", pr.dflt)
-            .put("rules", JSONArray().also { ar -> pr.rules.forEach { x -> ar.put(JSONObject().put("k", x.kind).put("v", x.value).put("a", x.action).put("e", x.enabled)) } })
-            .put("presets", JSONArray(pr.presets.toList()))) }
-        val sealed = sealSnapshot(mapOf(
-            "servers" to sv.toString(),
-            "subs" to sb.toString(),
+        val pf = AppStatePersistence.encodeProfiles(profiles.toList())
+        val sealed = Vault.sealFields(mapOf(
+            "servers" to AppStatePersistence.encodeServers(servers.toList()),
+            "subs" to AppStatePersistence.encodeSubscriptions(subs.toList()),
             "favs" to JSONArray(favs.toList()).toString(),
             "ssids" to JSONArray(trustedSsids.toList()).toString(),
             "networkServerPolicy" to networkServerPolicy.toJson().toString()
-        ), lockedKeys, Vault::seal) ?: run {
+        ), lockedKeys) ?: run {
             message = "Не удалось зашифровать список серверов: изменения не сохранены"
-            return
+            return false
         }
         prefs().edit()
             .also { e -> sealed.forEach { (key, value) -> e.putString(key, value) } }
-            .putString("profiles", pf.toString())
+            .putString("profiles", pf)
             .putString("activeProfile", activeProfile)
             .putBoolean("onboarded", onboarded)
             .putBoolean("scenOn", scenariosOn)
@@ -298,8 +279,9 @@ object AppState {
             .putString("pingUrl", pingUrl)
             .putBoolean("autoUpd", autoUpd)
             .putInt("updMin", updMinutes)
-            .putString("rules", JSONArray().also { arr -> rules.forEach { arr.put(JSONObject().put("k", it.kind).put("v", it.value).put("a", it.action).put("e", it.enabled)) } }.toString())
+            .putString("rules", AppStatePersistence.encodeRules(rules.toList()).toString())
             .apply()
+        return true
     }
 
     fun routingOptions(): RoutingOptions {

@@ -41,6 +41,15 @@ object Vault {
     /** null — Keystore недоступен: открытым текстом не храним, вызывающий оставляет прежние данные на диске. */
     fun seal(plain: String): String? = key()?.let { runCatching { Crypt.encrypt(it, plain) }.getOrNull() }
 
+    /** Prepare a complete snapshot using one Keystore lookup, without retaining a key or plaintext cache. */
+    internal fun sealFields(fields: Map<String, String>, locked: Set<String>): Map<String, String>? {
+        if (locked.isNotEmpty()) return null
+        val secret = key() ?: return null
+        return AppStatePersistence.sealSnapshot(fields, locked) { plain ->
+            runCatching { Crypt.encrypt(secret, plain) }.getOrNull()
+        }
+    }
+
     /** Расшифровывает; старые данные без шифрования читает как есть (перешифруются при ближайшем сохранении).
      *  null — расшифровать не удалось: данные на диске трогать нельзя, иначе пустой список затрёт их. */
     fun open(stored: String): String? = openWith(stored) { s -> key()?.let { Crypt.decrypt(it, s) } }

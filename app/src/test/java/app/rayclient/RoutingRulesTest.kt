@@ -64,7 +64,7 @@ class RoutingRulesTest {
     @Test fun datTagsAreReadFromTheFraming() {
         assertEquals(setOf("netflix", "category-ads-all"), GeoTags.parse(dat("NETFLIX", "Category-Ads-All")))
         assertTrue(GeoTags.parse(ByteArray(0)).isEmpty())
-        assertEquals(setOf("ru"), GeoTags.parse(dat("RU") + byteArrayOf(0x0a, 0x7f)))   // обрезанная запись не мешает
+        assertTrue("An incomplete index must not be used to drop rules", GeoTags.parse(dat("RU") + byteArrayOf(0x0a, 0x7f)).isEmpty())
     }
 
     @Test fun unknownGeoTagsAreFoundAndDropped() {
