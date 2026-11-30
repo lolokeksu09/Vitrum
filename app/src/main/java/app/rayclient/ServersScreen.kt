@@ -42,7 +42,6 @@ import android.net.Uri
 internal fun MainActivity.ServersTab() {
     val model = serverCatalogViewModel
     val ui by model.state.collectAsStateWithLifecycle()
-    val probeTasks by model.probeTasks.collectAsStateWithLifecycle()
     val internetAvailable = ui.internetAvailable
     var confirmDel by remember { mutableStateOf<Sub?>(null) }
     var infoSub by remember { mutableStateOf<Sub?>(null) }
@@ -78,7 +77,7 @@ internal fun MainActivity.ServersTab() {
             if (ui.subBusy > 0) {
                 RayInlineNotice(I18n.tr("Обновление подписок…"), Modifier.padding(top = 8.dp))
             }
-            ProbeTaskNotice(probeTasks, setOf(ProbeKind.TCP, ProbeKind.ICMP, ProbeKind.HEAD, ProbeKind.VPN, ProbeKind.QUICK, ProbeKind.MONITOR), model::cancelProbe)
+            CatalogProbeNotice(model)
             if (ui.connected && !ui.routeBusy) {
                 RayInlineNotice(
                     I18n.tr("Нажмите на другой сервер для переключения без отключения VPN."),
@@ -178,11 +177,11 @@ internal fun MainActivity.ServersTab() {
         }
         if (favList.isNotEmpty()) {
             item { GroupTitle(I18n.tr("Избранное")) }
-            items(favList, key = { "fav-" + it.server.id }) { ServerRow(it, canDelete = it.server.subId == null, modifier = Modifier.animateItem()) }
+            items(favList, key = { "fav-" + it.server.id }, contentType = { "server" }) { ServerRow(it, canDelete = it.server.subId == null, modifier = Modifier.animateItem()) }
         }
         if (manual.isNotEmpty()) {
             item { GroupTitle(I18n.tr("Свои серверы")) }
-            items(manual, key = { it.server.id }) { ServerRow(it, canDelete = true, modifier = Modifier.animateItem()) }
+            items(manual, key = { it.server.id }, contentType = { "server" }) { ServerRow(it, canDelete = true, modifier = Modifier.animateItem()) }
         }
         // Show recovery for a filter with zero matches, distinct from having no servers.
         val filteredEmpty = ui.filteredEmpty
@@ -222,7 +221,7 @@ internal fun MainActivity.ServersTab() {
             val sub = group.subscription
             val list = group.rows
             val expanded = CatalogGroupPolicy.expanded(sub.id, collapsed, ui.filters)
-                item(key = "sub-${sub.id}") {
+                item(key = "sub-${sub.id}", contentType = "subscription") {
                     var menu by remember { mutableStateOf(false) }
                     Column(Modifier.padding(top = 16.dp, bottom = 4.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +262,7 @@ internal fun MainActivity.ServersTab() {
                         }
                     }
                 }
-                if (expanded) items(list, key = { it.server.id }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem(), showSubscription = false) }
+                if (expanded) items(list, key = { it.server.id }, contentType = { "server" }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem(), showSubscription = false) }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -335,11 +334,19 @@ internal fun MainActivity.ServersTab() {
     }
 }
 
+private val catalogProbeKinds = setOf(ProbeKind.TCP, ProbeKind.ICMP, ProbeKind.HEAD,
+    ProbeKind.VPN, ProbeKind.QUICK, ProbeKind.MONITOR)
+
+@Composable
+private fun CatalogProbeNotice(model: ServerCatalogViewModel) {
+    val tasks by model.probeTasks.collectAsStateWithLifecycle()
+    ProbeTaskNotice(tasks, catalogProbeKinds, model::cancelProbe)
+}
+
 @Composable
 internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifier: Modifier = Modifier, showSubscription: Boolean = true) {
     val model = serverCatalogViewModel
     val s = row.server
-    val compared by model.comparison.collectAsStateWithLifecycle()
     var details by remember(s.id) { mutableStateOf(false) }
     if (details) {
         val summary = model.autoSummary(s.id)
@@ -441,6 +448,8 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
             }
         }
         DropdownMenu(menu, { menu = false }) {
+            // Observe comparison only while menu content is composed.
+            val compared by model.comparison.collectAsStateWithLifecycle()
             if (s.isAuto) DropdownMenuItem({ Text(I18n.tr("Состав авто-сервера")) }, { menu = false; details = true })
             DropdownMenuItem({ Text(I18n.tr(if (s.id in compared) "Убрать из сравнения" else "Добавить к сравнению")) },
                 { menu = false; model.toggleComparison(s.id) }, enabled = s.id in compared || compared.size < CatalogComparison.LIMIT)

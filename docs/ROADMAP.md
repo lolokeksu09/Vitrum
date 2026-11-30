@@ -151,3 +151,7 @@ Stacked on #226 exact head `4d88ab154338c415b43c505eaf7cdbe419f66bdc` while chec
 ### Home render-state isolation
 
 #228 merged `d5af669a2137966c4eb0e63090a77cb28f7c878c` after checks 46468008890/46468009000; merged tree matched tested head. Keep one lifecycle-aware HomeUiState collection and derive independent chrome, elapsed, traffic and access evidence projections. Read high-frequency timer and traffic values only in their restartable child scopes, preserving existing labels, layout, actions and evidence expiry. Two JVM projection regressions; exact-head CI and device recomposition/CPU/RAM measurements pending. No new timers, network calls, storage or engine changes.
+
+### Catalog row identity and narrow UI observation
+
+#229 merged `3beea83323454a4a380030dc9c0d4c4b5bf6c7f7` after checks 46479544689/46479544600; merge tree matched exact tested head. Reuse equal CatalogRow instances from immediately preceding projection during active subscription, never reuse changed link/stats/selection or removed rows. Isolate probe progress collection to notice and comparison collection to composed menu content. Add lazy content types without changing keys or ordering. Two regression tests. No changes to VPN, storage, release or link parsing; existing per-row remembered metadata remains. Runtime skipping, memory and large-subscription measurements not yet observed; CI pending.

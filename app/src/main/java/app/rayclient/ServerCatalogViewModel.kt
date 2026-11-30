@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -59,6 +61,7 @@ internal object CatalogGroupPolicy {
 internal object CatalogProjection {
     fun build(source: CatalogSource, filters: CatalogFilters, internet: Boolean,
               stats: (String) -> Stat?, rank: (Stat?, Int?) -> Double = Health::rankFromStats,
+              previousRows: List<CatalogRow> = emptyList(),
               checkActive: () -> Unit = {}): CatalogUiState {
         // Per projection only: no retained cache of server links or expired daily stats.
         val history = HashMap<String, Stat?>()
@@ -89,7 +92,13 @@ internal object CatalogProjection {
                 s.subId?.let { names[it] }, source.pings[s.id], source.pingNotes[s.id],
                 health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0, health?.methods.orEmpty())
         }
-        val comparisonRows = source.servers.map(::row)
+        // Keep only equal row instances from the immediately preceding projection.
+        // Changes to a link, selection, ping, subscription or history always replace the row.
+        val previousById = previousRows.associateBy { it.server.id }
+        val comparisonRows = source.servers.map { server ->
+            val next = row(server)
+            previousById[server.id]?.takeIf { it == next } ?: next
+        }
         val rowsById = comparisonRows.associateBy { it.server.id }
         val rows = sorted.map { rowsById.getValue(it.id) }
         val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }
@@ -118,12 +127,19 @@ internal class ServerCatalogViewModel(
     private val collapsed = MutableStateFlow<Set<String>>(emptySet())
     val collapsedGroups = collapsed.asStateFlow()
     fun toggleGroup(id: String, filters: CatalogFilters) { collapsed.update { CatalogGroupPolicy.toggle(id, it, filters) } }
-    val state = combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
-        Triple(source, filter, online)
-    }.mapLatest { (source, filter, online) ->
-        withContext(Dispatchers.Default) {
-            CatalogProjection.build(source, filter, online, repository::stats, checkActive = { ensureActive() })
-        }
+    val state = flow {
+        // Scoped to the active upstream subscription; no separate persistent row cache.
+        var previousRows = emptyList<CatalogRow>()
+        emitAll(combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
+            Triple(source, filter, online)
+        }.mapLatest { (source, filter, online) ->
+            val next = withContext(Dispatchers.Default) {
+                CatalogProjection.build(source, filter, online, repository::stats,
+                    previousRows = previousRows, checkActive = { ensureActive() })
+            }
+            previousRows = next.comparisonRows
+            next
+        })
     }.stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0),
         CatalogProjection.build(repository.current(), filters.value, repository.internetNow(), { null }, { _, _ -> 0.5 }))
 

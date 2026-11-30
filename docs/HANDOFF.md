@@ -121,3 +121,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #226 and #227 merged after both exact-head checks each passed; merge trees matched checked heads. Next traffic snapshot and graph publication slice. Existing signed 2.1.7 unchanged.
 
 - #228 merged `d5af669a2137966c4eb0e63090a77cb28f7c878c` after both exact-head checks passed; merge tree matched. Next home rendering state isolation. Signed 2.1.7 unchanged.
+
+- #229 merged `3beea83323454a4a380030dc9c0d4c4b5bf6c7f7` after both exact-head checks passed; merge tree matched. Next catalog row reuse and narrow UI observation. Signed 2.1.7 unchanged.
