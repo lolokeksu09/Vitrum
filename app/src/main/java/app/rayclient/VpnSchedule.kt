@@ -39,10 +39,15 @@ object VpnSchedule {
         return listOf(from * 60, to * 60).map { b -> ((b - nowSec) % DAY + DAY) % DAY }.map { if (it == 0) DAY else it }.min()
     }
 
+    internal fun canRun(enabled: Boolean, frozen: Boolean, preview: Boolean, stopped: Boolean,
+                        from: Int, to: Int): Boolean =
+        enabled && !frozen && !preview && !stopped && from in 0..1439 && to in 0..1439 && from != to
+
     fun enqueue(ctx: Context) {
+        if (AppState.frozen || Demo.active) return
         val wm = WorkManager.getInstance(ctx)
         val sec = secondsToNext(LocalTime.now().toSecondOfDay(), AppState.schedFrom, AppState.schedTo)
-        if (!AppState.schedOn || sec == null) { wm.cancelUniqueWork(WORK); return }
+        if (!canRun(AppState.schedOn, AppState.frozen, Demo.active, false, AppState.schedFrom, AppState.schedTo) || sec == null) { wm.cancelUniqueWork(WORK); return }
         wm.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ScheduleWorker>().setInitialDelay(sec + 5L, TimeUnit.SECONDS).build())
     }
 }
@@ -50,10 +55,14 @@ object VpnSchedule {
 class ScheduleWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         AppState.init(applicationContext)
-        if (AppState.schedOn) {
-            Scenarios.runVpn(applicationContext, VpnSchedule.desired(LocalTime.now().let { it.hour * 60 + it.minute }, AppState.schedFrom, AppState.schedTo), "Расписание: нужно разрешение VPN, откройте приложение")
+        synchronized(AppState) {
+            val from = AppState.schedFrom
+            val to = AppState.schedTo
+            if (VpnSchedule.canRun(AppState.schedOn, AppState.frozen, Demo.active, isStopped, from, to)) {
+                Scenarios.runVpn(applicationContext, VpnSchedule.desired(LocalTime.now().let { it.hour * 60 + it.minute }, from, to), "Расписание: нужно разрешение VPN, откройте приложение")
+            }
+            if (!isStopped) VpnSchedule.enqueue(applicationContext)
         }
-        VpnSchedule.enqueue(applicationContext)
         return Result.success()
     }
 }
