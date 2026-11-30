@@ -75,6 +75,17 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
+// Fail a direct Release build instead of silently packaging a missing backend.
+if (rustRelease) {
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        doFirst {
+            val dir = layout.buildDirectory.dir("rust-candidate/jniLibs/arm64-v8a").get().asFile
+            require(listOf("libvitrum_process.so", "libspawn_rust_jni.so").all {
+                dir.resolve(it).isFile && dir.resolve(it).length() > 0
+            }) { "Build ARM64 Rust libraries first: bash tools/build-rust-candidate.sh" }
+        }
+    }
+}
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         if (rustRelease) variant.packaging.jniLibs.excludes.add("**/libspawn.so")
