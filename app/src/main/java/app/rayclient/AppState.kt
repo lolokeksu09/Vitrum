@@ -289,6 +289,75 @@ object AppState {
         return true
     }
 
+    /** AppState -> AutoStore lock order; no catalog publication before disk commit. */
+    internal fun autoCatalogSnapshot() = AutoCatalogSnapshot(servers.toList(), subs.toList(), selectedId, networkServerPolicy)
+
+    private fun persistCatalog(next: AutoCatalogSnapshot, plainPlans: String? = null): Boolean {
+        val fields = linkedMapOf(
+            "servers" to AppStatePersistence.encodeServers(next.servers),
+            "subs" to AppStatePersistence.encodeSubscriptions(next.subs),
+            "networkServerPolicy" to next.networkPolicy.toJson().toString()
+        )
+        if (plainPlans != null) fields[AutoStore.PREF_KEY] = plainPlans
+        val sealed = Vault.sealFields(fields, lockedKeys) ?: return false
+        val prepared = LinkedHashMap<String, String?>().apply {
+            putAll(sealed)
+            put("selected", next.selectedId)
+        }
+        val storage = prefs()
+        val old = storage.all
+        if (prepared.keys.any { key -> old.containsKey(key) && old[key] !is String }) return false
+        val previous = prepared.keys.associateWith { old[it] as? String }
+        val result = CatalogCommit.write(previous, prepared) { values ->
+            val editor = storage.edit()
+            values.forEach { (key, value) ->
+                if (value == null) editor.remove(key) else editor.putString(key, value)
+            }
+            editor.commit()
+        }
+        if (result == CatalogCommit.Result.UNCERTAIN) frozen = true
+        return result == CatalogCommit.Result.COMMITTED
+    }
+
+    private fun publishCatalog(next: AutoCatalogSnapshot) {
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            servers.clear(); servers.addAll(next.servers)
+            subs.clear(); subs.addAll(next.subs)
+            selectedId = next.selectedId
+            networkServerPolicy = next.networkPolicy
+        }
+    }
+
+    private fun catalogTransaction(next: AutoCatalogSnapshot, persist: () -> Boolean): Boolean {
+        var committed = false
+        return try {
+            committed = persist()
+            if (!committed) return false
+            publishCatalog(next)
+            true
+        } catch (_: Exception) {
+            if (committed) frozen = true
+            false
+        }
+    }
+
+    @Synchronized internal fun commitCatalog(next: AutoCatalogSnapshot): Boolean {
+        if (frozen) return false
+        if (Demo.active) {
+            publishCatalog(next)
+            return true
+        }
+        if (lockedKeys.isNotEmpty()) return false
+        return catalogTransaction(next) { persistCatalog(next) }
+    }
+
+    @Synchronized internal fun commitAutoCatalog(subId: String, refs: List<AutoRef>, next: AutoCatalogSnapshot): Boolean {
+        if (frozen || !Demo.allowsPersistence || lockedKeys.isNotEmpty()) return false
+        return catalogTransaction(next) {
+            AutoStore.replaceCatalog(context(), subId, refs) { plainPlans -> persistCatalog(next, plainPlans) }
+        }
+    }
+
     fun routingOptions(): RoutingOptions = routingOptions(RoutingConfigSnapshot.capture())
 
     internal fun routingOptions(input: RoutingConfigSnapshot): RoutingOptions {

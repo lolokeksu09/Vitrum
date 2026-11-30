@@ -7,6 +7,11 @@ import java.net.URL
 import java.util.UUID
 
 // ---------- добавление / подписки ----------
+private fun AppState.catalogSaveError() {
+    message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+        else "Не удалось сохранить каталог: данные не изменены"
+}
+
 internal fun AppState.addInput(text: String, name: String = "") {
     synchronized(AppState) {
     if (frozen) return
@@ -15,17 +20,23 @@ internal fun AppState.addInput(text: String, name: String = "") {
     if (t.startsWith("http://")) { message = "Адрес без шифрования (http) не поддерживается. Нужна ссылка https://"; return }
     if (t.startsWith("https://")) {
         val sub = Sub(UUID.randomUUID().toString(), t, name.ifBlank { runCatching { URL(t).host }.getOrDefault("подписка") }, 0)
-        subs += sub; save(); refreshSub(sub)
+        val before = autoCatalogSnapshot()
+        if (!commitCatalog(before.copy(subs = before.subs + sub))) { catalogSaveError(); return }
+        refreshSub(sub)
     } else {
         var ok = 0; var bad = 0
+        val before = autoCatalogSnapshot()
+        val next = before.servers.toMutableList()
+        val links = next.mapTo(HashSet()) { it.link }
         t.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { l ->
             runCatching { val p = Links.parse(l)
-                if (servers.any { it.link == l }) { message = "Такие серверы уже есть"; return@forEach }
-                servers += Server(UUID.randomUUID().toString(), name.ifBlank { p.name }, l, null); ok++ }
+                if (!links.add(l)) { message = "Такие серверы уже есть"; return@forEach }
+                next += Server(UUID.randomUUID().toString(), name.ifBlank { p.name }, l, null); ok++ }
                 .onFailure { bad++; message = "Не удалось разобрать ссылку сервера. Проверьте формат." }
         }
-        if (selectedId == null) servers.firstOrNull()?.let { selectedId = it.id }
-        save(); if (ok > 0 && bad == 0) message = "Добавлено: $ok"
+        if (ok == 0) return
+        if (!commitCatalog(before.withCatalog(next))) { catalogSaveError(); return }
+        if (bad == 0) message = "Добавлено: $ok"
     }
     }
 }
@@ -87,7 +98,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             // сервер с той же ссылкой сохраняет id: по нему лежат замеры, а выбранный сервер не теряется
             val known = servers.filter { it.subId == s.id && !it.isAuto }.associate { it.link to it.id }
             val fresh = text.lines().map { it.trim() }.filter { Links.isSupported(it) }.mapNotNull { l ->
-                runCatching { Server(known[l] ?: UUID.randomUUID().toString(), Links.parse(l).name, l, s.id) }.getOrNull() }.distinctBy { it.id }
+                runCatching { Server(known[l] ?: UUID.randomUUID().toString(), Links.parse(l).name, l, s.id) }.getOrNull() }.distinctBy { it.link }
             if (fresh.isEmpty()) { status(SubscriptionRefreshPhase.UNSUPPORTED); message = SubscriptionErrorText.unsupportedResponse(ctype); return }
             val selectedBefore = servers.firstOrNull { it.id == selectedId }
             val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
@@ -98,20 +109,22 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                 message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
                 return
             }
-            val keepSel = selectedBefore?.link
-            servers.removeAll { it.subId == s.id && !it.isAuto }; servers += fresh
-            networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-            // правки пользователя за время загрузки (название, отказ от переезда, JSON-режим) не затираются: берём актуальную запись
-            subs.indexOfFirst { it.id == s.id }.let { if (it >= 0) subs[it] = subs[it].let { cur -> cur.copy(
+            val before = autoCatalogSnapshot()
+            val cur = before.subs.firstOrNull { it.id == s.id } ?: return
+            val updated = cur.copy(
                 name = if (title.isNotBlank() && cur.name == runCatching { URL(cur.url).host }.getOrNull()) title else cur.name,
                 updated = System.currentTimeMillis(),
                 used = (info["upload"] ?: 0) + (info["download"] ?: 0), total = info["total"] ?: 0, expire = info["expire"] ?: 0,
                 support = support, announce = announce, routing = routingHdr,
-                intervalH = meta.intervalH, refill = meta.refill, page = meta.page, fallback = meta.fallback ?: cur.fallback) } }
-            meta.newUrl?.let { url -> if (subs.any { it.id == s.id && it.declinedUrl != url }) pendingMove = s.id to url }
+                intervalH = meta.intervalH, refill = meta.refill, page = meta.page, fallback = meta.fallback ?: cur.fallback)
+            if (!commitCatalog(before.refreshOrdinary(s.id, fresh, updated))) {
+                SubscriptionRefreshUi.set(s.id, SubscriptionRefreshPhase.FAILED)
+                catalogSaveError()
+                return
+            }
+            meta.newUrl?.let { url -> if (updated.declinedUrl != url) pendingMove = s.id to url }
             if (activeProfile == "sub") subProfile()?.let { loadProfile(it) }
-            selectedId = fresh.firstOrNull { it.link == keepSel }?.id ?: selectedId?.takeIf { id -> servers.any { it.id == id } } ?: servers.firstOrNull()?.id
-            save(); message = "Подписка обновлена: ${fresh.size}"
+            message = "Подписка обновлена: ${fresh.size}"
             HappRouting.parse(routingHdr)?.dropped?.size?.takeIf { it > 0 }?.let { n -> message = "Подписка обновлена: ${fresh.size}. Пропущено слишком широких правил «напрямую»: $n" }
             fresh.size
             }
@@ -177,10 +190,9 @@ internal fun AppState.delete(s: Server) {
     synchronized(AppState) {
     if (frozen) return
     if (!mayDeleteServers(setOf(s.id))) return
-    servers.remove(s)
-    if (selectedId == s.id) selectedId = servers.firstOrNull()?.id
-    networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-    save()
+    val before = autoCatalogSnapshot()
+    if (s.isAuto || s !in before.servers) return
+    if (!commitCatalog(before.withCatalog(before.servers.filterNot { it == s }))) catalogSaveError()
     }
 }
 
@@ -189,16 +201,14 @@ internal fun AppState.deleteSub(s: Sub) {
     if (frozen) return
     val affectedServerIds = servers.filter { it.subId == s.id }.mapTo(mutableSetOf()) { it.id }
     if (!mayDeleteServers(affectedServerIds)) return
-    if (!AutoStore.removeSub(context(), s.id)) {
-        message = "Не удалось сохранить удаление авто-серверов: данные не изменены"
+    if (subs.none { it.id == s.id }) return
+    if (!commitAutoCatalog(s.id, emptyList(), autoCatalogSnapshot().remove(s.id, deleteSubscription = true))) {
+        message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+            else "Не удалось сохранить удаление авто-серверов: данные не изменены"
         return
     }
     refreshEpoch.invalidate(s.id)
     SubscriptionRefreshUi.clear(s.id)
-    servers.removeAll { it.subId == s.id }; subs.removeAll { it.id == s.id }
-    networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-    if (servers.none { it.id == selectedId }) selectedId = servers.firstOrNull()?.id
-    save()
     }
 }
 
@@ -207,11 +217,16 @@ internal fun AppState.deleteSub(s: Sub) {
 internal fun AppState.acceptMove(subId: String, newUrl: String) {
     synchronized(AppState) {
     if (frozen) return
+    val before = autoCatalogSnapshot()
+    val sub = before.subs.firstOrNull { it.id == subId } ?: return
+    val updated = sub.copy(url = newUrl, declinedUrl = "")
+    if (!commitCatalog(before.copy(subs = before.subs.map { if (it.id == subId) updated else it }))) {
+        catalogSaveError(); return
+    }
     refreshEpoch.invalidate(subId)
     SubscriptionRefreshUi.clear(subId)
-    val i = subs.indexOfFirst { it.id == subId }
-    if (i >= 0) { subs[i] = subs[i].copy(url = newUrl, declinedUrl = ""); save(); val s = subs[i]; refreshSub(s) }
     pendingMove = null
+    refreshSub(updated)
     }
 }
 
@@ -219,8 +234,11 @@ internal fun AppState.acceptMove(subId: String, newUrl: String) {
 internal fun AppState.declineMove(subId: String, newUrl: String) {
     synchronized(AppState) {
     if (frozen) return
-    val i = subs.indexOfFirst { it.id == subId }
-    if (i >= 0) { subs[i] = subs[i].copy(declinedUrl = newUrl); save() }
+    val before = autoCatalogSnapshot()
+    if (before.subs.none { it.id == subId }) return
+    if (!commitCatalog(before.copy(subs = before.subs.map { if (it.id == subId) it.copy(declinedUrl = newUrl) else it }))) {
+        catalogSaveError(); return
+    }
     pendingMove = null
     }
 }
@@ -256,18 +274,12 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
             message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
             return null
         }
-        val known = servers.filter { it.subId == s.id && it.isAuto }.associate { it.link to it.id }
-        val keepSel = selectedBefore?.link
-        if (!AutoStore.replace(ctx!!, s.id, parsed.configs)) {
-            message = "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
+        val next = autoCatalogSnapshot().refresh(s.id, parsed.configs) { UUID.randomUUID().toString() }
+        if (!commitAutoCatalog(s.id, parsed.configs, next)) {
+            message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+                else "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
             return null
         }
-        servers.removeAll { it.subId == s.id && it.isAuto }
-        val refreshedAuto = parsed.configs.map { Server(known[it.key] ?: UUID.randomUUID().toString(), it.name, it.key, s.id) }
-        servers.addAll(0, refreshedAuto.filter { a -> servers.none { it.link == a.link } })
-        selectedId = servers.firstOrNull { it.link == keepSel }?.id ?: selectedId?.takeIf { id -> servers.any { it.id == id } } ?: servers.firstOrNull()?.id
-        networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-        save()
         if (parsed.configs.isEmpty()) message = "В ответе /json нет конфигов с балансировщиком"
         else if (parsed.skipped > 0) message = "Пропущено конфигов, которые приложение не поддерживает: ${parsed.skipped}"
         parsed.configs.size
@@ -288,20 +300,19 @@ internal fun AppState.setJson(s: Sub, on: Boolean) {
             message = "Сначала отключите VPN, чтобы удалить выбранный сервер."
             return
         }
-        if (!AutoStore.removeSub(context(), s.id)) {
-            message = "Не удалось сохранить отключение авто-серверов: настройки не изменены"
+        if (!commitAutoCatalog(s.id, emptyList(), autoCatalogSnapshot().remove(s.id, deleteSubscription = false))) {
+            message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
+                else "Не удалось сохранить отключение авто-серверов: настройки не изменены"
             return
+        }
+    } else {
+        val before = autoCatalogSnapshot()
+        if (!commitCatalog(before.copy(subs = before.subs.map { if (it.id == s.id) it.copy(json = true) else it }))) {
+            catalogSaveError(); return
         }
     }
     refreshEpoch.invalidate(s.id)
     SubscriptionRefreshUi.clear(s.id)
-    subs[i] = subs[i].copy(json = on)
-    if (!on) {
-        servers.removeAll { it.subId == s.id && it.isAuto }
-        if (servers.none { it.id == selectedId }) selectedId = servers.firstOrNull()?.id
-        networkServerPolicy = networkServerPolicy.removeMissingServers { id -> servers.any { it.id == id } }
-    }
-    save()
     if (on) refreshSub(subs[i])
     }
 }

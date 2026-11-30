@@ -103,3 +103,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #215 merged as `178746a4efe0e47e13f6705f1148f85e535e2519`. Main CI 46428155865 passed; release run 46428992498 succeeded. [2.1.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7) published as signed testing pre-release, APK SHA-256 `e24616299f6c6bf58c2e52d62645c31043788e3c7622d1194e5fbbc470fee886`, 22672136 bytes; original signer verified by CI. Stable unchanged; full physical matrix pending. Active closure audit and remaining implementation work are in ROADMAP.md.
 
 - #216 merged `f0e8e3be48064abe487561e0d4d01eac95ab5a00` after PR checks and Android startup passed. Added method-aware history/comparison and stale auto-plan best-selection guard. Next settings rollback slice in ROADMAP; no new APK yet.
+
+- #217 merged `588cdb6c9b7d7155e86df42033b645ed3915dc09`; both exact-head checks passed. #218 standalone checks passed; integrated with main and ordinary catalog follow-up; new checks pending. Existing 2.1.7 APK unchanged.

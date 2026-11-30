@@ -99,3 +99,7 @@ Next functional slice: additive optional method ID in existing bounded health.js
 ### Settings submission rollback slice
 
 #216 merged `f0e8e3be48064abe487561e0d4d01eac95ab5a00`; exact-head PR checks 46432113434 and Android startup 46432113633 passed. Next: settings repository reversible edits, including composite scenario/root/fragment changes, scenario rows, network policy and trusted Wi-Fi. Failed or throwing snapshot submission restores touched values and suppresses service effects; preview changes remain in memory only. Active profile snapshot is staged before encryption and published after preference submission. No changes to persisted keys/format; no claim of disk commit durability (`apply` remains asynchronous), global AppState/AutoStore atomicity, template/legacy direct caller rollback or concurrent isolation. Existing regression tests updated to assert the new contract. CI pending.
+
+### Catalog transaction integration
+
+#217 merged `588cdb6c9b7d7155e86df42033b645ed3915dc09`; checks 46433772364 and 46433772377 passed. #218 standalone checks 46434961933 and 46434961987 passed. Integrated #217 and extended #218 with shared ordinary catalog commit (import/delete, refresh, URL move, JSON enable), stable selection, duplicate-link removal and failure status. Two additional projection regressions; integrated-head CI pending. No new APK. Remaining: ordered IO ownership, favorites/sort/selection and other direct AppState writers, actual Keystore/disk failure acceptance.
