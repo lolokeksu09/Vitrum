@@ -70,6 +70,8 @@ The Lite workflow must not automatically create or overwrite the already publish
 
 - Patch 4 merged #197 as 7ea289b671fa65b84175f9c519d4553dc6180355; final head bab69d3 passed PR checks 46377866889 and startup 46377866984. Patch 5 separates persistence codecs, protects unreadable structured fields and gates settings effects on accepted persistence; checks pending. No schema or native backend migration.
 
+- Patch 5 extended in PR #198: read geodata tag indexes without loading whole files, limit cache growth, move DNS configuration inspection to IO with request cancellation. New revision checks pending. GeoSanity and routing semantics on valid data unchanged; actual asset/ARM64 verification remains separate.
+
 ## Verification limits
 
 This handoff describes the GitHub repository and its configuration. It does not prove physical VPN operation, DNS/IPv4/IPv6 leak resistance, network transitions, Xray runtime behavior on a specific device, or server availability. Such claims require the corresponding runtime tests.
