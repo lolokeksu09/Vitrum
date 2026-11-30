@@ -173,11 +173,11 @@ object GeoSanity {
         val m = try { parse() } catch (_: Exception) { return "файл не разобрался" }
         val priv = m["private"]; if (priv.isNullOrEmpty() || m["ru"].isNullOrEmpty()) return "нет меток private или ru"
         val outside = priv.firstOrNull { c -> RESERVED.none { inside(c, it) } }
-        if (outside != null) return "метка private выходит за зарезервированные диапазоны: " + formatCidr(outside)
+        if (outside != null) return "метка private выходит за зарезервированные диапазоны: ${formatCidr(outside)}"
         for (t in GUARDED) {
             val list = m[t] ?: continue
             val broad = list.firstOrNull { (it.ip.size == 4 && it.prefix < MIN_V4_PREFIX) || (it.ip.size == 16 && it.prefix < MIN_V6_PREFIX) }
-            if (broad != null) return "метка $t содержит слишком широкий диапазон: " + formatCidr(broad)
+            if (broad != null) return "метка $t содержит слишком широкий диапазон: ${formatCidr(broad)}"
             val share = list.filter { it.ip.size == 4 }.sumOf { 2.0.pow(32 - it.prefix) } / 4294967296.0 * 100
             if (share > MAX_SHARE) return "метка $t занимает слишком большую долю адресов"
         }
