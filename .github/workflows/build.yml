@@ -17,6 +17,10 @@ on:
       request_id:
         description: 'Caller workflow run ID used to correlate this build (optional)'
         required: false
+      allow_pending_rust_prerelease:
+        description: 'Maintainer approval for a signed testing pre-release with incomplete physical acceptance; never stable'
+        type: boolean
+        default: false
       stable:
         description: 'Deprecated: promote the existing verified APK separately, without rebuilding.'
         type: boolean
@@ -26,6 +30,7 @@ permissions:
   contents: read
 
 env:
+  ALLOW_PENDING_RUST_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_pending_rust_prerelease && 'true' || 'false' }}
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   RELEASE_SOURCE_REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.source_ref != '' && inputs.source_ref || inputs.tag) || github.ref_name }}
 
@@ -64,7 +69,11 @@ jobs:
             test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$source_sha" || { echo "::error::Existing tag points to another source"; exit 1; }
           fi
           bash tools/assert-new-release.sh "$RELEASE_TAG"
-          python3 tools/verify-rust-promotion.py docs/releases/rust-promotion.json
+          if [ "$ALLOW_PENDING_RUST_PRERELEASE" = true ]; then
+            python3 tools/verify-rust-promotion.py --prerelease docs/releases/rust-promotion.json
+          else
+            python3 tools/verify-rust-promotion.py docs/releases/rust-promotion.json
+          fi
           echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with:
@@ -107,6 +116,12 @@ jobs:
           python3 tools/verify-rust-apk.py candidate app/build/outputs/apk/release/app-release.apk
           OUT="release-apk/Vitrum-release-author.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT"
+          "$BT/aapt" dump badging "$OUT" > "$RUNNER_TEMP/author-badging.txt"
+          grep -F "package: name='app.rayclient' " "$RUNNER_TEMP/author-badging.txt"
+          grep -F "versionName='${RELEASE_TAG#v}'" "$RUNNER_TEMP/author-badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/author-badging.txt"; then
+            echo "::error::Official pre-release must not be debuggable"; exit 1
+          fi
           CERTS="$("$BT/apksigner" verify --print-certs "$OUT")"
           GOT="$(printf '%s\n' "$CERTS" | grep -m1 'certificate SHA-256 digest' | sed 's/.*digest: //' | tr -d ' :' | tr 'A-F' 'a-f')"
           echo "Signing certificate SHA-256: ${GOT:-missing}"
@@ -172,7 +187,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           bash tools/release-artifacts.sh verify "$SOURCE_SHA" apk-debug/app-debug.apk apk-release/Vitrum-release-author.apk apk-release/provenance.txt
           python3 tools/verify-rust-apk.py candidate apk-release/Vitrum-release-author.apk
-          python3 tools/verify-rust-promotion.py docs/releases/rust-promotion.json
+          if [ "$ALLOW_PENDING_RUST_PRERELEASE" = true ]; then
+            python3 tools/verify-rust-promotion.py --prerelease docs/releases/rust-promotion.json
+          else
+            python3 tools/verify-rust-promotion.py docs/releases/rust-promotion.json
+          fi
           git fetch origin refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor "$SOURCE_SHA" origin/main
           tags="$(git ls-remote --tags origin "refs/tags/$TAG")"
@@ -190,6 +209,10 @@ jobs:
             if [ -f "docs/releases/$TAG.md" ]; then cat "docs/releases/$TAG.md"; else
               echo "APKs were built by GitHub Actions. Physical-device acceptance is pending."; fi
             echo
+            if [ "$ALLOW_PENDING_RUST_PRERELEASE" = true ]; then
+              echo "TESTING PRE-RELEASE: maintainer approved release with incomplete physical Rust acceptance. Do not treat this APK as stable or as proof of leak resistance, failover or 16 KiB runtime compatibility."
+              echo
+            fi
             echo "Source commit: $SOURCE_SHA"
             echo "Official APK: author certificate verified during build. Debug fallback is not an update package."
             echo
