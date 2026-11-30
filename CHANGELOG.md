@@ -1,8 +1,12 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.5 — modernization candidate
+## Unreleased — post-2.1.5 refactoring
 
-Release preparation; author signing and publication pending. [Scope and acceptance](docs/releases/v2.1.5.md).
+- Consolidate 44 scalar settings updates through one typed change boundary without changing validation or effects; decode nested profile JSON directly.
+
+## Vitrum 2.1.5 — signed pre-release
+
+Author-signed APK published; physical acceptance pending. [Scope and acceptance](docs/releases/v2.1.5.md).
 
 - Adaptive Home, catalog, routing, settings and Shield layouts; responsive choices and two-row navigation at large font scale. Android 13 screenshot/navigation checks passed on #199.
 

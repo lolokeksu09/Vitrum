@@ -38,6 +38,21 @@ class PersistenceTransactionTest {
         assertTrue(old.enabled)
     }
 
+    @Test fun profileCodecRetainsNestedLegacyDefaultsAndRuleOrder() {
+        val raw = """[{"id":"p","name":"Synthetic","rules":[{"k":2,"v":"53","a":0},{"k":0,"v":"example.invalid","a":1,"e":false}],"presets":["first","second"],"exRu":true,"df":9}]"""
+        val original = AppStatePersistence.profiles(raw).single()
+        val decoded = AppStatePersistence.profiles(AppStatePersistence.encodeProfiles(listOf(original))).single()
+        assertEquals("p", decoded.id)
+        assertEquals("Synthetic", decoded.name)
+        assertEquals(listOf("53", "example.invalid"), decoded.rules.map { it.value })
+        assertEquals(listOf(true, false), decoded.rules.map { it.enabled })
+        assertEquals(setOf("first", "second"), decoded.presets)
+        assertTrue(decoded.exceptRu)
+        assertFalse(decoded.wl)
+        assertEquals(1, decoded.ds)
+        assertEquals(2, decoded.dflt)
+    }
+
     @Test fun deletionOrModeToggleInvalidatesInFlightRefresh() {
         val epoch = SubscriptionEpoch()
         val old = epoch.token("s")
