@@ -7,7 +7,7 @@ use std::{
     io,
     os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
     process::{Child, Command, Stdio},
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
 };
@@ -25,10 +25,11 @@ struct Registry {
     next: i32,
     children: HashMap<i32, Child>,
     retired: Vec<Child>,
+    reaper_scheduled: bool,
 }
 impl Registry {
     fn new() -> Self {
-        Self { next: 1, children: HashMap::new(), retired: Vec::new() }
+        Self { next: 1, children: HashMap::new(), retired: Vec::new(), reaper_scheduled: false }
     }
     fn start(&mut self, command: &mut Command) -> io::Result<i32> {
         if self.next == i32::MAX {
@@ -68,9 +69,36 @@ impl Registry {
         }
     }
 }
-static REGISTRY: OnceLock<Mutex<Registry>> = OnceLock::new();
-fn registry() -> &'static Mutex<Registry> {
-    REGISTRY.get_or_init(|| Mutex::new(Registry::new()))
+type SharedRegistry = Arc<Mutex<Registry>>;
+static REGISTRY: OnceLock<SharedRegistry> = OnceLock::new();
+fn registry() -> &'static SharedRegistry {
+    REGISTRY.get_or_init(|| Arc::new(Mutex::new(Registry::new())))
+}
+
+// One bounded worker per registry, not one thread per child. Keep ownership
+// after the budget expires, so replacement is still rejected until reaped.
+// Schedule again on subsequent JNI activity if necessary.
+fn schedule_retired_reap(shared: &SharedRegistry, r: &mut Registry) {
+    if r.retired.is_empty() || r.reaper_scheduled {
+        return;
+    }
+    r.reaper_scheduled = true;
+    let shared = Arc::clone(shared);
+    if thread::Builder::new().name("vitrum-retired-reaper".into()).spawn(move || {
+        for attempt in 0..40 {
+            thread::sleep(Duration::from_millis(50));
+            let Ok(mut r) = shared.lock() else { return; };
+            r.reap_retired();
+            if r.retired.is_empty() || attempt == 39 {
+                r.reaper_scheduled = false;
+                return;
+            }
+        }
+    }).is_err() {
+        // Thread creation failure must not discard the child or block future
+        // scheduling attempts. Existing opportunistic reaping remains active.
+        r.reaper_scheduled = false;
+    }
 }
 
 fn inherit_fd(command: &mut Command, fd: c_int) {
@@ -146,20 +174,32 @@ pub unsafe extern "C" fn vitrum_spawn(
             .env("xray.location.asset", assets)
             .stdin(Stdio::null()).stdout(Stdio::from(output)).stderr(Stdio::from(stderr));
         inherit_fd(&mut command, fd);
-        let mut r = registry().lock().map_err(|_| io::Error::other("registry unavailable"))?;
-        r.start(&mut command)
+        let shared = registry();
+        let mut r = shared.lock().map_err(|_| io::Error::other("registry unavailable"))?;
+        let result = r.start(&mut command);
+        schedule_retired_reap(shared, &mut r);
+        result
     })();
     result.unwrap_or(-1)
 }
 
 #[no_mangle]
 pub extern "C" fn vitrum_alive(handle: c_int) -> c_int {
-    registry().lock().map(|mut r| i32::from(r.running(handle))).unwrap_or(0)
+    let shared = registry();
+    shared.lock().map(|mut r| {
+        let running = r.running(handle);
+        schedule_retired_reap(shared, &mut r);
+        i32::from(running)
+    }).unwrap_or(0)
 }
 
 #[no_mangle]
 pub extern "C" fn vitrum_stop(handle: c_int) {
-    if let Ok(mut r) = registry().lock() { r.stop(handle); }
+    let shared = registry();
+    if let Ok(mut r) = shared.lock() {
+        r.stop(handle);
+        schedule_retired_reap(shared, &mut r);
+    }
 }
 
 #[cfg(test)]
@@ -229,6 +269,41 @@ mod tests {
         assert!(r.running(current));
         assert!(r.retired.is_empty());
         r.stop(current);
+    }
+
+    #[test]
+    fn background_reaper_collects_without_another_native_call() {
+        let shared = Arc::new(Mutex::new(Registry::new()));
+        {
+            let mut r = shared.lock().unwrap();
+            let child = Command::new("sleep").arg("30").spawn().unwrap();
+            r.retired.push(child);
+            schedule_retired_reap(&shared, &mut r);
+            assert!(r.reaper_scheduled);
+            schedule_retired_reap(&shared, &mut r);
+            r.retired[0].kill().unwrap();
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            {
+                // Inspect only: do not call running/start/stop/reap_retired.
+                let r = shared.lock().unwrap();
+                if r.retired.is_empty() {
+                    assert!(!r.reaper_scheduled);
+                    break;
+                }
+            }
+            assert!(Instant::now() < deadline, "retired child was not collected");
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[test]
+    fn empty_registry_does_not_schedule_reaper() {
+        let shared = Arc::new(Mutex::new(Registry::new()));
+        let mut r = shared.lock().unwrap();
+        schedule_retired_reap(&shared, &mut r);
+        assert!(!r.reaper_scheduled);
     }
 
     #[test]

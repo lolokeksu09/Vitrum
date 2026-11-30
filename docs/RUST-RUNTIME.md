@@ -25,3 +25,14 @@ Native Rust retains ownership of a child after an uncertain stop; it attempts TE
 ## R7 — process ownership follow-up
 
 Candidate polling also reaps exited retired children without waiting for another start/stop. This is opportunistic cleanup, not a dedicated background reaper when nobody polls. Four additional Linux tests cover retired-child collection, simultaneous independent handles, natural exit and removal of both TUN environment names for an isolated process. Added an opt-in ARM64 instrumentation case with two independent packaged Xray processes, no TUN and separate logs. Production C JNI unchanged. The two backends are not yet equivalent in all failure cases: C fork can return a PID before exec failure; Rust spawn reports exec failure synchronously and blocks replacement while a retired child is pending. No performance gain or production readiness is asserted. Physical TUN, failover, kill switch, network transition, cleanup and 16 KiB runtime validation remain mandatory before promotion.
+
+## Post-2.1.6 integration — ordered gates
+
+1. Retired-process ownership: one bounded background reaper per registry, with a 40-poll/50 ms sleep budget (lock contention can extend elapsed time). Preserve ownership and reject replacement on uncertain stop; retry scheduling on later JNI activity. Two host regressions cover background-only cleanup and empty-registry scheduling. CI pending.
+2. ARM64 candidate packaging and JNI contract: run the existing Rust workflow, verify library exports/ELF alignment and candidate APK contents; ordinary APKs must remain C-only.
+3. Device acceptance: run the opt-in instrumentation on real ARM64, including actual kernel page size; specify `-e expectedPageSize 4096` or `-e expectedPageSize 16384` for the corresponding gate. Instrumentation without TUN does not certify VPN behavior. Record device, kernel page size, APK digest and results.
+4. Exercise actual TUN inheritance, reconnect, stop, network transitions, failover, kill switch, DNS/routes and isolated probe cleanup on ARM64. Compare against C on the same device and configuration. Record process/FD counts, CPU/RAM and failures; no performance claim before measurement.
+5. Only after gates pass, prepare an author-signed Rust candidate for release qualification, retaining a documented C rollback build path. Verify signer, upgrade/data preservation, 4 KiB/16 KiB runtime and exact-release regressions. Keep backend selection explicit and do not silently fall back in a live VPN session.
+6. Promote Rust to default only after candidate acceptance. Remove obsolete C process implementation only in a subsequent independently verified change; keep the small JNI argument bridge until a separate reviewed JNI migration is justified. No change to Xray-core, TV or Lite.
+
+The first patch does not change the production backend, APK signing, TUN/DNS/routing semantics, or public release tags. No physical acceptance is claimed.
