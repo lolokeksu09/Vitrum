@@ -1419,3 +1419,12 @@ S	Ручная проверка и Smart Failover	Manual check and Smart Failove
 S	Ручная проверка	Manual check
 S	Последняя проверка: {0} мс	Last check: {0} ms
 S	HTTP-наблюдения не определяют точную причину сбоя и не доказывают отсутствие утечек.	HTTP observations cannot determine the exact cause of failure or prove absence of leaks.
+
+S	Проверьте Wi-Fi или мобильные данные. Состояние сервера пока неизвестно.	Check Wi-Fi or mobile data. Server status is still unknown.
+S	Посмотрите журнал Xray. Недоступность служебной проверки не доказывает сбой сервера.	Inspect the Xray log. An unavailable internal probe does not establish a server failure.
+S	Повторите проверку HTTP. Одного сбоя недостаточно для вывода о состоянии сервера.	Repeat the HTTP check. One failure is not enough to determine server status.
+S	Повторите проверку: результаты различаются.	Repeat the check: observations differ.
+S	Сравните доступные серверы. Перед переключением выполните свежий замер.	Compare available servers. Run a fresh test before switching.
+S	Повторите проверку качества. Другого сервера в списке нет.	Repeat the quality check. There is no alternative server in the list.
+S	Открыть журнал	Open log
+S	Открыть список серверов	Open server list
