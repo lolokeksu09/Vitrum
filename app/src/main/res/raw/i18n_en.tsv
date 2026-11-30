@@ -72,6 +72,7 @@ S	Щит приватности	Privacy Shield
 S	локальный прокси недоступен	local proxy unavailable
 S	сервер не ответил	server did not respond
 S	сервер ответил кодом {0}	server replied with code {0}
+P	сервер ответил кодом	server replied with code
 S	странный ответ	strange reply
 S	QR из фото	QR from photo
 S	QR камерой	QR by camera
