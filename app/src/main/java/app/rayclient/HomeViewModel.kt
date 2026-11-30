@@ -144,7 +144,7 @@ internal class HomeViewModel(
     }
     fun checkAccess() = repository.checkAccess()
     fun applyRecommendation(expected: SmartRecommendation, openServers: () -> Unit) {
-        val current = HomeUiState(repository.current(), now(), false).recommendation
+        val current = HomeUiState(repository.current(), now(), false).recommendation ?: return
         if (current != expected) return
         when (current.action) {
             RecommendationAction.NONE -> Unit
