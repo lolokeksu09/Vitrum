@@ -72,3 +72,7 @@ For the current public release and repository state, use [HANDOFF.md](HANDOFF.md
 ### State persistence and bounded geodata index
 
 `AppStatePersistence` owns the existing JSON codecs and snapshot preparation. `AppState` remains the compatibility facade for Compose and legacy service callers. `GeoTags` reads protobuf tag envelopes via a bounded file page buffer, caches at most four indexes, and does not treat an incomplete index as authoritative. `ShieldViewModel` owns cancellable DNS configuration inspection; IO is delegated to its repository. No storage migration or native backend switch.
+
+### Isolated diagnostic/probe process ownership (R4 candidate)
+
+`IsolatedProbeProcess` is the shared lifecycle of temporary Xray processes used by ServerProbeEngine and detailed Diagnostics. Each run owns a unique private directory, config, log and handle; stop is attempted before directory cleanup even if measurement fails. No live VPN descriptor is passed. The socket wait is bounded and checks process liveness. TLS diagnostics close raw and wrapped sockets on failure. Existing individual diagnostic steps, direct checks, timeouts, probe scheduling and production runtime remain unchanged, except early exit for a dead diagnostic process and log capture before cleanup. Physical ARM64 verification and durable per-method statistics remain pending.

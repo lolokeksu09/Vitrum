@@ -40,33 +40,32 @@ object Diagnostics {
             val t0 = System.nanoTime()
             line(try {
                 val sc = SSLContext.getInstance("TLS").apply { init(null, null, null) }   // системные сертификаты: чужие и самоподписанные покажутся ошибкой, это тоже полезно знать
-                val raw = Socket(); raw.connect(InetSocketAddress(ip, p.port), 4000); raw.soTimeout = 5000
-                val s = sc.socketFactory.createSocket(raw, sni, p.port, true) as SSLSocket
-                s.sslParameters = s.sslParameters.apply { serverNames = listOf(SNIHostName(sni)) }
-                s.startHandshake()
-                val cert = (s.session.peerCertificates.firstOrNull() as? X509Certificate)?.subjectX500Principal?.name?.take(70) ?: "?"
-                val r = "3. TLS с SNI $sni: рукопожатие прошло (${s.session.protocol}, ${(System.nanoTime() - t0) / 1_000_000} мс), сертификат: $cert"
-                s.close(); r
+                Socket().use { raw ->
+                    raw.connect(InetSocketAddress(ip, p.port), 4000); raw.soTimeout = 5000
+                    (sc.socketFactory.createSocket(raw, sni, p.port, true) as SSLSocket).use { tls ->
+                        tls.sslParameters = tls.sslParameters.apply { serverNames = listOf(SNIHostName(sni)) }
+                        tls.startHandshake()
+                        val cert = (tls.session.peerCertificates.firstOrNull() as? X509Certificate)?.subjectX500Principal?.name?.take(70) ?: "?"
+                        "3. TLS с SNI $sni: рукопожатие прошло (${tls.session.protocol}, ${(System.nanoTime() - t0) / 1_000_000} мс), сертификат: $cert"
+                    }
+                }
             } catch (e: Exception) { "3. TLS с SNI $sni: ${e.javaClass.simpleName} ${e.message?.take(80) ?: ""}" })
         }
         // 4. Xray: HEAD строго через этот сервер (через сокет в приватной папке, без портов)
         try {
-            val dir = File(ctx.filesDir, "probe-diag").apply { deleteRecursively(); mkdirs() }
-            val cfg = File(ctx.filesDir, "diag-config.json").apply { writeText(ConfigBuilder.buildProbe(listOf(p to ip), dir.absolutePath, "info")) }
-            val log = File(ctx.filesDir, "diag.log").apply { writeText("") }
-            val pid = Native.start(xrayPath(ctx), cfg.absolutePath, ctx.filesDir.absolutePath, log.absolutePath, -1)
-            val sock = File(dir, "p0.sock")
-            try {
-                var up = false
-                repeat(40) { if (!up) { up = sock.exists(); if (!up) Thread.sleep(150) } }
-                if (!up) line("4. Xray не запустился или сокет не создан") else {
-                    val r = HeadProbe.head(AppState.pingUrl, Pinger.connector(sock.absolutePath))
-                    line("4. HEAD ${HeadProbe.plain(AppState.pingUrl)} через сервер: " + if (r.ms >= 0) "${r.ms} мс" else "нет ответа (${r.note})")
+            val started = IsolatedProbeProcess.run(ctx, { dir ->
+                ConfigBuilder.buildProbe(listOf(p to ip), dir.absolutePath, "info")
+            }) { dir, log, handle ->
+                val sock = File(dir, "p0.sock")
+                if (!IsolatedProbeProcess.awaitSocket(handle, sock)) line("4. Xray не запустился или сокет не создан") else {
+                    val url = AppState.pingUrl
+                    val r = HeadProbe.head(url, Pinger.connector(sock.absolutePath))
+                    line("4. HEAD ${HeadProbe.plain(url)} через сервер: " + if (r.ms >= 0) "${r.ms} мс" else "нет ответа (${r.note})")
                 }
-            } finally { Native.stop(pid); runCatching { dir.deleteRecursively() } }
-            val tail = runCatching { log.readLines().filter { it.isNotBlank() }.takeLast(8).joinToString("\n") { it.replace(Regex("^\\d{4}/\\d\\d/\\d\\d "), "").take(220) } }.getOrDefault("")
-            if (tail.isNotBlank()) { line("Лог Xray:"); line(tail) }
-            runCatching { cfg.delete(); log.delete() }
+                val tail = runCatching { log.readLines().filter { it.isNotBlank() }.takeLast(8).joinToString("\n") { it.replace(Regex("^\\d{4}/\\d\\d/\\d\\d "), "").take(220) } }.getOrDefault("")
+                if (tail.isNotBlank()) { line("Лог Xray:"); line(tail) }
+            }
+            if (!started) line("4. Xray не запустился или сокет не создан")
         } catch (e: Exception) { line("4. Ошибка: ${e.message}") }
         return out.toString()
     }
