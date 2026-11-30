@@ -9,11 +9,11 @@ class ProbeTasksTest {
         val tasks = ProbeTasks { clock }
         val id = tasks.begin(ProbeKind.HEAD, listOf("a", "b", "c"))!!
         var value = 0
-        assertTrue(tasks.complete(id, "a", ProbeOutcome.SUCCESS) { value = 1 })
-        assertFalse(tasks.complete(id, "a", ProbeOutcome.FAILURE) { value = -1 })
+        assertTrue(tasks.complete(id, "a", BatchProbeOutcome.SUCCESS) { value = 1 })
+        assertFalse(tasks.complete(id, "a", BatchProbeOutcome.FAILURE) { value = -1 })
         assertTrue(tasks.cancel(id))
         assertFalse(tasks.accepting(id))
-        assertFalse(tasks.complete(id, "b", ProbeOutcome.FAILURE) { value = -2 })
+        assertFalse(tasks.complete(id, "b", BatchProbeOutcome.FAILURE) { value = -2 })
         assertNull(tasks.begin(ProbeKind.SPEED, listOf("b")))
         clock = 20
         val done = tasks.finish(id)!!
@@ -24,9 +24,9 @@ class ProbeTasksTest {
         assertEquals(20L, done.finishedAt!!)
         val next = tasks.begin(ProbeKind.SPEED, listOf("b"))!!
         assertFalse(tasks.cancel(id))
-        assertFalse(tasks.complete(id, "b", ProbeOutcome.SUCCESS))
+        assertFalse(tasks.complete(id, "b", BatchProbeOutcome.SUCCESS))
         assertNull(tasks.finish(id))
-        assertTrue(tasks.complete(next, "b", ProbeOutcome.SUCCESS))
+        assertTrue(tasks.complete(next, "b", BatchProbeOutcome.SUCCESS))
     }
 
     @Test fun historyIsBoundedAndDuplicateTargetsCountOnce() {
@@ -34,8 +34,8 @@ class ProbeTasksTest {
         assertNull(tasks.begin(ProbeKind.TCP, emptyList()))
         repeat(25) {
             val id = tasks.begin(ProbeKind.ICMP, listOf("a", "a"))!!
-            assertFalse(tasks.complete(id, "unknown", ProbeOutcome.SUCCESS))
-            assertTrue(tasks.complete(id, "a", ProbeOutcome.FAILURE))
+            assertFalse(tasks.complete(id, "unknown", BatchProbeOutcome.SUCCESS))
+            assertTrue(tasks.complete(id, "a", BatchProbeOutcome.FAILURE))
             val p = tasks.finish(id)!!
             assertEquals(1, p.total)
             assertEquals(1, p.failed)

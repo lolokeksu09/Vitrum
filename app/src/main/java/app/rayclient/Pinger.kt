@@ -19,7 +19,7 @@ object Pinger {
     private fun begin(kind: ProbeKind, list: List<Server>): Long? =
         if (AppState.frozen || Demo.active) null else tasks.begin(kind, list.map { it.id })
     private fun active(id: Long) = tasks.accepting(id) && !AppState.frozen
-    private fun outcome(ok: Boolean) = if (ok) ProbeOutcome.SUCCESS else ProbeOutcome.FAILURE
+    private fun outcome(ok: Boolean) = if (ok) BatchProbeOutcome.SUCCESS else BatchProbeOutcome.FAILURE
     private fun current(sv: Server): Boolean = !AppState.frozen && AppState.servers.any { it.id == sv.id && it.link == sv.link }
 
     fun connector(path: String) = Connector { t -> LocalConn(path, t) }
@@ -50,7 +50,7 @@ object Pinger {
         val successful = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         try {
             engine.run(list, AppState.pingWorkers(6), onFailure = { target, note ->
-                tasks.complete(id, target.server.id, ProbeOutcome.FAILURE) {
+                tasks.complete(id, target.server.id, BatchProbeOutcome.FAILURE) {
                     if (engine.current(target)) {
                         AppState.pingNotes[target.server.id] = note
                         AppState.pings[target.server.id] = -1
@@ -112,7 +112,7 @@ object Pinger {
                 }
                 try {
                     engine.run(list.take(10), 8, onFailure = { t, note ->
-                        tasks.complete(id, t.server.id, ProbeOutcome.FAILURE) {
+                        tasks.complete(id, t.server.id, BatchProbeOutcome.FAILURE) {
                             publish(t, GameStats.row(t.server.id, t.server.name, Series(-1, emptyList(), note)))
                         }
                     }) { endpoint ->
@@ -144,7 +144,7 @@ object Pinger {
             Thread {
                 try {
                     engine.run(list.take(10), 1, onFailure = { t, note ->
-                        tasks.complete(id, t.server.id, ProbeOutcome.FAILURE) {
+                        tasks.complete(id, t.server.id, BatchProbeOutcome.FAILURE) {
                             if (engine.current(t)) AppState.speedResults[t.server.id] = SpeedResult(0L, 0L, 0L, note)
                         }
                     }) { endpoint ->

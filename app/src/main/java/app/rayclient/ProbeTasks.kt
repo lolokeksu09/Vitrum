@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal enum class ProbeKind { TCP, ICMP, HEAD, VPN, QUICK, MONITOR, GAME, SPEED }
-internal enum class ProbeOutcome { SUCCESS, FAILURE, SKIPPED }
+internal enum class BatchProbeOutcome { SUCCESS, FAILURE, SKIPPED }
 internal data class ProbeProgress(
     val id: Long, val kind: ProbeKind, val total: Int, val completed: Int = 0,
     val success: Int = 0, val failed: Int = 0, val skipped: Int = 0,
@@ -40,16 +40,16 @@ internal class ProbeTasks(private val now: () -> Long = System::currentTimeMilli
     }
 
     /** Serialize result publication against cancellation; never publish twice or for another owner. */
-    @Synchronized fun complete(id: Long, key: String, outcome: ProbeOutcome, publish: () -> Unit = {}): Boolean {
+    @Synchronized fun complete(id: Long, key: String, outcome: BatchProbeOutcome, publish: () -> Unit = {}): Boolean {
         val p = mutable.value.active ?: return false
         if (p.id != id || p.cancelling || key !in expected || key in completed) return false
         publish()
         completed.add(key)
         mutable.value = mutable.value.copy(active = p.copy(
             completed = p.completed + 1,
-            success = p.success + if (outcome == ProbeOutcome.SUCCESS) 1 else 0,
-            failed = p.failed + if (outcome == ProbeOutcome.FAILURE) 1 else 0,
-            skipped = p.skipped + if (outcome == ProbeOutcome.SKIPPED) 1 else 0))
+            success = p.success + if (outcome == BatchProbeOutcome.SUCCESS) 1 else 0,
+            failed = p.failed + if (outcome == BatchProbeOutcome.FAILURE) 1 else 0,
+            skipped = p.skipped + if (outcome == BatchProbeOutcome.SKIPPED) 1 else 0))
         return true
     }
 
