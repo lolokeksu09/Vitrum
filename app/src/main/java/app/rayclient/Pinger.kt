@@ -146,7 +146,9 @@ object Pinger {
 
     internal fun clearGamingRecommendation() { gamingBatch = null }
 
-    internal fun gamingRecommendation(): GameRow? {
+    internal fun gamingRecommendation(): GameRow? = gamingRecommendationSnapshot()?.row
+
+    internal fun gamingRecommendationSnapshot(): CurrentGamingRecommendation? {
         val batch = gamingBatch ?: return null
         if (AppState.gameBusy || AppState.frozen || Demo.active ||
             !batch.isCurrent(AppState.gameTarget, AppState.balancerStrategy, ConnectionEvidence.token,
@@ -158,7 +160,9 @@ object Pinger {
             val plan = if (server?.isAuto == true) AutoStore.get(AppState.context(), server.link) else null
             measured.row in visible && measured.matches(server, plan)
         }
-        return SmartGamingPolicy.choose(valid.map { it.row })
+        return SmartGamingPolicy.choose(valid.map { it.row })?.let {
+            CurrentGamingRecommendation(it, SmartGamingPolicy.expiresAt(batch.startedAt))
+        }
     }
 
     /** Shared isolated probe runtime; a failed setup is not a measured network loss. */
