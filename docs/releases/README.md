@@ -3,6 +3,10 @@
 Public releases are listed in root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
 
 - Public stable releases retained: `v1.0.0`, `lite-v1.0.0`, `v2.0.0`, `v2.1.1`.
+- [Vitrum 2.1.8 testing candidate](v2.1.8.md) — unpublished development candidate.
+- [Vitrum 2.1.7 Rust testing pre-release](v2.1.7.md) — [published signed APK](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7), device acceptance pending.
+- [Vitrum 2.1.6](v2.1.6.md) — [published signed C-backend pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.6).
+- [Vitrum 2.1.5](v2.1.5.md), [2.1.4](v2.1.4.md), [2.1.3](v2.1.3.md) — earlier signed pre-releases.
 - [Vitrum v2.1.2 subscription privacy maintenance](v2.1.2.md) — [published signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.2); APK hashes are in GitHub Release notes.
 - [Vitrum v2.1.1 startup hotfix](v2.1.1.md) — stable release correcting the verified WorkManager startup regression in the faulty 2.1.0 pre-release.
 - [Vitrum v2.1.0](v2.1.0.md) — published signed pre-release with a confirmed startup crash in WorkManager/Room after R8 shrinking; superseded by the 2.1.1 stable hotfix.

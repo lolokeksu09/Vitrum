@@ -14,7 +14,7 @@
 
 **Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
 
-**Signed pre-release:** [Vitrum 2.1.5 (author-signed APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.5/Vitrum-2.1.5.apk) · [release and SHA-256](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.5). [2.1.6 refactoring candidate](docs/releases/v2.1.6.md) is in preparation; combined checks, signing and physical acceptance are pending. **2.1.1 remains stable.** Update without uninstalling or clearing data.
+**Latest signed testing pre-release:** [Vitrum 2.1.7 (author-signed APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.7/Vitrum-2.1.7.apk) · [release and SHA-256](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7). Rust process backend; physical acceptance remains pending. **2.1.1 remains stable.** Back up configuration before updating; do not uninstall or clear app data.
 
 ## Quick start
 
@@ -186,4 +186,4 @@ Pull requests are reviewed by the maintainer before merge. Passing CI does not r
 
 Vitrum is distributed under the [GNU General Public License v3.0](LICENSE). Third-party components are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
-Development: 2.1.7 prepares a Rust process backend; signed release and device acceptance are pending. Stable download above is unchanged.
+Development: [2.1.8 testing candidate](docs/releases/v2.1.8.md) consolidates the post-2.1.7 changes. Signing, publication and physical acceptance are pending. Stable download above is unchanged.

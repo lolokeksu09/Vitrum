@@ -175,3 +175,7 @@ Stacked on #230 exact head `2eae3bc9607f7990a2a0e57fb7536f2f5b8433a1` while chec
 ### Auxiliary routing cache refresh
 
 Stacked on #234 head `378d961c054e5ca92a138a905c6f74ce69ac4e02` while checks run. Serialize ASN refreshes separately from cache readers, use bounded response reads and disconnect HTTP connections, stage refreshed entries and atomically replace the file before publishing memory. Skip unchanged writes, retain previous entries on failed downloads and previous cache on failed writes. Automatic whitelist refresh uses atomic replacement and verifies current enabled/frozen/preview state; whitelist cleaning scans one line sequence preserving order and duplicates. Five regression cases. No change to CIDR/domain validation, routing selection or storage format. Exact-head CI and device tests pending.
+
+## 2.1.8 integrated candidate gate
+
+See [2.1.8 candidate](releases/v2.1.8.md) for audited PR inventory, targeted review, release scope and acceptance matrix. Baseline 2.1.7; #216–233 merged, #234–235 pending at preparation. Prepare version 293 and require PR checks, startup and full showcase on the candidate. Keep Rust promotion pending, stable 2.1.1 unchanged. This checkpoint does not close the six roadmap areas: remaining global AppState writers and disk durability, actual Keystore/backup restore, native/TUN parity, cancellation of already-blocked operations, full accessibility/device/resource tests, branch/tag protections, verified dependency provenance and translation debt. Do not publish or promote based on these notes.
