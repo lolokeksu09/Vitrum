@@ -40,7 +40,30 @@ internal object HomeActionPolicy {
             request.selectedId == current.selectedId && request.evidenceToken == current.evidenceToken &&
             request.socketPath == current.socketPath
 }
+/** Independent rendering inputs derived from the same authoritative screen snapshot. */
+internal data class HomeChrome(
+    val connection: HomeConnection, val status: String, val hint: String, val selected: Server?,
+    val hasServers: Boolean, val uptime: Double?, val killSwitch: Boolean, val gameMode: Boolean,
+    val gamePing: Int?, val myIp: String, val ipBusy: Boolean
+) {
+    val error get() = status.startsWith("Ошибка")
+    val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,
+        connection.blocked, error, connection.selecting, connection.switching)
+}
+
+internal data class HomeTraffic(val down: List<Long>, val up: List<Long>, val total: Long, val today: Long)
+internal data class HomeEvidence(val proof: EvidenceSnapshot?, val fresh: Boolean, val ageSeconds: Long?)
+
 internal data class HomeUiState(val source: HomeSource, val now: Long, val ipBusy: Boolean) {
+    val chrome get() = HomeChrome(source.connection, source.status, source.hint, source.selected,
+        source.hasServers, source.uptime, source.killSwitch, source.gameMode, source.gamePing, source.myIp, ipBusy)
+    val traffic get() = HomeTraffic(source.down, source.up, source.total, source.today)
+    val evidence get(): HomeEvidence {
+        val fresh = proofFresh
+        val proof = source.proof.takeIf { fresh }
+        return HomeEvidence(proof, fresh, proof?.takeIf { it.outcome == ProbeOutcome.REACHABLE }
+            ?.let { (now - it.atMs) / 1000 })
+    }
     val connection get() = source.connection
     val error get() = source.status.startsWith("Ошибка")
     val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,

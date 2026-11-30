@@ -147,3 +147,7 @@ Stacked on #226 exact head `4d88ab154338c415b43c505eaf7cdbe419f66bdc` while chec
 ### Traffic projection and graph publication
 
 #226 merged `d06971b49050523796f1cedbf3c885c881855e1f` after checks 46465752340/46465752580; #227 merged `df9b1eac502e6c5ed547bb3c4d1f31422b896ac1` after checks 46466378672/46466378670. Merged trees matched tested heads. Publish the paired speed samples and session total through one mutable snapshot under the existing Speed writer boundary; preserve 40 samples. Traffic settings read one coherent overview per tick/date rather than repeated independent reads of day/week/month, mobile split, chart and limit. Two focused regressions. No sampling frequency, counter arithmetic, storage format, retention, VPN or release changes. Exact-head CI and runtime recomposition/CPU/RAM measurements pending.
+
+### Home render-state isolation
+
+#228 merged `d5af669a2137966c4eb0e63090a77cb28f7c878c` after checks 46468008890/46468009000; merged tree matched tested head. Keep one lifecycle-aware HomeUiState collection and derive independent chrome, elapsed, traffic and access evidence projections. Read high-frequency timer and traffic values only in their restartable child scopes, preserving existing labels, layout, actions and evidence expiry. Two JVM projection regressions; exact-head CI and device recomposition/CPU/RAM measurements pending. No new timers, network calls, storage or engine changes.

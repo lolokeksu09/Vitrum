@@ -119,3 +119,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #225 merged `3ffa3724bbc3de08ad72a8cc4e542967f7121aaf` after both checks passed. #226 translation coverage failed; correction plus DNS queue cleanup and cooperative monitor stop guard submitted in same PR. Signed 2.1.7 unchanged.
 
 - #226 and #227 merged after both exact-head checks each passed; merge trees matched checked heads. Next traffic snapshot and graph publication slice. Existing signed 2.1.7 unchanged.
+
+- #228 merged `d5af669a2137966c4eb0e63090a77cb28f7c878c` after both exact-head checks passed; merge tree matched. Next home rendering state isolation. Signed 2.1.7 unchanged.

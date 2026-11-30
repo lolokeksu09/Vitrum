@@ -66,3 +66,7 @@ Scenario template uses SettingsMutation as a compound edit. A rejected profile o
 ## Diagnostic feature decomposition
 
 DiagnosticRepository/DiagnosticViewModel, ShieldRepository/ShieldViewModel and GameRepository/GameViewModel now have distinct files; existing factory and interfaces remain. Game settings and shield recommendations use SettingsMutation, preserving live values on rejected submission. Game discovery reports only newly added unique packages; target changes clear measurements only after accepted save. ProbeSession includes selected link in memory to reject speed results for a replacement link. Existing shield scoring and VPN routing semantics are unchanged. Existing blocking workers and full device acceptance remain follow-up.
+
+## Home render state
+
+HomeTab retains one lifecycle-aware HomeUiState collector. Structural derived state isolates HomeChrome, elapsed seconds, HomeTraffic and HomeEvidence; dynamic child composables read their own projection instead of invalidating the outer tab on every tick. Evidence identity and expiry continue to use existing EvidencePolicy. No second clock or repository subscription; actual recomposition counts and device UI parity still need measurement.

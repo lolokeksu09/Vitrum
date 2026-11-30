@@ -147,8 +147,9 @@ private fun QuickAction(mod: Modifier, text: String, enabled: Boolean = true, on
 internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: Boolean = false, openServers: () -> Unit) {
     val act = this
     val model = homeViewModel
-    val ui by model.state.collectAsStateWithLifecycle()
-    val source = ui.source
+    val screen = model.state.collectAsStateWithLifecycle()
+    val ui by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.chrome } }
+    val source = ui
     val connection = source.connection
     val connected = connection.connected
     val switching = connection.switching
@@ -169,12 +170,6 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         connected -> Pal.Green
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val tick = ui.now
-    val downHist = source.down
-    val upHist = source.up
-    val down = downHist.lastOrNull() ?: 0L
-    val up = upHist.lastOrNull() ?: 0L
-    val total = source.total
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalTabBottom.current + 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(end = 10.dp).size(34.dp))
@@ -217,15 +212,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     textAlign = TextAlign.Center,
                     color = if (err || blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                ui.elapsedSeconds?.let { sec ->
-                    Text(
-                        "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60),
-                        Modifier.padding(top = 9.dp),
-                        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                HomeElapsed(screen)
                 if (source.hint.isNotBlank()) {
                     Text(
                         source.hint,
@@ -318,74 +305,10 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
 
         // Manual HTTP evidence only; never imply device-wide leak protection.
         if (connected && !busy && !blocked && !switching) {
-            val proof = source.proof
-            val fresh = ui.proofFresh
-            val checking = fresh && proof?.outcome == ProbeOutcome.CHECKING
-            val reachable = fresh && proof?.outcome == ProbeOutcome.REACHABLE
-            val headline = when {
-                !fresh -> "Доступ не проверен"
-                checking -> "Проверка доступа…"
-                reachable -> "HTTP-ответ получен"
-                else -> "HTTP-ответ не получен"
-            }
-            val detail = when {
-                !fresh -> "Xray запущен · проверка по запросу"
-                checking -> "Запрос через Xray"
-                reachable -> "${proof!!.elapsedMs} мс · ${(tick - proof.atMs) / 1000} с назад"
-                else -> "Не удалось получить HTTP-ответ через Xray"
-            }
-            Panel(Modifier.padding(bottom = 10.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (reachable) Icons.Default.CheckCircle else Icons.Default.Info,
-                            contentDescription = null,
-                            tint = if (reachable) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(I18n.tr(headline), style = MaterialTheme.typography.titleSmall)
-                            Text(I18n.tr(detail), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Text(
-                        I18n.tr("Только HTTP через Xray. DNS, IPv6, другие приложения и утечки не проверены."),
-                        Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FilledTonalButton(
-                        onClick = model::checkAccess,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
-                        enabled = !checking
-                    ) {
-                        Text(I18n.tr(if (checking) "Проверяю…" else if (fresh) "Проверить снова" else "Проверить доступ"))
-                    }
-                }
-            }
+            HomeEvidencePanel(screen, model::checkAccess)
         }
         if (connected && !switching && !busy && !blocked) {
-            GroupTitle("Трафик")
-            Panel(Modifier.padding(bottom = 10.dp)) {
-                if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
-                    SpeedCol(Modifier.fillMaxWidth(), "↓ Загрузка", speed(down), Pal.Green, downHist)
-                    HorizontalDivider(color = Tone.divider)
-                    SpeedCol(Modifier.fillMaxWidth(), "↑ Отдача", speed(up), Pal.Blue, upHist)
-                } else {
-                    Row(Modifier.height(IntrinsicSize.Min)) {
-                        SpeedCol(Modifier.weight(1f), "↓ Загрузка", speed(down), Pal.Green, downHist)
-                        Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(Tone.divider))
-                        SpeedCol(Modifier.weight(1f), "↑ Отдача", speed(up), Pal.Blue, upHist)
-                    }
-                }
-                HorizontalDivider(color = Tone.divider)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(size(total), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-                    val dayTotal = source.today
-                    Text(I18n.tr("Сегодня ${size(dayTotal)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            HomeTrafficPanel(screen)
         }
         // Secondary entry points stay below the connection action and server choice.
         Panel(Modifier.padding(bottom = 10.dp)) {
@@ -427,6 +350,102 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         }
 
 
+    }
+}
+
+/** Only this restartable scope observes elapsed seconds. */
+@Composable
+private fun HomeElapsed(screen: State<HomeUiState>) {
+    val elapsed by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.elapsedSeconds } }
+    elapsed?.let { sec ->
+        Text(
+            "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60),
+            Modifier.padding(top = 9.dp),
+            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: () -> Unit) {
+    val evidence by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.evidence } }
+    val proof = evidence.proof
+    val fresh = evidence.fresh
+    val checking = fresh && proof?.outcome == ProbeOutcome.CHECKING
+    val reachable = fresh && proof?.outcome == ProbeOutcome.REACHABLE
+    val headline = when {
+        !fresh -> "Доступ не проверен"
+        checking -> "Проверка доступа…"
+        reachable -> "HTTP-ответ получен"
+        else -> "HTTP-ответ не получен"
+    }
+    val detail = when {
+        !fresh -> "Xray запущен · проверка по запросу"
+        checking -> "Запрос через Xray"
+        reachable -> "${proof!!.elapsedMs} мс · ${evidence.ageSeconds} с назад"
+        else -> "Не удалось получить HTTP-ответ через Xray"
+    }
+    Panel(Modifier.padding(bottom = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (reachable) Icons.Default.CheckCircle else Icons.Default.Info,
+                    contentDescription = null,
+                    tint = if (reachable) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(I18n.tr(headline), style = MaterialTheme.typography.titleSmall)
+                    Text(I18n.tr(detail), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Text(
+                I18n.tr("Только HTTP через Xray. DNS, IPv6, другие приложения и утечки не проверены."),
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FilledTonalButton(
+                onClick = onCheck,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
+                enabled = !checking
+            ) {
+                Text(I18n.tr(if (checking) "Проверяю…" else if (fresh) "Проверить снова" else "Проверить доступ"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
+    val traffic by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.traffic } }
+    val downHist = traffic.down
+    val upHist = traffic.up
+    val down = downHist.lastOrNull() ?: 0L
+    val up = upHist.lastOrNull() ?: 0L
+    val total = traffic.total
+    GroupTitle("Трафик")
+    Panel(Modifier.padding(bottom = 10.dp)) {
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+            SpeedCol(Modifier.fillMaxWidth(), "↓ Загрузка", speed(down), Pal.Green, downHist)
+            HorizontalDivider(color = Tone.divider)
+            SpeedCol(Modifier.fillMaxWidth(), "↑ Отдача", speed(up), Pal.Blue, upHist)
+        } else {
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                SpeedCol(Modifier.weight(1f), "↓ Загрузка", speed(down), Pal.Green, downHist)
+                Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(Tone.divider))
+                SpeedCol(Modifier.weight(1f), "↑ Отдача", speed(up), Pal.Blue, upHist)
+            }
+        }
+        HorizontalDivider(color = Tone.divider)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(size(total), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
+            val dayTotal = traffic.today
+            Text(I18n.tr("Сегодня ${size(dayTotal)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
