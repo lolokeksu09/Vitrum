@@ -17,3 +17,7 @@ DNS cancellation removes the actual queued FutureTask immediately rather than pu
 ## Catalog projection reuse
 
 Each projection computes one history summary per unique link, including null results. Rating uses the existing aggregate formula on that summary; visible rows and comparison rows share the same row instances. Cancellation is checked between lookups so superseded mapLatest work need not finish the whole catalog. No cross-projection cache, retention change or measured performance claim. The initial neutral ranking remains unchanged.
+
+## Traffic overview reuse
+
+Traffic settings use one synchronized overview for day, week, month, mobile totals and seven-day rows; remember it by traffic tick and calendar day. The existing limit display reuses the same snapshot. Speed publishes both directions and session total together with one Compose mutable snapshot and keeps the existing 40-point window. Sampling and notification cadence are unchanged. This is a source-level reduction of repeated reads, not a measured recomposition or battery improvement.

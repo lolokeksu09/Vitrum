@@ -25,21 +25,22 @@ internal fun MainActivity.SettingsTraffic() {
     var confirmTrafficClear by remember { mutableStateOf(false) }
     GroupTitle("Статистика трафика", "Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней.")
     Panel {
-        val tick = TrafficLog.tick   // перерисовка при новых данных
+        val tick = TrafficLog.tick
+        val day = java.time.LocalDate.now()
+        val overview = remember(tick, day) { TrafficLog.overview(day) }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            fun row(label: String, v: Pair<Long, Long>) = Triple(label, v, v.first + v.second)
-            listOf(row("Сегодня", TrafficLog.lastDays(1)), row("7 дней", TrafficLog.lastDays(7)), row("Этот месяц", TrafficLog.month())).forEach { (label, v, total) ->
+            listOf("Сегодня" to overview.today, "7 дней" to overview.week, "Этот месяц" to overview.month).forEach { (label, v) ->
                 AdaptiveLabelValue(
                     label = { Text(I18n.tr(label), it, style = MaterialTheme.typography.bodyLarge) },
-                    value = { Text("↓ ${size(v.first)}  ↑ ${size(v.second)}  = ${size(total)}",
+                    value = { Text("↓ ${size(v.rx)}  ↑ ${size(v.tx)}  = ${size(v.total)}",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
             }
-            Text(I18n.tr("По мобильной сети: сегодня ${size(TrafficLog.mobileLastDays(1))} · 7 дней ${size(TrafficLog.mobileLastDays(7))} · месяц ${size(TrafficLog.mobileMonth())}"),
+            Text(I18n.tr("По мобильной сети: сегодня ${size(overview.today.mobile)} · 7 дней ${size(overview.week.mobile)} · месяц ${size(overview.month.mobile)}"),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            val rows = TrafficLog.byDay(7)
+            val rows = overview.rows
             val peak = (rows.maxOfOrNull { it.second + it.third } ?: 0L).coerceAtLeast(1L)
             rows.forEach { (d, rx, tx) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -54,7 +55,7 @@ internal fun MainActivity.SettingsTraffic() {
                 supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })
             if (ui.trafficLimitGb > 0) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.trafficLimitMobileOnly) { model.setTrafficLimitMobileOnly(it) }
             if (ui.trafficLimitGb > 0) {
-                val used = TrafficLimit.used(TrafficLog.month().let { it.first + it.second }, TrafficLog.mobileMonth(), ui.trafficLimitMobileOnly); val limit = ui.trafficLimitGb.toLong() * 1024 * 1024 * 1024
+                val used = TrafficLimit.used(overview.month.total, overview.month.mobile, ui.trafficLimitMobileOnly); val limit = ui.trafficLimitGb.toLong() * 1024 * 1024 * 1024
                 UsageBar(used.toFloat() / limit, Modifier.fillMaxWidth(), color = if (used >= limit) Pal.Red else if (used * 10 >= limit * 8) Pal.Amber else Pal.Green, height = 6.dp)
             }
             TextButton({ confirmTrafficClear = true }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }

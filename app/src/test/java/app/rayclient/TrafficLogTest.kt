@@ -19,6 +19,26 @@ class TrafficLogTest {
         assertEquals(0L, TrafficLog.byDay(7, today)[1].second)
     }
 
+    @Test fun overviewMatchesExistingTotalsAcrossMonthBoundaryAndMobileBreakdown() {
+        val date = LocalDate.of(2026, 11, 2)
+        TrafficLog.add("2026-11-02", 100, 50, true)
+        TrafficLog.add("2026-11-01", 20, 10)
+        TrafficLog.add("2026-10-31", 200, 30, true)
+        TrafficLog.add("2026-10-20", 500, 60, true)
+        val overview = TrafficLog.overview(date)
+        assertEquals(TrafficTotals(100, 50, 150), overview.today)
+        assertEquals(TrafficTotals(320, 90, 380), overview.week)
+        assertEquals(TrafficTotals(120, 60, 150), overview.month)
+        assertEquals(TrafficLog.byDay(7, date), overview.rows)
+        assertEquals(TrafficLog.lastDays(7, date), overview.week.rx to overview.week.tx)
+        assertEquals(TrafficLog.mobileMonth(date), overview.month.mobile)
+        assertEquals(TrafficLog.month(date), overview.month.rx to overview.month.tx)
+        TrafficLog.clear()
+        assertEquals(TrafficTotals(), TrafficLog.overview(date).week)
+        assertEquals(7, TrafficLog.overview(date).rows.size)
+        assertEquals(410L, overview.week.total)
+    }
+
     @Test fun ignoresEmptyAndNegativeAdds() {
         TrafficLog.add("2026-10-07", 0, 0); TrafficLog.add("2026-10-07", -5, -5); TrafficLog.add("2026-10-07", -5, 20)
         assertEquals(0L to 20L, TrafficLog.lastDays(1, today))
