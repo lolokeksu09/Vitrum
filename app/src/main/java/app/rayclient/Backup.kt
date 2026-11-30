@@ -129,10 +129,11 @@ object Backup {
     fun collect(ctx: Context): Map<String, Any?>? {
         return synchronized(AppState) {
         val out = LinkedHashMap<String, Any?>()
+        val openProtected = Vault.opener()
         for ((k, v) in prefs(ctx).all) {
             if (k == AutoStore.PREF_KEY) continue
             if (k in SEALED && v !is String) return null
-            out[k] = if (k in SEALED && v is String) Vault.open(v) ?: return null else v
+            out[k] = if (k in SEALED && v is String) openProtected(v) ?: return null else v
         }
         out[AutoStore.PREF_KEY] = AutoStore.export(ctx) ?: return null
         runCatching { normalizeRestore(out.filterValues { it != null }.mapValues { it.value!! }) }.getOrNull()

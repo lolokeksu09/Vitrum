@@ -12,6 +12,47 @@ class PersistenceTransactionTest {
             AppState.sealSnapshot(values, emptySet()) { "sealed:$it" })
     }
 
+    @Test fun authenticatedUnchangedFieldsKeepCiphertextAndChangedFieldsReceiveNewIv() {
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        val stored = mapOf("servers" to Crypt.encrypt(key, "same"), "subs" to Crypt.encrypt(key, "old"))
+        val values = linkedMapOf("servers" to "same", "subs" to "new")
+        var encryptions = 0
+        val result = AppStatePersistence.prepareProtectedSave(values, stored, emptySet(),
+            { Crypt.decrypt(key, it) }, { encryptions++; Crypt.encrypt(key, it) })!!
+        assertEquals(stored["servers"], result["servers"])
+        assertNotEquals(stored["subs"], result["subs"])
+        assertEquals("new", Crypt.decrypt(key, result.getValue("subs")))
+        assertEquals(1, encryptions)
+    }
+
+    @Test fun unreadableCiphertextAndWrongTypesRejectEvenWhenNewValueIsAvailable() {
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        val other = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 8 }, "AES")
+        val values = mapOf("servers" to "new")
+        for (old in listOf(Crypt.encrypt(other, "old"), "v1:broken", 123)) {
+            assertNull(AppStatePersistence.prepareProtectedSave(values, mapOf("servers" to old), emptySet(),
+                { Crypt.decrypt(key, it) }, { error("must not replace unreadable ciphertext") }))
+        }
+        assertNull(AppStatePersistence.prepareProtectedSave(values, emptyMap<String, String>(), setOf("subs"),
+            { error("locked") }, { error("locked") }))
+    }
+
+    @Test fun missingAndLegacyFieldsAreEncryptedNotReused() {
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        val values = mapOf("servers" to "same", "subs" to "[]")
+        val result = AppStatePersistence.prepareProtectedSave(values, mapOf("servers" to "same"), emptySet(),
+            { error("plaintext not ciphertext") }, { Crypt.encrypt(key, it) })!!
+        assertTrue(result.values.all { it.startsWith("v1:") })
+        assertEquals(values, result.mapValues { Crypt.decrypt(key, it.value) })
+    }
+
+    @Test fun failedNewEncryptionCannotReturnPartiallyPreparedSnapshot() {
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "AES")
+        val stored = mapOf("servers" to Crypt.encrypt(key, "same"))
+        assertNull(AppStatePersistence.prepareProtectedSave(linkedMapOf("servers" to "same", "subs" to "new"),
+            stored, emptySet(), { Crypt.decrypt(key, it) }, { null }))
+    }
+
     @Test fun malformedFieldIsNotPartiallyPublishedAndBlocksSnapshotReplacement() {
         val locked = mutableSetOf<String>()
         val broken = """[{"id":"a","name":"A","link":"synthetic"}, {"id":"broken"}]"""
