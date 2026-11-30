@@ -9,8 +9,17 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
-class Sample(val t: Long, val ok: Boolean, val ms: Int)
-class Stat(val n: Int, val uptime: Double, val medianMs: Int, val dots: List<Boolean>)
+/** Persist stable IDs, never enum ordinals or user-provided strings. */
+enum class HealthMethod(val code: Int) {
+    UNKNOWN(0), HEAD(1), QUICK(2), MONITOR(3), GAME(4);
+    companion object {
+        fun fromCode(code: Int): HealthMethod = entries.firstOrNull { it.code == code } ?: UNKNOWN
+    }
+}
+class Sample(val t: Long, val ok: Boolean, val ms: Int, val method: HealthMethod = HealthMethod.UNKNOWN)
+data class MethodStat(val method: HealthMethod, val n: Int, val uptime: Double, val medianMs: Int, val lastAt: Long)
+class Stat(val n: Int, val uptime: Double, val medianMs: Int, val dots: List<Boolean>,
+    val methods: List<MethodStat> = emptyList())
 
 /** Счётчик для перерисовки списков при изменении истории. */
 object HealthUi { var version by mutableIntStateOf(0) }
@@ -57,9 +66,10 @@ object Health {
     private fun k(link: String) = MessageDigest.getInstance("SHA-256").digest(link.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
     @Volatile var onChange: (() -> Unit)? = null
 
-    @Synchronized fun add(link: String, ok: Boolean, ms: Int, now: Long = System.currentTimeMillis()) {
+    @Synchronized fun add(link: String, ok: Boolean, ms: Int, now: Long = System.currentTimeMillis(),
+        method: HealthMethod = HealthMethod.UNKNOWN) {
         val q = map.getOrPut(k(link)) { ArrayDeque() }
-        q.addLast(Sample(now, ok, if (ok) ms else -1))
+        q.addLast(Sample(now, ok, if (ok) ms else -1, method))
         total++
         while (q.size > MAX) { q.removeFirst(); total-- }
         while (q.isNotEmpty() && now - q.first().t > KEEP_MS) { q.removeFirst(); total-- }
@@ -68,12 +78,22 @@ object Health {
     }
 
     /** Статистика за последние сутки или null, если замеров за сутки нет. */
-    @Synchronized fun stats(link: String, now: Long = System.currentTimeMillis()): Stat? {
+    @Synchronized fun stats(link: String, now: Long = System.currentTimeMillis()): Stat? =
+        summarize(link, now, false)
+
+    @Synchronized fun catalogStats(link: String, now: Long = System.currentTimeMillis()): Stat? =
+        summarize(link, now, true)
+
+    private fun summarize(link: String, now: Long, includeMethods: Boolean): Stat? {
         val day = (map[k(link)] ?: return null).filter { now - it.t <= DAY_MS }
         if (day.isEmpty()) return null
+        fun median(rows: List<Sample>): Int = if (rows.isEmpty()) 0 else rows.map { it.ms }.sorted()[rows.size / 2]
         val oks = day.filter { it.ok }
-        val med = if (oks.isEmpty()) 0 else oks.map { it.ms }.sorted()[oks.size / 2]
-        return Stat(day.size, oks.size.toDouble() / day.size, med, day.takeLast(12).map { it.ok })
+        val methods = if (includeMethods) day.groupBy { it.method }.entries.sortedBy { it.key.code }.map { (method, rows) ->
+            val good = rows.filter { it.ok }
+            MethodStat(method, rows.size, good.size.toDouble() / rows.size, median(good), rows.maxOf { it.t })
+        } else emptyList()
+        return Stat(day.size, oks.size.toDouble() / day.size, median(oks), day.takeLast(12).map { it.ok }, methods)
     }
 
     /** Рейтинг 0..1: 70% доля успешных замеров за сутки (нужно хотя бы 3), 30% задержка. Нет данных — нейтральные 0.5. */
@@ -91,7 +111,9 @@ object Health {
 
     @Synchronized fun toJson(): String {
         val o = JSONObject()
-        map.forEach { (k, q) -> o.put(k, JSONArray().also { a -> q.forEach { s -> a.put(JSONArray().put(s.t).put(if (s.ok) 1 else 0).put(s.ms)) } }) }
+        map.forEach { (k, q) -> o.put(k, JSONArray().also { a -> q.forEach { s -> a.put(JSONArray().put(s.t).put(if (s.ok) 1 else 0).put(s.ms).also { row ->
+            if (s.method != HealthMethod.UNKNOWN) row.put(s.method.code)
+        }) } }) }
         return o.toString()
     }
 
@@ -111,7 +133,7 @@ object Health {
                 val ok = row.getInt(1) == 1
                 val ms = if (ok) row.getInt(2) else -1
                 if (t <= 0 || (ok && ms < 0)) continue
-                q.addLast(Sample(t, ok, ms))
+                q.addLast(Sample(t, ok, ms, HealthMethod.fromCode(row.optInt(3, 0))))
                 newest = maxOf(newest, t)
             }
             if (q.isNotEmpty()) loaded[key] = ArrayDeque(q.sortedBy { it.t })

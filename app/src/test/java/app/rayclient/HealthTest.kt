@@ -45,6 +45,41 @@ class HealthTest {
         assertNotNull(Health.stats("server-${Health.SERVER_LIMIT + 9}", now + Health.SERVER_LIMIT + 10))
     }
 
+    @Test fun methodHistorySurvivesPersistenceWithoutChangingAggregateRating() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        Health.add("X", true, 100, now - 2, HealthMethod.HEAD)
+        Health.add("X", false, 0, now - 1, HealthMethod.GAME)
+        Health.add("X", true, 20, now, HealthMethod.GAME)
+        Health.add("X", true, 50, now - 2 * 24 * H, HealthMethod.MONITOR)
+        val rank = Health.rank("X", null, now)
+        val json = Health.toJson()
+        Health.clear()
+        Health.fromJson(json, now)
+        val stats = Health.catalogStats("X", now)!!
+        assertEquals(3, stats.n)
+        assertEquals(2.0 / 3, stats.uptime, 1e-9)
+        assertEquals(rank, Health.rank("X", null, now), 1e-9)
+        assertEquals(listOf(HealthMethod.HEAD, HealthMethod.GAME), stats.methods.map { it.method })
+        val game = stats.methods.last()
+        assertEquals(2, game.n)
+        assertEquals(0.5, game.uptime, 1e-9)
+        assertEquals(20, game.medianMs)
+        assertEquals(now, game.lastAt)
+        assertTrue(Health.stats("X", now)!!.methods.isEmpty())
+    }
+
+    @Test fun oldAndUnknownMethodIdsRemainUnknown() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        Health.fromJson("""{"legacy://example":[[$now,1,100],[$now,0,-1,999]]}""", now)
+        val stats = Health.catalogStats("legacy://example", now)!!
+        assertEquals(HealthMethod.UNKNOWN, stats.methods.single().method)
+        assertEquals(2, stats.methods.single().n)
+        assertEquals(0.5, stats.methods.single().uptime, 1e-9)
+        assertFalse(Health.toJson().contains("legacy://"))
+    }
+
     @Test fun windowAndPersistence() {
         Health.clear()
         val now = 2_000_000_000_000L

@@ -1376,3 +1376,6 @@ S	метка {0} содержит слишком широкий диапазон
 S	Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика.	Overlapping rules with different actions found. The earlier rule has priority; this is not a traffic test.
 S	Анализ пересечений ограничен: до 256 правил, 64 значений на правило и 100 000 сравнений.	Overlap analysis is limited to 256 rules, 64 values per rule and 100,000 comparisons.
 S	Пересечение с правилом №{0}	Overlap with rule #{0}
+S	Быстрый HEAD	Quick HEAD
+S	Игровой HTTP-тест	Game HTTP test
+S	Метод неизвестен	Unknown method

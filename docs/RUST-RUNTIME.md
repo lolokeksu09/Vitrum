@@ -1,5 +1,7 @@
 # Native process ownership and Rust JNI candidate
 
+Current checkpoint: signed testing pre-release v2.1.7 uses Rust by default in Release and excludes libspawn.so (run 46428992498). The following earlier sections record historical candidate stages. C remains only in the explicit rollback/debug paths; full physical parity and source retirement are still open.
+
 Production: Native.start returns an opaque handle, not an OS PID. All raw JNI calls are private. The registry serializes waitpid/kill and rejects stale handles. The existing libspawn.so, certificate, Xray and TUN behavior remain unchanged. The bounded legacy reaper remains; the new runtime is a separate candidate.
 
 Candidate: native/vitrum-process implements Rust Child ownership, unique handles, pre-exec descriptor inheritance, per-child environment, private log creation, TERM/kill/reaping, and a C JNI argument bridge. No third-party Rust crates. The build pins Rust 1.85.1 and NDK r27c (API 26), validates ARM64 ELF/JNI exports and uploads both libraries and hashes. CI runs ten Linux native tests and builds an opt-in Clone with instrumentation APK. Device tests are NOT equivalent to Linux tests.

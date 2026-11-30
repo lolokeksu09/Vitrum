@@ -29,6 +29,15 @@ class ServerCatalogProjectionTest {
         assertTrue(CatalogGroupPolicy.filtered(CatalogFilters(type = CatalogType.AUTO)))
     }
 
+    @Test fun comparisonKeepsMethodBreakdownWithFilteredServer() {
+        val method = MethodStat(HealthMethod.HEAD, 3, 1.0, 40, 1000)
+        val ui = CatalogProjection.build(source, CatalogFilters(query = "Frankfurt"), true,
+            { link -> if (link == nl.link) Stat(3, 1.0, 40, listOf(true), listOf(method)) else null },
+            { _, _ -> 0.5 })
+        assertEquals(listOf(method), ui.comparisonRows.single { it.server.id == nl.id }.methodStats)
+        assertTrue(ui.favorites.single().methodStats.isEmpty())
+    }
+
     @Test fun comparisonSelectionIsBoundedAndToggleable() {
         val ids = (1..5).fold(emptyList<String>()) { a, n -> CatalogComparison.toggle(a, n.toString()) }
         assertEquals(listOf("1", "2", "3", "4"), ids)
