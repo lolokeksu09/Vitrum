@@ -68,6 +68,8 @@ The Lite workflow must not automatically create or overwrite the already publish
 
 - Patch 3 merged #196 as 2ed3c3bb43c32bc51d42094be35f9aee08d3791a; PR checks 46373987434 and Android startup 46373987459 passed on head 77a2bca. GeoIP candidate rejection root cause remains open. Patch 4 PR #197 initial head adee25ca passed PR checks 46375347307 and startup 46375347341. Extended with advisory rule overlap and DNS snapshot ownership; new revision verification pending. Physical recovery, observed DNS/routes and GeoIP candidate remain open.
 
+- Patch 4 merged #197 as 7ea289b671fa65b84175f9c519d4553dc6180355; final head bab69d3 passed PR checks 46377866889 and startup 46377866984. Patch 5 separates persistence codecs, protects unreadable structured fields and gates settings effects on accepted persistence; checks pending. No schema or native backend migration.
+
 ## Verification limits
 
 This handoff describes the GitHub repository and its configuration. It does not prove physical VPN operation, DNS/IPv4/IPv6 leak resistance, network transitions, Xray runtime behavior on a specific device, or server availability. Such claims require the corresponding runtime tests.

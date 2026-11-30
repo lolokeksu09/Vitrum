@@ -70,10 +70,9 @@ internal data class SettingsUiState(
 internal enum class SettingsEffect { SAVE, RELOAD, SUBSCRIPTIONS, MONITOR, SCHEDULE, SCENARIOS, APPLY_NETWORK }
 internal object SettingsMutation {
     /** Persist first; never schedule work for a rejected or unchanged edit. */
-    fun apply(frozen: Boolean, change: () -> Boolean, persist: () -> Unit): Boolean {
+    fun apply(frozen: Boolean, change: () -> Boolean, persist: () -> Boolean): Boolean {
         if (frozen || !change()) return false
-        persist()
-        return true
+        return persist()
     }
 }
 internal enum class NetworkAssignment { WIFI, MOBILE, ROAMING, OPEN_WIFI }
@@ -223,7 +222,7 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     )
     private fun change(effect: SettingsEffect = SettingsEffect.SAVE, mutate: () -> Boolean) {
         val changed = synchronized(AppState) {
-            SettingsMutation.apply(AppState.frozen, mutate) { AppState.save() }
+            SettingsMutation.apply(AppState.frozen, mutate) { AppState.trySave() }
         }
         if (!changed || Demo.active) return
         when (effect) {

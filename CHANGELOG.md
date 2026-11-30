@@ -2,6 +2,8 @@
 
 ## Unreleased — post-2.1.4 modernization
 
+- Separate existing catalog/routing codecs, protect unreadable saved fields from replacement and use one Keystore lookup for a complete encrypted snapshot. Do not schedule settings effects when snapshot preparation is rejected.
+
 - Warn about overlapping literal user rules with different actions, and hide DNS inspection when its settings or connection epoch changes. Configuration analysis only.
 
 - Bind VPN permission callbacks to the original selected server and session; discard stale diagnostic results and preserve rule editor feedback on rejected saves. Verification pending.
