@@ -6,8 +6,8 @@ Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate of
 
 ## Public releases
 
-- Latest signed testing pre-release: [Vitrum 2.1.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7), versionCode 292, source `178746a4efe0e47e13f6705f1148f85e535e2519`, release run 46428992498 PASS, APK SHA-256 `e24616299f6c6bf58c2e52d62645c31043788e3c7622d1194e5fbbc470fee886`. Rust process backend; full physical acceptance pending.
-- Development candidate: [2.1.8](releases/v2.1.8.md), versionCode 293, includes proposed integrated PRs #216–235; #234–235 have not yet cleared all checks at this checkpoint. Not published. Stable stays 2.1.1.
+- Latest signed testing pre-release: [Vitrum 2.1.8](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.8), versionCode 293, source `8416dc541c8b42351a867694849afc41a449dc1c`, release run [46502467977](https://github.com/lolokeksu09/Vitrum/actions/runs/46502467977) PASS, APK SHA-256 `d0556f6161923f8a4a00a1b53c7346f4f2a03b1a3d9a2abfb304d4954c83f2a5`. Maintainer reports successful physical-device operation on 2026-11-30; detailed scenario evidence pending.
+- Previous signed testing pre-release: [Vitrum 2.1.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7), versionCode 292. Stable stays 2.1.1.
 
 - [Vitrum 2.1.5 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.5) — versionCode 290; source `d805e9cd5745534ce173dccecec9549f76477359`; APK SHA-256 `533f2acb0422a578462e3ae84c56625be6955c17747329b0712573ac9f79f71e`; official build 46393234929 PASS and published. Physical acceptance pending. Stable remains 2.1.1.
 
@@ -140,3 +140,7 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 ## 2.1.8 integration acceptance checkpoint
 
 Repository comparison of signed 2.1.7 source `178746a4efe0e47e13f6705f1148f85e535e2519` to stacked #235 head `957cc105515ee14e7856d9fc40b9d6482af6fb0b`: 43 commits ahead, 0 behind, 90 changed files (81 app, 8 docs, 1 changelog); no Lite, TV, native or workflow changes in that range. #216–233 are merged. #234 PR checks 46497933463 PASS, Android startup 46497933294 pending; #235 runs 46498620192/46498620177 pending at checkpoint. Candidate PR adds version 293, current docs and automatic full showcase on version/build changes. Merge dependencies in order only after exact-head checks. No new signed artifact or hardware acceptance. Main protection reports false; repository admin/provenance work remains. Full acceptance matrix and residual risks in [2.1.8 notes](releases/v2.1.8.md).
+
+## 2.1.8 publication and maintainer feedback — 2026-11-30
+
+PRs #234–236 merged after exact-head checks. #236 candidate head `24a9305a7223b74d91fb57e6e4ee772359c69b4c` passed 46499729583, 46499729617, 46499729651 and 46499729783; merge tree matches. Main CI 46502024781 and author-signed publication 46502467977 passed. Maintainer reports all physical checks work; scope and per-scenario measurements were not supplied. Record positive device feedback, not independent exhaustive verification. Rust promotion remains pending; no stable metadata change. See [2.1.8](releases/v2.1.8.md).

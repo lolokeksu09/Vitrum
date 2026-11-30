@@ -179,3 +179,7 @@ Stacked on #234 head `378d961c054e5ca92a138a905c6f74ce69ac4e02` while checks run
 ## 2.1.8 integrated candidate gate
 
 See [2.1.8 candidate](releases/v2.1.8.md) for audited PR inventory, targeted review, release scope and acceptance matrix. Baseline 2.1.7; #216–233 merged, #234–235 pending at preparation. Prepare version 293 and require PR checks, startup and full showcase on the candidate. Keep Rust promotion pending, stable 2.1.1 unchanged. This checkpoint does not close the six roadmap areas: remaining global AppState writers and disk durability, actual Keystore/backup restore, native/TUN parity, cancellation of already-blocked operations, full accessibility/device/resource tests, branch/tag protections, verified dependency provenance and translation debt. Do not publish or promote based on these notes.
+
+### 2.1.8 publication checkpoint
+
+All #216–235 merged; release PR #236 passed all four checks and merged as `8416dc541c8b42351a867694849afc41a449dc1c`. Main CI 46502024781 and signed release 46502467977 passed. 2.1.8 published as testing pre-release. Maintainer reports successful physical operation (2026-11-30); detailed Rust matrix and comparable resource evidence still unknown. No APK, tag, stable metadata or acceptance JSON changes in this documentation follow-up.
