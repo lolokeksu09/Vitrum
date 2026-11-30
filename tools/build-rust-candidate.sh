@@ -26,4 +26,11 @@ for name in spawn alive stop; do
   grep -q "Java_app_rayclient_RustNativeCandidate_$name$" <<< "$symbols"
 done
 (cd "$OUT" && sha256sum libvitrum_process.so libspawn_rust_jni.so > SHA256SUMS)
+# Test-only PIE executable, packaged solely in the instrumented Rust Clone.
+FIXTURE="$ROOT/app/build/rust-device-fixture/jniLibs/arm64-v8a"
+mkdir -p "$FIXTURE"
+"$CC" -fPIE -pie -Wall -Wextra -Werror -Wl,-z,max-page-size=16384 \
+  "$ROOT/native/vitrum-process/tests/fd_probe.c" -o "$FIXTURE/libvitrum_fd_probe.so"
+"$BIN/llvm-readelf" -h "$FIXTURE/libvitrum_fd_probe.so" | grep -q AArch64
+"$BIN/llvm-readelf" -lW "$FIXTURE/libvitrum_fd_probe.so" | awk '$1 == "LOAD" { seen++; if ($NF != "0x4000" && $NF != "0x10000") bad=1 } END { exit (!seen || bad) }'
 echo "Rust ARM64 candidate built; not activated in production"
