@@ -48,3 +48,17 @@ internal object ProbeCandidateOrder {
             .take(limit).map { it.item }
     }
 }
+
+/** One scheduling policy for latency, game and throughput. Serial throughput never overlaps. */
+internal object ProbeDispatch {
+    fun <T> run(
+        items: List<T>, isAuto: (T) -> Boolean, workers: Int,
+        ordinary: (List<T>, Int) -> Unit, auto: (T) -> Unit
+    ) {
+        require(workers > 0)
+        val (plans, links) = items.partition(isAuto)
+        if (links.isNotEmpty()) ordinary(links, workers)
+        if (workers == 1) plans.forEach(auto)
+        else ProbeWorkers.forEach(plans, minOf(workers, 2), auto)
+    }
+}

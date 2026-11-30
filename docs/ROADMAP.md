@@ -27,4 +27,20 @@ Approved 2026-11-29. Scope: main Android app `:app` (app.rayclient) and shared r
 Prior audit: PR #167 head a363a86db0805870bcda488e472b547f563eb286 passed run 46257813306 in 5m20s; merge b4b436a has no separate checks. 2.1.1 stable, 2.1.2 signed pre-release; no physical acceptance of 2.1.2. This roadmap is the single active plan; historical plans are reference only.
 
 ## Integration checkpoint
-PRs #168–#187 are merged. Last pre-release-preparation integration commit: `69137330fa2fb1fd6351899f5ec69adaabe807da`. 494 tests / 489 passed / 5 skipped / 0 failures or errors from exact PR #187 head `856b9b7`; emulator startup/relaunch also passed. All six modernization areas have implementation changes, but the remaining acceptance items in the table are not closed by this evidence. Release preparation is 2.1.3, not a published APK. Physical ARM64 VPN/data acceptance and comparable performance measurements, repository admin controls, provenance and remaining architecture debt stay open.
+PRs #168–#187 are merged. Last pre-release-preparation integration commit: `69137330fa2fb1fd6351899f5ec69adaabe807da`. 494 tests / 489 passed / 5 skipped / 0 failures or errors from exact PR #187 head `856b9b7`; emulator startup/relaunch also passed. All six modernization areas have implementation changes, but the remaining acceptance items in the table are not closed by this evidence. Historical checkpoint: 2.1.3 was subsequently published, followed by 2.1.4. Physical ARM64 VPN/data acceptance and comparable performance measurements, repository admin controls, provenance and remaining architecture debt stay open.
+
+## Post-2.1.4 modernization — approved 2026-11-30
+
+Baseline: published signed v2.1.4, commit `c5fdf42a57a5b5eeb179178fcc5a777c5ea076e6`, release CI 46362710326 (496 tests, 491 passed, 5 skipped, no errors). Main app only; no TV/Lite changes. Existing execution contract remains in force. Do functional work first.
+
+| Patch | Status | Scope and acceptance |
+|---|---|---|
+| 1 — shared server probe runtime | PR implementation, verification pending | Pinger, ServerProbeEngine, ProbeWorkers. All three measurement types use ordinary and sanitized JSON plan sockets, retain bounded native processes and serial throughput; setup errors are not measured loss; regressions exercise auto-only and mixed lists. Verify actual Xray configs and physical JSON latency/speed/game. |
+| 2 — task ownership and evidence | Planned | Progress, cancellation, bounded DNS, method/timestamp-aware results, stale result rejection, safe release of leases; preserve old samples on cancellation; test cancellation/restart/race. |
+| 3 — catalog and data | Planned | Per-server/subscription comparison, safe plan details, refresh status, GeoIP candidate CIDR diagnostics and secure validation. Do not relax allowlist without evidence; verify actual candidate and negative test. |
+| 4 — VPN/routing/diagnostics | Planned | Session-specific permission and diagnostic result ownership, rule conflicts/order, route/DNS observation and recovery; no unexplained semantic changes. |
+| 5 — architecture/performance | Planned | Split AppState/settings/service responsibilities with MVVM/StateFlow, bounded work and durable data. Profile CPU/RAM/battery on ARM64. Rust candidate remains opt-in until runtime parity. |
+| 6 — UX/accessibility | Planned | Preserve Graphite/Emerald, Manrope, logo and four tabs. Compact Home, catalog, routing and diagnosis; test 150%/200% font, light/dark, RU/EN, TalkBack and real navigation. |
+| 7 — signed release | Planned | Existing author certificate and exact main SHA, full CI, signed APK acceptance, physical ARM64 checks and backup migration. No stable promotion without acceptance. |
+
+Patch 1 deliberately keeps TCP/ICMP and HEAD VPN behavior, existing probe URL/limits, ranking policy and VPN/TUN/DNS semantics. Cancellation, freshness metadata and full runtime tests are later gates, not claimed complete.
