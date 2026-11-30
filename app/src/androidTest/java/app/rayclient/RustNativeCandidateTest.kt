@@ -11,11 +11,27 @@ import java.io.File
 /** Explicit opt-in; regular startup smoke must not pretend to run ARM64 native code. */
 @RunWith(AndroidJUnit4::class)
 class RustNativeCandidateTest {
+    private fun requireArm64Candidate() {
+        assumeTrue("Requires explicit rustCandidate=true", InstrumentationRegistry.getArguments().getString("rustCandidate") == "true")
+        assertTrue("Requires a 64-bit Android process", android.os.Process.is64Bit())
+        assertEquals("Requires an ARM64 kernel, not x86 translation", "aarch64", android.system.Os.uname().machine)
+        assertTrue("Install the Rust-enabled Clone APK", Native.usesRust)
+    }
+
+    @Test fun candidateRunsOnRequestedPageSize() {
+        requireArm64Candidate()
+        val actual = android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)
+        assertTrue("Unexpected kernel page size: $actual", actual == 4096L || actual == 16384L)
+        val requested = InstrumentationRegistry.getArguments().getString("expectedPageSize")
+        if (requested != null) {
+            assertTrue("Expected 4096 or 16384", requested == "4096" || requested == "16384")
+            assertEquals("Wrong kernel page size for the requested acceptance gate", requested.toLong(), actual)
+        }
+    }
+
     @Test fun isolatedXrayHandlesRemainIndependent() {
         val i = InstrumentationRegistry.getInstrumentation()
-        assumeTrue("Requires explicit rustCandidate=true", InstrumentationRegistry.getArguments().getString("rustCandidate") == "true")
-        assertTrue(android.os.Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"))
-        assertTrue(Native.usesRust)
+        requireArm64Candidate()
         val ctx = i.targetContext
         val dir = java.nio.file.Files.createTempDirectory(ctx.cacheDir.toPath(), "rust-parity-").toFile()
         val cfg = File(dir, "config.json").apply {
@@ -46,9 +62,7 @@ class RustNativeCandidateTest {
 
     @Test fun packagedXrayStartsAndStopsThroughRustJni() {
         val i = InstrumentationRegistry.getInstrumentation()
-        assumeTrue("Requires explicit rustCandidate=true", InstrumentationRegistry.getArguments().getString("rustCandidate") == "true")
-        assertTrue(android.os.Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"))
-        assertTrue("Install the Rust-enabled Clone APK", Native.usesRust)
+        requireArm64Candidate()
         val ctx = i.targetContext
         val dir = File(ctx.cacheDir, "rust-native-probe").apply { mkdirs() }
         val cfg = File(dir, "config.json").apply {
