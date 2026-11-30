@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
-private fun NetworkServerPicker(
+internal fun NetworkServerPicker(
     label: String,
     selectedId: String?,
     enabled: Boolean,
