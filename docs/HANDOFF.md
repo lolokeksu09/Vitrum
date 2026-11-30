@@ -6,6 +6,9 @@ Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate of
 
 ## Public releases
 
+- Latest signed testing pre-release: [Vitrum 2.1.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7), versionCode 292, source `178746a4efe0e47e13f6705f1148f85e535e2519`, release run 46428992498 PASS, APK SHA-256 `e24616299f6c6bf58c2e52d62645c31043788e3c7622d1194e5fbbc470fee886`. Rust process backend; full physical acceptance pending.
+- Development candidate: [2.1.8](releases/v2.1.8.md), versionCode 293, includes proposed integrated PRs #216–235; #234–235 have not yet cleared all checks at this checkpoint. Not published. Stable stays 2.1.1.
+
 - [Vitrum 2.1.5 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.5) — versionCode 290; source `d805e9cd5745534ce173dccecec9549f76477359`; APK SHA-256 `533f2acb0422a578462e3ae84c56625be6955c17747329b0712573ac9f79f71e`; official build 46393234929 PASS and published. Physical acceptance pending. Stable remains 2.1.1.
 
 Existing releases and tags are retained:
@@ -29,7 +32,7 @@ Consolidated changelog: [docs/releases/v2.0.0.md](releases/v2.0.0.md). Public hi
 - Main application: Android, package ID `app.rayclient`, based on Xray-core.
 - Separate Lite build: package ID `app.rayclient.lite`, ARMv7/Android 6+.
 - The main Gradle project retains an internal Clone build variant for testing. It is not a separate public product or release.
-- Build versions and dependencies are defined in Gradle configuration. Published pre-release 2.1.5 (versionCode 290) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
+- Build versions and dependencies are defined in Gradle configuration. Published 2.1.7 (versionCode 292) targets the same package and ABI and defaults to Rust process management. Earlier 2.1.6 used C. Explicit C rollback source and opt-in Rust Clone remain; physical acceptance is pending.
 
 ### Remaining GitHub Actions
 
@@ -133,3 +136,7 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #233 merged `cf1956f2c09366cfdb8d1ee4d0d20f024c9115b4` after both exact-head checks passed; merge tree matched. Next authenticated protected-field reuse. Signed 2.1.7 unchanged.
 
 - #234 checks pending. Auxiliary routing cache refresh slice stacked on its exact head. Existing signed 2.1.7 unchanged.
+
+## 2.1.8 integration acceptance checkpoint
+
+Repository comparison of signed 2.1.7 source `178746a4efe0e47e13f6705f1148f85e535e2519` to stacked #235 head `957cc105515ee14e7856d9fc40b9d6482af6fb0b`: 43 commits ahead, 0 behind, 90 changed files (81 app, 8 docs, 1 changelog); no Lite, TV, native or workflow changes in that range. #216–233 are merged. #234 PR checks 46497933463 PASS, Android startup 46497933294 pending; #235 runs 46498620192/46498620177 pending at checkpoint. Candidate PR adds version 293, current docs and automatic full showcase on version/build changes. Merge dependencies in order only after exact-head checks. No new signed artifact or hardware acceptance. Main protection reports false; repository admin/provenance work remains. Full acceptance matrix and residual risks in [2.1.8 notes](releases/v2.1.8.md).

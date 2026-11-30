@@ -1,5 +1,17 @@
 # Vitrum Changelog
 
+## Vitrum 2.1.8 — testing candidate (unreleased)
+
+- Preserve method-specific server measurement history and improve catalog comparison.
+- Stage and roll back rejected settings, routing/profile changes and encrypted catalog operations; app picker now requires explicit Apply and supports Cancel.
+- Guard quick connection, network scenarios, scheduled execution and diagnostic results against stale state.
+- Bound refresh and probe work, close failed connections, cap speed-test body reads and cancel obsolete work cooperatively.
+- Reuse catalog history and unchanged rows, isolate home/progress rendering, publish paired traffic samples and use one coherent traffic overview.
+- Avoid duplicate startup maintenance after Activity recreation; safely install missing bundled files.
+- Deduplicate subscription links before parsing, reduce JSON copy overhead and use staged auto-plan storage.
+- Reuse authenticated unchanged ciphertext, reject unreadable protected values, and atomically refresh auxiliary routing caches.
+- Rust process backend, Xray version, package and signing identity unchanged. No storage migration or measured resource improvement claimed. This is a candidate, not a published APK; exact-head CI and device acceptance pending. See [scope and verification](docs/releases/v2.1.8.md).
+
 ## Vitrum 2.1.7 — signed Rust testing pre-release
 
 - Default ARM64 Release process management uses Rust JNI; exclude legacy C process library from Rust APKs.
