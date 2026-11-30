@@ -37,6 +37,13 @@ class VitrumDesignSystemTest {
         assertTrue(VitrumAdaptiveLayout.stackActions(600f, 2f))
         assertFalse(VitrumAdaptiveLayout.stackActions(300f, 1.29f))
     }
+    @Test fun navigationUsesTwoRowsWhenFourLabelsWouldBeTooNarrow() {
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(393f, 1f))
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(393f, 1.5f))
+        assertTrue(VitrumAdaptiveLayout.twoRowNavigation(393f, 2f))
+        assertTrue(VitrumAdaptiveLayout.twoRowNavigation(280f, 1f))
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(700f, 2f))
+    }
     @Test fun segmentedChoicesRespectWidthCountAndFontScale() {
         assertFalse(VitrumAdaptiveLayout.stackOptions(320f, 1f, 3))
         assertTrue(VitrumAdaptiveLayout.stackOptions(250f, 1f, 3))

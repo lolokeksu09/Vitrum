@@ -214,32 +214,62 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 /** Native Android navigation; deterministic and readable at increased font scale. */
 @Composable
 fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth() // Material NavigationBar owns navigation bar insets
-    ) {
-        listOf(
-            Triple("Главная", RayIcons.Home, RootTabs.HOME),
-            Triple("Серверы", RayIcons.Globe, RootTabs.SERVERS),
-            Triple("Маршруты", RayIcons.Route, RootTabs.ROUTING),
-            Triple("Настройки", RayIcons.Sliders, RootTabs.SETTINGS)
-        ).forEach { (label, image, index) ->
-            NavigationBarItem(
-                selected = tab == index,
-                onClick = { if (tab != index) onTab(index) },
-                icon = { Icon(image, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                label = { Text(I18n.tr(label), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall) },
-                alwaysShowLabel = true,
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
+    val destinations = listOf(
+        Triple("Главная", RayIcons.Home, RootTabs.HOME),
+        Triple("Серверы", RayIcons.Globe, RootTabs.SERVERS),
+        Triple("Маршруты", RayIcons.Route, RootTabs.ROUTING),
+        Triple("Настройки", RayIcons.Sliders, RootTabs.SETTINGS)
+    )
+    val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        if (VitrumAdaptiveLayout.twoRowNavigation(maxWidth.value, scale)) {
+            Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()
+                .selectableGroup().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                destinations.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        pair.forEach { (label, image, index) ->
+                            val active = tab == index
+                            val tint = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+                            Row(Modifier.weight(1f).heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (active) scheme.secondaryContainer else Color.Transparent)
+                                .selectable(active, role = Role.Tab) { if (!active) onTab(index) }
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(image, contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
+                                Text(I18n.tr(label), Modifier.weight(1f), color = tint,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            NavigationBar(containerColor = scheme.surface, contentColor = scheme.onSurface,
+                tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                destinations.forEach { (label, image, index) ->
+                    NavigationBarItem(
+                        selected = tab == index,
+                        onClick = { if (tab != index) onTab(index) },
+                        icon = { Icon(image, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        label = { Text(I18n.tr(label), maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall) },
+                        alwaysShowLabel = true,
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = scheme.onSecondaryContainer,
+                            selectedTextColor = scheme.primary,
+                            indicatorColor = scheme.secondaryContainer,
+                            unselectedIconColor = scheme.onSurfaceVariant,
+                            unselectedTextColor = scheme.onSurfaceVariant
+                        )
+                    )
+                }
+            }
         }
     }
 }
+

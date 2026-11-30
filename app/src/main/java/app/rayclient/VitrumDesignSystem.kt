@@ -38,6 +38,9 @@ internal object RootTabs {
 
 /** Use actual available width, not the device's nominal screen width. */
 internal object VitrumAdaptiveLayout {
+    fun twoRowNavigation(widthDp: Float, fontScale: Float): Boolean =
+        widthDp < 320f || (fontScale >= 1.8f && widthDp < 600f)
+
     fun stackActions(widthDp: Float, fontScale: Float): Boolean = widthDp < 300f || fontScale >= 1.3f
 
     /** Leave at least 84dp per option, growing the budget with system font scale. */
