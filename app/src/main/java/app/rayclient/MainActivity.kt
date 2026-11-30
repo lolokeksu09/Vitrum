@@ -144,10 +144,12 @@ class MainActivity : ComponentActivity() {
         // защита окна ставится до первого кадра, а не после первой композиции
         if (AppState.secureScreen || AppState.appLock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         Demo.apply(this, intent)   // только отладочная сборка и только по команде adb (скриншоты в CI)
-        AppState.autoUpdate()
-        Scheduler.apply(this)
-        Scheduler.applyMonitor(this)
-        VpnSchedule.enqueue(this)
+        if (!Demo.active && !AppState.frozen) rootViewModel.runStartupMaintenance {
+            AppState.autoUpdate()
+            Scheduler.apply(applicationContext)
+            Scheduler.applyMonitor(applicationContext)
+            VpnSchedule.enqueue(applicationContext)
+        }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val dark = when (AppState.theme) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }

@@ -7,8 +7,20 @@ import kotlinx.coroutines.flow.update
 
 internal data class RootNavigationState(val tab: Int = 0, val servers: Boolean = false)
 
-/** Retains only non-sensitive navigation across Activity recreation. No global Activity reference. */
+/** Successful maintenance is remembered for this retained Activity owner, not persisted across process death. */
+internal class StartupMaintenance {
+    private var completed = false
+    @Synchronized fun run(action: () -> Unit) {
+        if (completed) return
+        action()
+        completed = true
+    }
+}
+
+/** Retains non-sensitive navigation and startup submission state across Activity recreation. */
 internal class RootViewModel(initial: RootNavigationState = RootNavigationState()) : ViewModel() {
+    private val maintenance = StartupMaintenance()
+    fun runStartupMaintenance(action: () -> Unit) = maintenance.run(action)
     private val navigation = MutableStateFlow(initial)
     val state = navigation.asStateFlow()
     fun selectTab(tab: Int) {
