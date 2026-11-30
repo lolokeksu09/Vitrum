@@ -1,6 +1,10 @@
 # Vitrum Changelog
 
-## Unreleased — post-2.1.4 modernization
+## Vitrum 2.1.5 — modernization candidate
+
+Release preparation; author signing and publication pending. [Scope and acceptance](docs/releases/v2.1.5.md).
+
+- Adaptive Home, catalog, routing, settings and Shield layouts; responsive choices and two-row navigation at large font scale. Android 13 screenshot/navigation checks passed on #199.
 
 - Index geodata labels without reading whole files into RAM; run DNS configuration inspection off the UI thread, with cancellation and progress.
 
@@ -8,7 +12,7 @@
 
 - Warn about overlapping literal user rules with different actions, and hide DNS inspection when its settings or connection epoch changes. Configuration analysis only.
 
-- Bind VPN permission callbacks to the original selected server and session; discard stale diagnostic results and preserve rule editor feedback on rejected saves. Verification pending.
+- Bind VPN permission callbacks to the original selected server and session; discard stale diagnostic results and preserve rule editor feedback on rejected saves. PR checks and startup passed; physical acceptance pending.
 
 - Filter ordinary and JSON auto servers, compare up to four selected entries, inspect safe auto-plan counts, observe subscription refresh status and GeoIP validation stage with rejected CIDR. No relaxation of GeoIP validation.
 

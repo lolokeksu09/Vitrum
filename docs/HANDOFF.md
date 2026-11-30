@@ -27,7 +27,7 @@ Consolidated changelog: [docs/releases/v2.0.0.md](releases/v2.0.0.md). Public hi
 - Main application: Android, package ID `app.rayclient`, based on Xray-core.
 - Separate Lite build: package ID `app.rayclient.lite`, ARMv7/Android 6+.
 - The main Gradle project retains an internal Clone build variant for testing. It is not a separate public product or release.
-- Build versions and dependencies are defined in Gradle configuration. Candidate 2.1.4 (versionCode 289) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
+- Build versions and dependencies are defined in Gradle configuration. Candidate 2.1.5 (versionCode 290, not yet published) targets the same package and ABI. Official APK remains on C JNI; Rust integration is opt-in Clone only.
 
 ### Remaining GitHub Actions
 
@@ -71,6 +71,8 @@ The Lite workflow must not automatically create or overwrite the already publish
 - Patch 4 merged #197 as 7ea289b671fa65b84175f9c519d4553dc6180355; final head bab69d3 passed PR checks 46377866889 and startup 46377866984. Patch 5 separates persistence codecs, protects unreadable structured fields and gates settings effects on accepted persistence; checks pending. No schema or native backend migration.
 
 - Patch 5 extended in PR #198: read geodata tag indexes without loading whole files, limit cache growth, move DNS configuration inspection to IO with request cancellation. New revision checks pending. GeoSanity and routing semantics on valid data unchanged; actual asset/ARM64 verification remains separate.
+
+- Patch 5 merged #198 as `ad11973d5ddbd4afef65c6e422b8f35b3ff12838`; final head `9dd48cd` passed runs 46380260884 and 46380260925. Patch 6 merged #199 as `457a6cd8d6e112a752139c0f2b796783c31990c7`; final head `ab3b47e96b1cd623b5f486a16639466118528253` passed PR checks 46384347376, startup 46384347279 and screenshot capture 46384347265. Main CI 46387197867 passed. Seventeen synthetic Android 13 screenshots and navigation checks, not signed ARM64 VPN QA. 2.1.5 (290) prepared for official pre-release; source SHA, signer and APK digest will be recorded from actual publication. Stable 2.1.1 remains unchanged.
 
 ## Verification limits
 
