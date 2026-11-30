@@ -64,6 +64,9 @@ internal data class HomeUiState(val source: HomeSource, val now: Long, val ipBus
         return HomeEvidence(proof, fresh, proof?.takeIf { it.outcome == ProbeOutcome.REACHABLE }
             ?.let { (now - it.atMs) / 1000 })
     }
+    val failoverAdvisory get() = source.failoverAdvisory?.takeIf {
+        connection.canProbe && it.isCurrent(connection.since, connection.selectedId, connection.evidenceToken, now)
+    }
     val connection get() = source.connection
     val error get() = source.status.startsWith("Ошибка")
     val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,

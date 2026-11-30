@@ -306,6 +306,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         // Manual HTTP evidence only; never imply device-wide leak protection.
         if (connected && !busy && !blocked && !switching) {
             HomeEvidencePanel(screen, model::checkAccess)
+            HomeFailoverAdvisory(screen)
         }
         if (connected && !switching && !busy && !blocked) {
             HomeTrafficPanel(screen)
@@ -414,6 +415,28 @@ private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: 
             ) {
                 Text(I18n.tr(if (checking) "Проверяю…" else if (fresh) "Проверить снова" else "Проверить доступ"))
             }
+        }
+    }
+}
+
+@Composable
+private fun MainActivity.HomeFailoverAdvisory(screen: State<HomeUiState>) {
+    val observation by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.failoverAdvisory } }
+    val value = observation ?: return
+    val description = when (value.quality) {
+        FailoverQuality.OBSERVING -> "Накопление наблюдений"
+        FailoverQuality.RESPONSIVE -> "Последние проверки отвечают"
+        FailoverQuality.DEGRADED -> "Качество ответа ухудшилось"
+        FailoverQuality.NETWORK_UNAVAILABLE -> "Сеть недоступна, состояние сервера неизвестно"
+        FailoverQuality.PROBE_UNAVAILABLE -> "Служебная проверка недоступна"
+    }
+    Panel(Modifier.padding(bottom = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Text("Smart Failover", style = MaterialTheme.typography.titleSmall)
+            Text(I18n.tr(description), style = MaterialTheme.typography.bodyMedium)
+            value.latencyMs?.let { Text(I18n.tr("${it} мс"), style = MaterialTheme.typography.bodySmall) }
+            Text(I18n.tr("Оценка HTTP-проверок, не гарантия качества VPN."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

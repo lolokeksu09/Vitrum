@@ -29,6 +29,7 @@ class RayVpnService : VpnService() {
         var switching by mutableStateOf(false)     // manual switch is accepted but not yet validated
         var logTail by mutableStateOf("")
         var hint by mutableStateOf("")
+        internal var failoverAdvisory by mutableStateOf<FailoverAdvisory?>(null)
         var since by mutableLongStateOf(0L)
         /** Ответ системы собственной службе: запущена ли она как «Постоянный VPN» и включена ли блокировка соединений без VPN (Android 10+). */
         var alwaysOn by mutableStateOf<Boolean?>(null)
@@ -573,7 +574,12 @@ class RayVpnService : VpnService() {
         var name = name0
         var restarts = 0; var lastStart = System.currentTimeMillis(); var lastCheck = lastStart
         val wd = Failover.Watch()
+        val advisory = SmartFailoverWatch()
         while (g == gen && pid > 0) {
+            if (!AppState.autoSwitch || selectedIsAuto()) {
+                advisory.reset()
+                if (!sessions.commit(g) { failoverAdvisory = null }) return
+            }
             val requested = synchronized(pidLock) {
                 if (g != gen) return
                 pendingSwitchId.also { pendingSwitchId = null }
@@ -585,6 +591,8 @@ class RayVpnService : VpnService() {
                 name = nextName
                 lastStart = System.currentTimeMillis(); lastCheck = lastStart; restarts = 0
                 wd.reset()
+                advisory.reset()
+                if (!sessions.commit(g) { failoverAdvisory = null }) return
                 continue
             }
             val reload = synchronized(pidLock) {
@@ -593,6 +601,8 @@ class RayVpnService : VpnService() {
             }
             if (reload) {
                 wd.reset()
+                advisory.reset()
+                if (!sessions.commit(g) { failoverAdvisory = null }) return
                 val cur = AppState.servers.firstOrNull { it.id == AppState.selectedId }
                 val prepared = cur != null && runCatching { prepare(g, cur) }.isSuccess
                 // prepare() may block in DNS resolution while STOP or a newer START runs.
@@ -616,6 +626,8 @@ class RayVpnService : VpnService() {
             }
             if (changed) {
                 wd.reset()
+                advisory.reset()
+                if (!sessions.commit(g) { failoverAdvisory = null }) return
                 if (!beginXrayRestart(g)) return
                 if (!sessions.commit(g) { state = "Смена сети…"; updateNotification(state) }) return
                 if (!retireProcess(g)) return
@@ -645,6 +657,8 @@ class RayVpnService : VpnService() {
                 if (connected && HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, now - lastStart)) {
                     // Hysteria2 по таймеру: Xray перезапускается, туннель остаётся открытым
                     wd.reset()
+                advisory.reset()
+                if (!sessions.commit(g) { failoverAdvisory = null }) return
                     if (!beginXrayRestart(g)) return
                     if (!sessions.commit(g) { state = "Перезапуск Xray (Hysteria2)…"; updateNotification(state) }) return
                     if (!retireProcess(g)) return
@@ -658,16 +672,25 @@ class RayVpnService : VpnService() {
                 }
                 if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && now - lastStart > 12_000 && now - lastCheck >= 10_000) {
                     lastCheck = now
+                    val observation = FailoverObservationOwner(since, AppState.selectedId, ConnectionEvidence.token, pid)
                     val r = probeOk(5000)
                     // A blocking HEAD result must not affect health, failover or UI after STOP/new START.
                     if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
                     val networkAvailable = hasNetwork()
                     if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
+                    if (!sessions.commit(g) {
+                        if (AppState.autoSwitch && connected && !switching && !netChanged && !reloadRequested &&
+                            observation == FailoverObservationOwner(since, AppState.selectedId, ConnectionEvidence.token, pid)) {
+                            failoverAdvisory = advisory.observe(observation, r.ms, r.note, networkAvailable, System.currentTimeMillis())
+                        }
+                    }) return
                     if (r.note != HeadProbe.PROXY_UNAVAILABLE) AppState.servers.firstOrNull { it.id == AppState.selectedId }?.let { Health.add(it.link, r.ms >= 0, r.ms) }
                     when (wd.onResult(r.ms >= 0, r.note, networkAvailable)) {
                         Failover.Verdict.DISABLED -> AppState.message = "Автопереключение отключено: служебный сокет недоступен"
                         Failover.Verdict.SWITCH -> {
                             if (!failover(g)) return
+                            advisory.reset()
+                            if (!sessions.commit(g) { failoverAdvisory = null }) return
                             name = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name
                             lastStart = System.currentTimeMillis(); lastCheck = lastStart; restarts = 0
                         }

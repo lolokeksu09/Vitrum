@@ -36,7 +36,8 @@ internal data class HomeSource(
     val up: List<Long>,
     val total: Long,
     val today: Long,
-    val proof: EvidenceSnapshot?
+    val proof: EvidenceSnapshot?,
+    val failoverAdvisory: FailoverAdvisory? = null
 )
 internal data class QuickSelection(val selectedId: String?, val token: Long, val pool: List<Server>)
 internal data class QuickStart(val serverId: String, val token: Long, val link: String,
@@ -97,7 +98,7 @@ internal object LegacyHomeRepository : HomeRepository {
         return HomeSource(link, RayVpnService.state, RayVpnService.hint, selected, AppState.servers.isNotEmpty(),
             health, AppState.killSwitchEffective(), AppState.gameMode,
             AppState.gameLive?.avg, AppState.myIp, Speed.down.toList(), Speed.up.toList(), Speed.total, today,
-            ConnectionEvidence.snapshot)
+            ConnectionEvidence.snapshot, RayVpnService.failoverAdvisory.takeIf { AppState.autoSwitch && !Demo.active })
     }
     override fun beginQuick(): QuickSelection? = synchronized(AppState) {
         val link = connection()
