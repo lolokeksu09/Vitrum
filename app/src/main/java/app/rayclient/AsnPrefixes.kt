@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -19,6 +18,7 @@ object AsnPrefixes {
     private val cidr4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/(\d{1,2})$""")
     private val cidr6 = Regex("""^[0-9a-fA-F:]+/(\d{1,3})$""")
     private const val DAY = 24 * 3600 * 1000L
+    private val refreshLock = Any()
     private val cache = HashMap<String, Pair<Long, List<String>>>()   // AS -> (время, подсети)
     @Volatile private var loaded = false
 
@@ -43,11 +43,11 @@ object AsnPrefixes {
     private fun fetch(asn: String): List<String> {
         val c = URL("https://stat.ripe.net/data/announced-prefixes/data.json?resource=$asn").openConnection() as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 25000
-        val body = c.inputStream.use { ins ->
-            val out = ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0
-            while (true) { val n = ins.read(buf); if (n < 0) break; total += n; if (total > 2_000_000) error("ответ слишком большой"); out.write(buf, 0, n) }
-            out.toString("UTF-8")
-        }
+        val body = try {
+            c.inputStream.use { ins ->
+                BoundedNetworkInput.readUtf8(ins, 2_000_000, BoundedNetworkInput.deadline(System.nanoTime(), 60_000))
+            }
+        } finally { c.disconnect() }
         return parse(body).also { require(it.isNotEmpty()) { "пустой список" } }
     }
 
@@ -62,9 +62,10 @@ object AsnPrefixes {
         loaded = true
     }
 
-    @Synchronized private fun save(ctx: Context) {
-        val j = JSONObject(); cache.forEach { (k, v) -> j.put(k, JSONObject().put("at", v.first).put("p", org.json.JSONArray(v.second))) }
-        runCatching { file(ctx).writeText(j.toString()) }
+    private fun save(ctx: Context, values: Map<String, Pair<Long, List<String>>>) {
+        val j = JSONObject()
+        values.forEach { (k, v) -> j.put(k, JSONObject().put("at", v.first).put("p", org.json.JSONArray(v.second))) }
+        SafeFileReplace.write(file(ctx), j.toString().toByteArray(Charsets.UTF_8))
     }
 
     /** Подсети включённых наборов (из кэша; пусто, пока не скачаны). */
@@ -77,18 +78,23 @@ object AsnPrefixes {
     @Synchronized fun newest(ctx: Context): Long { load(ctx); return cache.values.maxOfOrNull { it.first } ?: 0L }
 
     /** Скачивает подсети для включённых наборов, у которых они устарели (или всегда при force). Возвращает текст ошибки или null. */
-    fun refresh(ctx: Context, presetIds: Collection<String>, force: Boolean): String? {
+    fun refresh(ctx: Context, presetIds: Collection<String>, force: Boolean): String? = synchronized(refreshLock) {
+        if (AppState.frozen || Demo.active) return@synchronized null
         load(ctx)
         val need = PRESETS.filter { it.id in presetIds }.flatMap { it.asns }.distinct()
-        var err: String? = null
-        for (asn in need) {
-            val old = synchronized(this) { cache[asn] }
-            if (!force && old != null && System.currentTimeMillis() - old.first < DAY) continue
-            try { val p = fetch(asn); synchronized(this) { cache[asn] = System.currentTimeMillis() to p } }
-            catch (e: Exception) { if (old == null) err = e.message ?: e.javaClass.simpleName }   // есть старые данные: остаёмся на них
+        val previous = synchronized(this) { HashMap(cache) }
+        val prepared = AsnCacheRefresh.prepare(previous, need, force, System::currentTimeMillis, DAY, ::fetch)
+        synchronized(AppState) {
+            if (AppState.frozen || Demo.active) return@synchronized "Не удалось обновить базу"
+            val saved = AsnCacheRefresh.commit(previous, prepared.next, { save(ctx, it) }) { next ->
+                synchronized(this) {
+                    cache.clear()
+                    cache.putAll(next)
+                    AsnUi.version++
+                }
+            }
+            if (saved) prepared.error else "Не удалось обновить базу"
         }
-        save(ctx); AsnUi.version++
-        return err
     }
 }
 

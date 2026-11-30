@@ -9,8 +9,17 @@ object Whitelist {
 
     /** Очищенный текст списка или null, если годных доменов меньше 50 (ответ сломан или подменён). */
     fun clean(raw: String): String? {
-        val lines = raw.lines().map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        val good = lines.filter { it.startsWith("#") || DOMAIN.matches(it) }
-        return if (good.count { !it.startsWith("#") } < 50) null else good.joinToString("\n", postfix = "\n")
+        val good = StringBuilder()
+        var domains = 0
+        for (rawLine in raw.lineSequence()) {
+            val line = rawLine.trim().lowercase()
+            if (line.startsWith("#")) {
+                good.append(line).append('\n')
+            } else if (DOMAIN.matches(line)) {
+                domains++
+                good.append(line).append('\n')
+            }
+        }
+        return if (domains < 50) null else good.toString()
     }
 }
