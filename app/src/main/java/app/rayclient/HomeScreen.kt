@@ -148,7 +148,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
     val act = this
     val model = homeViewModel
     val screen = model.state.collectAsStateWithLifecycle()
-    val ui by remember(screen) { derivedStateOf { screen.value.chrome } }
+    val ui by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.chrome } }
     val source = ui
     val connection = source.connection
     val connected = connection.connected
@@ -356,7 +356,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
 /** Only this restartable scope observes elapsed seconds. */
 @Composable
 private fun HomeElapsed(screen: State<HomeUiState>) {
-    val elapsed by remember(screen) { derivedStateOf { screen.value.elapsedSeconds } }
+    val elapsed by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.elapsedSeconds } }
     elapsed?.let { sec ->
         Text(
             "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60),
@@ -370,7 +370,7 @@ private fun HomeElapsed(screen: State<HomeUiState>) {
 
 @Composable
 private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: () -> Unit) {
-    val evidence by remember(screen) { derivedStateOf { screen.value.evidence } }
+    val evidence by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.evidence } }
     val proof = evidence.proof
     val fresh = evidence.fresh
     val checking = fresh && proof?.outcome == ProbeOutcome.CHECKING
@@ -420,7 +420,7 @@ private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: 
 
 @Composable
 private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
-    val traffic by remember(screen) { derivedStateOf { screen.value.traffic } }
+    val traffic by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.traffic } }
     val downHist = traffic.down
     val upHist = traffic.up
     val down = downHist.lastOrNull() ?: 0L
