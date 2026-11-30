@@ -1,0 +1,5 @@
+# R6 — Settings Compose decomposition
+
+The Settings hub retains page/search state, back handling, navigation and the existing shared divider. Its prior 961-line file is separated into protection, connection, automation, network, appearance/help, maintenance, traffic and diagnostics sources. Public/internal entry points remain compatible. The maintenance page no longer subscribes to diagnostic results or probe task flows. Traffic collects settings and diagnostics, but does not collect speed/probe state. Diagnostics owns its existing consent, log and server-choice dialogs. The existing section dispatcher and ViewModel APIs remain unchanged. No new strings, design changes, preferences, routing or VPN semantics.
+
+Acceptance: compile and existing regression checks, Android 13 startup, and extended real synthetic UI capture with separate service, traffic and large-font diagnostics screens. This checks visible page content and distinct nonempty images; visual comparison, TalkBack and physical-device behavior are separate gates. R6 remains draft until earlier patches are integrated and the exact combined revision is verified.

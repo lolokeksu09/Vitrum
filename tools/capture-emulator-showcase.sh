@@ -101,6 +101,16 @@ assert_label() {
   dump_ui "$1"
   python3 tools/showcase-ui-assert.py "emulator-showcase/$1.xml" assert "$2" | tee -a emulator-showcase/navigation.txt
 }
+# Verify each independent service page renders its own controls.
+capture settings-service settings:service dark en
+assert_label settings-service "Root features"
+capture settings-traffic settings:traffic light en
+assert_label settings-traffic "Traffic statistics"
+adb shell settings put system font_scale 2.0
+capture settings-diagnostics-200 settings:diagnostics dark en
+assert_label settings-diagnostics-200 "Speed test"
+adb shell settings put system font_scale 1.0
+capture navigation-home home dark en
 tap_label nav-home Servers
 assert_label nav-servers "Search by name"
 tap_label nav-servers-before-routes Routes
@@ -122,7 +132,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
@@ -136,7 +146,7 @@ for path in paths:
         raise SystemExit(f"Duplicate screenshot: {path}")
     digests.add(digest)
     print(f"OK {path} | {width}x{height} | {len(raw)} bytes | SHA-256 {digest}")
-print("PASS: Seventeen distinct real Android emulator screenshots captured")
+print("PASS: Twenty distinct real Android emulator screenshots captured")
 PY
 
 # The debug-only source edits are local; only screenshots and evidence are publishable.
