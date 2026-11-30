@@ -68,20 +68,6 @@ internal data class SettingsUiState(
     val servers: List<Server>
 )
 internal enum class SettingsEffect { SAVE, RELOAD, SUBSCRIPTIONS, MONITOR, SCHEDULE, SCENARIOS, APPLY_NETWORK }
-internal object SettingsMutation {
-    /** Equality is checked inside the caller's mutation boundary. */
-    fun <T> replace(current: T, next: T, write: (T) -> Unit): Boolean {
-        if (current == next) return false
-        write(next)
-        return true
-    }
-
-    /** Persist first; never schedule work for a rejected or unchanged edit. */
-    fun apply(frozen: Boolean, change: () -> Boolean, persist: () -> Boolean): Boolean {
-        if (frozen || !change()) return false
-        return persist()
-    }
-}
 internal enum class NetworkAssignment { WIFI, MOBILE, ROAMING, OPEN_WIFI }
 internal object SettingsNetworkEdit {
     fun assign(policy: NetworkServerPolicy, kind: NetworkAssignment, id: String?) = when (kind) {
@@ -227,9 +213,14 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         networkPolicy = AppState.networkServerPolicy,
         servers = AppState.servers.toList()
     )
-    private fun change(effect: SettingsEffect = SettingsEffect.SAVE, mutate: () -> Boolean) {
+    private fun change(effect: SettingsEffect = SettingsEffect.SAVE, mutate: SettingsEdit.() -> Unit) {
         val changed = synchronized(AppState) {
-            SettingsMutation.apply(AppState.frozen, mutate) { AppState.trySave() }
+            try {
+                SettingsMutation.apply(AppState.frozen, Demo.active, mutate) { AppState.trySave() }
+            } catch (_: Exception) {
+                AppState.message = "Не удалось зашифровать список серверов: изменения не сохранены"
+                false
+            }
         }
         if (!changed || Demo.active) return
         when (effect) {
@@ -244,7 +235,7 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     }
 
     private fun <T> changeValue(property: kotlin.reflect.KMutableProperty0<T>, next: T, effect: SettingsEffect) {
-        change(effect) { SettingsMutation.replace(property.get(), next, property::set) }
+        change(effect) { set(property, next) }
     }
 
     override fun setKillSwitch(value: Boolean) {
@@ -270,12 +261,7 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     override fun setAppLock(value: Boolean) {
         if (value && !AppLock.available(app)) { AppState.message = I18n.tr("Сначала задайте блокировку экрана в настройках телефона"); return }
         val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.appLock == next) false else {
-                AppState.appLock = next
-                true
-            }
-        }
+        changeValue(AppState::appLock, next, SettingsEffect.SAVE)
     }
     override fun setPrivateNotif(value: Boolean) {
         val next = value
@@ -312,10 +298,9 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     override fun setScenariosOn(value: Boolean) {
         val next = value
         change(SettingsEffect.SCENARIOS) {
-            if (AppState.scenariosOn == next) false else {
-                AppState.scenariosOn = next
-                if (!next) AppState.scenarioKs = 0
-                true
+            if (AppState.scenariosOn != next) {
+                set(AppState::scenariosOn, next)
+                if (!next) set(AppState::scenarioKs, 0)
             }
         }
     }
@@ -346,10 +331,9 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     override fun setRootOn(value: Boolean) {
         val next = value
         change(SettingsEffect.SAVE) {
-            if (AppState.rootOn == next) false else {
-                AppState.rootOn = next
-                if (!next) AppState.rootInfo = null
-                true
+            if (AppState.rootOn != next) {
+                set(AppState::rootOn, next)
+                if (!next) set(AppState::rootInfo, null)
             }
         }
     }
@@ -455,9 +439,8 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     }
     override fun resetFragment() {
         change(SettingsEffect.RELOAD) {
-            AppState.fragLength = FragmentParams.DEFAULT_LENGTH
-            AppState.fragInterval = FragmentParams.DEFAULT_INTERVAL
-            true
+            set(AppState::fragLength, FragmentParams.DEFAULT_LENGTH)
+            set(AppState::fragInterval, FragmentParams.DEFAULT_INTERVAL)
         }
     }
     override fun reload() {
@@ -473,9 +456,8 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
 
     private fun scenario(index: Int, transform: (Scen) -> Scen) {
         change {
-            val current = AppState.scen.getOrNull(index) ?: return@change false
-            val next = transform(current)
-            if (current == next) false else { AppState.scen[index] = next; true }
+            val current = AppState.scen.getOrNull(index) ?: return@change
+            set({ AppState.scen[index] }, { AppState.scen[index] = it }, transform(current))
         }
     }
     override fun setScenarioVpn(index: Int, value: Int) { if (value in 0..2) scenario(index) { it.copy(vpn = value) } }
@@ -491,16 +473,19 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         val ssid = Scenarios.currentWifiSsid(app)
         if (ssid == null) { AppState.message = I18n.tr("Название сети недоступно: подключитесь к Wi-Fi и включите геолокацию в настройках телефона"); return }
         change(SettingsEffect.APPLY_NETWORK) {
-            if (ssid in AppState.trustedSsids) { AppState.message = I18n.tr("Эта сеть уже в списке"); false }
-            else { AppState.trustedSsids += ssid; true }
+            if (ssid in AppState.trustedSsids) AppState.message = I18n.tr("Эта сеть уже в списке")
+            else setTrustedWifi(AppState.trustedSsids.toList() + ssid)
         }
     }
-    override fun removeTrustedWifi(name: String) { change { AppState.trustedSsids.remove(name) } }
+    private fun SettingsEdit.setTrustedWifi(next: List<String>) =
+        set({ AppState.trustedSsids.toList() }, { AppState.trustedSsids.clear(); AppState.trustedSsids.addAll(it) }, next)
+
+    override fun removeTrustedWifi(name: String) {
+        change { setTrustedWifi(AppState.trustedSsids.toMutableList().apply { remove(name) }) }
+    }
     private fun network(transform: (NetworkServerPolicy) -> NetworkServerPolicy) {
         change(SettingsEffect.APPLY_NETWORK) {
-            val old = AppState.networkServerPolicy
-            val updated = transform(old)
-            if (old == updated) false else { AppState.networkServerPolicy = updated; true }
+            set(AppState::networkServerPolicy, transform(AppState.networkServerPolicy))
         }
     }
     override fun setNetworkEnabled(enabled: Boolean) = network { it.copy(enabled = enabled) }

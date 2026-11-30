@@ -1380,3 +1380,4 @@ S	Быстрый HEAD	Quick HEAD
 S	Игровой HTTP-тест	Game HTTP test
 S	Метод неизвестен	Unknown method
 S	Не удалось подтвердить сохранение. Перезапустите приложение.	Could not confirm the save. Restart the app.
+S	Не удалось сохранить каталог: данные не изменены	Could not save the catalog: data unchanged

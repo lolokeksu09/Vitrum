@@ -114,6 +114,34 @@ class AutoStoreStateTest {
         assertEquals(auto.id, snapshot.selectedId)
     }
 
+    @Test fun ordinaryRefreshKeepsAutoAndOtherSubscriptions() {
+        val auto = Server("auto", "Auto", "vitrum-auto://one/a", "one")
+        val old = Server("old", "Old", "old-link", "one")
+        val other = Server("other", "Other", "other-link", "two")
+        val sub = Sub("one", "https://example.com/sub", "One", 0).copy(json = true)
+        val two = Sub("two", "https://example.com/other", "Two", 0)
+        val before = AutoCatalogSnapshot(listOf(auto, old, other), listOf(sub, two), auto.id,
+            NetworkServerPolicy(wifiServerId = auto.id, mobileServerId = old.id))
+        val fresh = Server("fresh", "Fresh", "fresh-link", "one")
+        val next = before.refreshOrdinary("one", listOf(fresh), sub.copy(updated = 100L))
+        assertEquals(listOf(auto, other, fresh), next.servers)
+        assertEquals(auto.id, next.selectedId)
+        assertEquals(auto.id, next.networkPolicy.wifiServerId)
+        assertNull(next.networkPolicy.mobileServerId)
+        assertTrue(next.subs.first().json)
+        assertEquals(two, next.subs.last())
+        assertEquals(listOf(auto, old, other), before.servers)
+    }
+
+    @Test fun ordinaryRefreshPrefersRefreshedLinkWhenSelectionIdChanges() {
+        val old = Server("old", "Old", "same-link", "one")
+        val other = Server("other", "Other", "same-link", "two")
+        val sub = Sub("one", "https://example.com/sub", "One", 0)
+        val before = AutoCatalogSnapshot(listOf(old, other), listOf(sub), old.id, NetworkServerPolicy())
+        val fresh = Server("new", "Fresh", old.link, "one")
+        assertEquals("new", before.refreshOrdinary("one", listOf(fresh), sub).selectedId)
+    }
+
     @Test fun failedDeletionKeepsExistingServer() {
         val s = AutoStoreState()
         assertTrue(s.replace("one", listOf(ref("old"))) { _, _ -> true })

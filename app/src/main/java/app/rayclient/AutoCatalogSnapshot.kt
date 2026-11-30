@@ -15,6 +15,15 @@ internal data class AutoCatalogSnapshot(
             networkPolicy.removeMissingServers { it in ids })
     }
 
+    fun refreshOrdinary(subId: String, fresh: List<Server>, updatedSub: Sub): AutoCatalogSnapshot {
+        require(updatedSub.id == subId && fresh.all { it.subId == subId && !it.isAuto })
+        val retained = servers.filterNot { it.subId == subId && !it.isAuto }
+        val oldLink = servers.firstOrNull { it.id == selectedId }?.link
+        val preferred = fresh.firstOrNull { it.link == oldLink }?.id ?: selectedId
+        return copy(selectedId = preferred).withCatalog(retained + fresh,
+            subs.map { if (it.id == subId) updatedSub else it })
+    }
+
     fun refresh(subId: String, refs: List<AutoRef>, newId: () -> String): AutoCatalogSnapshot {
         val known = servers.filter { it.subId == subId && it.isAuto }.associate { it.link to it.id }
         val retained = servers.filterNot { it.subId == subId && it.isAuto }
