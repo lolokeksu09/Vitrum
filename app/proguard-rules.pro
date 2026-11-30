@@ -2,6 +2,8 @@
 -dontobfuscate
 # JNI: Java_app_rayclient_Native_* ищутся по имени
 -keep class app.rayclient.Native { native <methods>; }
+# Preserve the Rust candidate JNI entry points in optimized qualification builds.
+-keep class app.rayclient.RustNativeCandidate { native <methods>; }
 # WorkManager создаёт воркеры по имени класса
 -keep class * extends androidx.work.ListenableWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); }
 
