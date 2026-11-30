@@ -23,3 +23,7 @@ AutoStoreState stages the next plan/owner map pair and publishes a single state 
 ## Authenticated ciphertext reuse on ordinary saves
 
 Ordinary settings/catalog save preparation authenticates existing encrypted fields with the current Keystore key before comparing plaintext. Only exact unchanged values reuse their stored ciphertext; changed, absent or legacy plaintext values are newly encrypted. Unreadable ciphertext, wrong preference types and locked fields reject the entire preparation. No cross-operation cache; local startup/backup read sessions lazily load an existing key once, never generate a key on read. Explicit restore still uses full fresh sealing. The same preference schema, AES-GCM envelope, apply/commit and rollback semantics remain. This reduces unnecessary ciphertext changes but performs authentication on existing fields; actual CPU, disk writes, process death and Keystore failure behavior require device measurement.
+
+## Auxiliary routing caches
+
+ASN refresh serializes download owners separately from reader locking, stages the result and atomically replaces the existing cache file before publishing memory. Unchanged snapshots skip persistence; failed replacements leave the prior cache in memory. Automatic whitelist replacement uses the same atomic file primitive and rechecks enabled/frozen/preview state before writing. No schema or routing policy changes. Physical filesystem acceptance pending.

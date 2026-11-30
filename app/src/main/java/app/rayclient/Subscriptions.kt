@@ -212,7 +212,14 @@ internal fun AppState.autoUpdate() {
     if (autoUpd) subs.toList().filter { System.currentTimeMillis() - it.updated > periodOf(it) }.forEach { refreshSub(it) }
     val wl = File(ctx!!.filesDir, "whitelist.txt")
     if (useWhitelist && System.currentTimeMillis() - wl.lastModified() > day) Thread {
-        runCatching { Whitelist.clean(readLimited(URL(WHITELIST_URL), 2_000_000))?.let { wl.writeText(it) } }
+        runCatching {
+            Whitelist.clean(readLimited(URL(WHITELIST_URL), 2_000_000))?.let { cleaned ->
+                synchronized(AppState) {
+                    if (!frozen && !Demo.active && useWhitelist)
+                        SafeFileReplace.write(wl, cleaned.toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
     }.start()
     if (presets.any { p -> PRESETS.any { it.id == p && it.asns.isNotEmpty() } }) Thread { AsnPrefixes.refresh(ctx!!, presets.toSet(), force = false) }.start()
     val cm = ctx!!.getSystemService(android.net.ConnectivityManager::class.java)

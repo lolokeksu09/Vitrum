@@ -131,3 +131,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #232 merged `19ef990e6ccb6ac67bf4f97addefb7f46e2436c2` after both exact-head checks passed; merge tree matched. Next auto-plan parsing and store publication. Signed 2.1.7 unchanged.
 
 - #233 merged `cf1956f2c09366cfdb8d1ee4d0d20f024c9115b4` after both exact-head checks passed; merge tree matched. Next authenticated protected-field reuse. Signed 2.1.7 unchanged.
+
+- #234 checks pending. Auxiliary routing cache refresh slice stacked on its exact head. Existing signed 2.1.7 unchanged.
