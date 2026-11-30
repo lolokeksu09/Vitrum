@@ -2,6 +2,8 @@ package app.rayclient
 
 import android.content.Context
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -14,6 +16,11 @@ internal data class DiagnosticUiState(
     val candidates: List<Server>, val selected: Server?, val session: ProbeSession,
     val logTail: String
 )
+/** A report may be produced while disconnected; ownership still includes the selected link and connection epoch. */
+internal class DiagnosticOwner(private val session: ProbeSession, private val link: String?) {
+    fun matches(current: ProbeSession, currentLink: String?): Boolean =
+        session == current && link == currentLink
+}
 internal enum class DiagnosticKind { WIZARD, SERVER, PORTS, ALL_PORTS }
 internal object DiagnosticRequestPolicy {
     fun sameSession(original: ProbeSession, current: ProbeSession): Boolean =
@@ -28,8 +35,8 @@ internal interface DiagnosticRepository {
     suspend fun speed(session: ProbeSession, url: String): SpeedResult
     suspend fun traffic(period: AppTraffic.Period): AppTraffic.Result?
     fun setDiagnosticBusy(busy: Boolean)
-    fun setReport(report: String?)
-    fun setSpeed(result: SpeedResult?)
+    fun setReport(report: String?, owner: DiagnosticOwner? = null)
+    fun setSpeed(result: SpeedResult?, owner: ProbeSession? = null)
     fun setTrafficBusy(busy: Boolean)
     fun setTraffic(result: AppTraffic.Result?)
     fun speedAll(url: String, candidates: List<Server>)
@@ -44,12 +51,15 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
             !RayVpnService.blocked && !RayVpnService.switching && Pinger.probePath.isNotBlank())
     override val snapshots = snapshotFlow { current() }
     @Volatile private var speedSession: ProbeSession? = null
+    private var reportOwner by androidx.compose.runtime.mutableStateOf<DiagnosticOwner?>(null)
     override fun current(): DiagnosticUiState {
         val current = session()
         val result = SpeedTest.last.takeIf { speedSession?.let { DiagnosticRequestPolicy.sameSession(it, current) } == true }
-        return DiagnosticUiState(AppState.diag, AppState.diagBusy, result,
+        val selected = AppState.servers.firstOrNull { it.id == current.serverId }
+        val report = AppState.diag.takeIf { reportOwner?.matches(current, selected?.link) == true || Demo.active }
+        return DiagnosticUiState(report, AppState.diagBusy, result,
         AppState.appTraffic, AppState.appTrafficBusy, AppState.speedAllBusy, AppState.speedResults.toMap(),
-        HealthUi.version.let { Pinger.gameCandidates() }, AppState.servers.firstOrNull { it.id == AppState.selectedId },
+        HealthUi.version.let { Pinger.gameCandidates() }, selected,
         current, RayVpnService.logTail)
     }
     override suspend fun run(kind: DiagnosticKind, server: Server?): String = withContext(Dispatchers.IO) {
@@ -68,8 +78,16 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
     }
     override suspend fun traffic(period: AppTraffic.Period) = withContext(Dispatchers.IO) { AppTraffic.query(app, period) }
     override fun setDiagnosticBusy(busy: Boolean) { AppState.diagBusy = busy }
-    override fun setReport(report: String?) { AppState.diag = report }
-    override fun setSpeed(result: SpeedResult?) { speedSession = if (result == null) null else session(); SpeedTest.last = result }
+    override fun setReport(report: String?, owner: DiagnosticOwner?) {
+        if (report != null && owner?.matches(session(), AppState.servers.firstOrNull { it.id == AppState.selectedId }?.link) != true) return
+        reportOwner = if (report == null) null else owner
+        AppState.diag = report
+    }
+    override fun setSpeed(result: SpeedResult?, owner: ProbeSession?) {
+        if (result != null && (owner == null || !DiagnosticRequestPolicy.sameSession(owner, session()))) return
+        speedSession = if (result == null) null else owner
+        SpeedTest.last = result
+    }
     override fun setTrafficBusy(busy: Boolean) { AppState.appTrafficBusy = busy }
     override fun setTraffic(result: AppTraffic.Result?) { AppState.appTraffic = result }
     override fun speedAll(url: String, candidates: List<Server>) {
@@ -90,6 +108,17 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
 }
 
 internal data class DnsInspection(val plain: DnsAuditResult?, val encrypted: EncryptedDnsRouteResult?, val privateDns: AndroidPrivateDnsMode)
+
+/** Snapshot identity for visible routing settings and connection changes. No credentials. */
+internal data class DnsInspectionKey(
+    val profile: String,
+    val rules: List<List<Any>>,
+    val settings: List<Any>,
+    val token: Long
+)
+internal data class OwnedDnsInspection(val value: DnsInspection, val key: DnsInspectionKey) {
+    fun current(currentKey: DnsInspectionKey): DnsInspection? = value.takeIf { key == currentKey }
+}
 internal data class ShieldUiState(
     val checks: List<Check>, val score: ShieldScore, val family: FamilyHttpSnapshot?,
     val history: List<ShieldAuditEntry>, val busy: Boolean, val ready: Boolean, val connected: Boolean,
@@ -100,6 +129,7 @@ internal data class ShieldUiState(
 internal interface ShieldRepository {
     fun current(): ShieldUiState
     fun inspectDns(): DnsInspection
+    fun dnsKey(): DnsInspectionKey
     fun full()
     fun family()
     fun compareDirect()
@@ -123,6 +153,18 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
             AppState.shieldNet?.ports?.isNotEmpty() == true, AppState.rootOn, AppState.ownersBusy,
             AppState.portOwners, AppState.traceBusy, AppState.traceResult, AppState.truthBusy, AppState.truthResult)
     }
+    override fun dnsKey() = DnsInspectionKey(
+        AppState.activeProfile,
+        AppState.rules.map { listOf(it.kind, it.value, it.action, it.enabled) },
+        listOf(AppState.presets.toSet(), AppState.exceptRu, AppState.useWhitelist,
+            AppState.ruGeo, AppState.ruGeoAt, AsnUi.version, AppState.domainStrategy,
+            AppState.transport, AppState.gameMode, AppState.dnsIps().toList(), AppState.dnsDoh,
+            AppState.dnsTcp, AppState.dnsQuery, AppState.fakeDns, AppState.blockV6,
+            AppState.blockAds, AppState.bypassLan, AppState.sniff, AppState.defaultAction,
+            RayVpnService.connected, RayVpnService.busy, RayVpnService.blocked,
+            RayVpnService.switching, RayVpnService.since, AndroidPrivateDnsObservation.read(app)),
+        ConnectionEvidence.token
+    )
     override fun inspectDns(): DnsInspection {
         val options = runCatching { AppState.routingOptions() }.getOrNull()
         val resolvers = AppState.dnsIps()

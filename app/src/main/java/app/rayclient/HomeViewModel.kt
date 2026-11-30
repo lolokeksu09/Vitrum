@@ -72,6 +72,10 @@ internal class HomeViewModel(
         .stateIn(scope, SharingStarted.WhileSubscribed(0), HomeUiState(repository.current(), now(), false))
     private val pending = MutableStateFlow<QuickStart?>(null)
     val pendingConnect = pending.asStateFlow()
+    private val permissionGate = VpnPermissionGate()
+    fun beginVpnPermission(): Boolean = permissionGate.begin(repository.current())
+    fun finishVpnPermission(granted: Boolean): Boolean =
+        permissionGate.finish(granted, repository.current())
     private var quickJob: Job? = null
     private var ipJob: Job? = null
 

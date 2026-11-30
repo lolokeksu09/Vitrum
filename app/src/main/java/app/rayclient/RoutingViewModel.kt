@@ -35,7 +35,10 @@ internal class RoutingViewModel(private val repository: RoutingRepository) : Vie
                 val bad = repository.validateGeo(rule)
                 if (editor.value?.target !== current.target) return@launch
                 if (bad.isNotEmpty()) editor.value = current.copy(error = "Нет такой метки в базах: ${bad.joinToString(", ")}. Проверьте название.")
-                else { repository.commitRule(current.target, rule); editor.value = null }
+                else when (repository.commitRule(current.target, rule)) {
+                    RuleCommit.APPLIED -> editor.value = null
+                    RuleCommit.STALE -> editor.value = current.copy(error = "Профиль недоступен")
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (editor.value?.target === current.target) editor.value = current.copy(error = "Профиль недоступен") }
         }

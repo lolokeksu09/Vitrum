@@ -1373,3 +1373,6 @@ S	Обновление не применено: активный сервер	Up
 S	Нет поддерживаемых серверов	No supported servers
 S	метка private выходит за зарезервированные диапазоны: {0}	private tag exceeds reserved ranges: {0}
 S	метка {0} содержит слишком широкий диапазон: {1}	tag {0} contains an overly broad range: {1}
+S	Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика.	Overlapping rules with different actions found. The earlier rule has priority; this is not a traffic test.
+S	Анализ пересечений ограничен: до 256 правил, 64 значений на правило и 100 000 сравнений.	Overlap analysis is limited to 256 rules, 64 values per rule and 100,000 comparisons.
+S	Пересечение с правилом №{0}	Overlap with rule #{0}

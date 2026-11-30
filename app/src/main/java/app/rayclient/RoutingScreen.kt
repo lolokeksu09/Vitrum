@@ -55,6 +55,12 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var deleteRule by remember { mutableStateOf<RuleTarget?>(null) }
     var bankPlan by remember { mutableStateOf<BankConfirmation?>(null) }
     val editable = ui.editable
+    val ruleAuditState = remember(ui.rules) { mutableStateOf(RuleConflictAudit.Result(emptyList(), false)) }
+    LaunchedEffect(ui.rules) {
+        ruleAuditState.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RuleConflictAudit.inspect(ui.rules) }
+    }
+    val ruleAudit by ruleAuditState
+    val overlaps = remember(ruleAudit) { ruleAudit.conflicts.associateBy { it.later } }
     DisposableEffect(model) { onDispose { model.closeRule() } }
     val kinds = listOf("Домены", "IP", "Порты"); val acts = listOf("Через VPN", "Напрямую", "Блокировать")
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -152,6 +158,10 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         }
         if (editable) {
         GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
+        if (ruleAudit.conflicts.isNotEmpty()) Text(I18n.tr("Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика."),
+            Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+        if (ruleAudit.limited) Text(I18n.tr("Анализ пересечений ограничен: до 256 правил, 64 значений на правило и 100 000 сравнений."),
+            Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Panel {
             if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ui.rules.forEachIndexed { i, r ->
@@ -168,6 +178,9 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                                 Text(I18n.tr(kinds[r.kind]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(I18n.tr(acts[r.action]), style = MaterialTheme.typography.bodySmall, color = when (r.action) { 0 -> MaterialTheme.colorScheme.primary; 1 -> Pal.Amber; else -> Pal.Red })
                                 if (!r.enabled) Text(I18n.tr("выкл"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            overlaps[i]?.let { conflict ->
+                                Text(I18n.tr("Пересечение с правилом №${conflict.earlier + 1}"), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                             }
                         }
                         Box {

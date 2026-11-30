@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -26,17 +27,27 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
     fun diagnose(kind: DiagnosticKind, directConsent: Boolean = false) {
         if (AppState.frozen || Demo.active || !DiagnosticRequestPolicy.allow(kind, directConsent) ||
             diagnosticJob?.isActive == true || repository.current().diagnosticBusy) return
-        val selected = repository.current().selected
+        val original = repository.current()
+        val selected = original.selected
         if (kind == DiagnosticKind.SERVER && selected == null) return
+        val owner = DiagnosticOwner(original.session, selected?.link)
         diagnosticJob = viewModelScope.launch {
             repository.setDiagnosticBusy(true)
-            try { repository.setReport(repository.run(kind, selected)) }
+            repository.setReport(null)
+            try {
+                val report = repository.run(kind, selected)
+                val current = repository.current()
+                if (owner.matches(current.session, current.selected?.link)) repository.setReport(report, owner)
+            }
             catch (e: CancellationException) { throw e }
-            catch (_: Exception) { repository.setReport("Ошибка") }
+            catch (_: Exception) {
+                val current = repository.current()
+                if (owner.matches(current.session, current.selected?.link)) repository.setReport("Ошибка", owner)
+            }
             finally { repository.setDiagnosticBusy(false) }
         }
     }
-    fun dismissReport() = repository.setReport(null)
+    fun dismissReport() { diagnosticJob?.cancel(); repository.setReport(null) }
     fun measureSpeed(url: String) {
         if (AppState.frozen || Demo.active || speedJob?.isActive == true) return
         val original = repository.current().session
@@ -46,10 +57,10 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
             repository.setSpeed(null)
             try {
                 val result = repository.speed(original, url)
-                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(result)
+                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(result, original)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(SpeedResult(0L, 0L, 0L, "Ошибка"))
+                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(SpeedResult(0L, 0L, 0L, "Ошибка"), original)
             } finally { speedRunning.value = false }
         }
     }
@@ -81,9 +92,19 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
         while (true) { delay(10_000); emit(Unit) }
     }.flatMapLatest { snapshotFlow { repository.current() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
-    private val inspection = MutableStateFlow<DnsInspection?>(null)
-    val dns = inspection.asStateFlow()
-    fun inspectDns() { inspection.value = repository.inspectDns() }
+    private val inspection = MutableStateFlow<OwnedDnsInspection?>(null)
+    // Poll non-Compose Android network state as well as observing Compose settings.
+    private val dnsKeys = flow {
+        emit(Unit)
+        while (true) { delay(10_000); emit(Unit) }
+    }.flatMapLatest { snapshotFlow { repository.dnsKey() } }
+    val dns = combine(inspection, dnsKeys) { value, key -> value?.current(key) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), null)
+    fun inspectDns() {
+        val key = repository.dnsKey()
+        val value = repository.inspectDns()
+        inspection.value = if (key == repository.dnsKey()) OwnedDnsInspection(value, key) else null
+    }
     fun reset() { inspection.value = null }
     fun full() = repository.full()
     fun family() = repository.family()
