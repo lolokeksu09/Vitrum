@@ -5,6 +5,8 @@ on:
       - 'native/vitrum-process/**'
       - 'tools/build-rust-candidate.sh'
       - 'tools/verify-rust-apk.py'
+      - 'tools/verify-clone-apk.sh'
+      - 'tools/verify-clone-shortcuts.py'
       - 'app/build.gradle.kts'
       - 'app/proguard-rules.pro'
       - 'tools/check-workdatabase-r8.py'
@@ -55,6 +57,7 @@ jobs:
         run: ./gradlew :app:assembleClone :app:assembleCloneAndroidTest -PvitrumRustCandidate=true --no-daemon --build-cache --console=plain
       - name: Verify packaged candidate
         run: |
+          python3 tools/verify-clone-shortcuts.py --self-test
           bash tools/verify-clone-apk.sh app/build/outputs/apk/clone/app-clone.apk
           python3 tools/verify-rust-apk.py candidate app/build/outputs/apk/clone/app-clone.apk
       - uses: actions/upload-artifact@v7
