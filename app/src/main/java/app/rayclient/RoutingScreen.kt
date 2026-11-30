@@ -55,7 +55,11 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var deleteRule by remember { mutableStateOf<RuleTarget?>(null) }
     var bankPlan by remember { mutableStateOf<BankConfirmation?>(null) }
     val editable = ui.editable
-    val ruleAudit = remember(ui.rules) { RuleConflictAudit.inspect(ui.rules) }
+    val ruleAuditState = remember(ui.rules) { mutableStateOf(RuleConflictAudit.Result(emptyList(), false)) }
+    LaunchedEffect(ui.rules) {
+        ruleAuditState.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RuleConflictAudit.inspect(ui.rules) }
+    }
+    val ruleAudit by ruleAuditState
     val overlaps = remember(ruleAudit) { ruleAudit.conflicts.associateBy { it.later } }
     DisposableEffect(model) { onDispose { model.closeRule() } }
     val kinds = listOf("Домены", "IP", "Порты"); val acts = listOf("Через VPN", "Напрямую", "Блокировать")
@@ -156,7 +160,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
         if (ruleAudit.conflicts.isNotEmpty()) Text(I18n.tr("Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика."),
             Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-        if (ruleAudit.limited) Text(I18n.tr("Анализ пересечений ограничен первыми 256 правилами и 64 значениями на правило."),
+        if (ruleAudit.limited) Text(I18n.tr("Анализ пересечений ограничен: до 256 правил, 64 значений на правило и 100 000 сравнений."),
             Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Panel {
             if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

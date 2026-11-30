@@ -8,6 +8,7 @@ internal object RuleConflictAudit {
     data class Conflict(val earlier: Int, val later: Int)
     data class Result(val conflicts: List<Conflict>, val limited: Boolean)
     private data class Net(val bytes: ByteArray, val prefix: Int)
+    private val domainPattern = Regex("[a-z0-9.-]+")
 
     fun inspect(rules: List<Rule>): Result {
         var limited = rules.size > MAX_RULES
@@ -52,7 +53,7 @@ internal object RuleConflictAudit {
         fun literal(s: String): Pair<String, String>? {
             val prefix = s.substringBefore(':', "domain")
             val value = s.substringAfter(':', s).lowercase(java.util.Locale.ROOT)
-            if (prefix !in setOf("domain", "full") || !value.matches(Regex("[a-z0-9.-]+"))) return null
+            if (prefix !in setOf("domain", "full") || !value.matches(domainPattern)) return null
             return prefix to value
         }
         val x = literal(a) ?: return false
