@@ -292,12 +292,12 @@ internal fun MainActivity.ShieldDialog() {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton({ copy(ShieldAuditPolicy.report(auditHistory), sensitive = false) },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Скопировать отчёт")) }
-                                TextButton({ confirmHistoryClear = true },
-                                    modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
-                            }
+                            AdaptiveActionPair(
+                                first = { FilledTonalButton({ copy(ShieldAuditPolicy.report(auditHistory), sensitive = false) },
+                                    modifier = it.heightIn(min = 48.dp)) { Text(I18n.tr("Скопировать отчёт")) } },
+                                second = { TextButton({ confirmHistoryClear = true },
+                                    modifier = it.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить"), color = MaterialTheme.colorScheme.error) } }
+                            )
                         }
                     }
                 }
@@ -361,10 +361,10 @@ private fun TraceRow(title: String, detail: String, state: TraceState, word: Str
         Icon(sym, null, Modifier.size(20.dp), tint = c)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(I18n.tr(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(I18n.tr(word), style = MaterialTheme.typography.labelMedium, color = c)
-            }
+            AdaptiveLabelValue(
+                label = { Text(I18n.tr(title), style = MaterialTheme.typography.titleSmall, modifier = it) },
+                value = { Text(I18n.tr(word), style = MaterialTheme.typography.labelMedium, color = c) }
+            )
             Text(I18n.tr(detail), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

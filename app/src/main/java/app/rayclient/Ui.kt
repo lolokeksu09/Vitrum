@@ -171,36 +171,41 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(10.dp)
-    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f && options.size > 2) {
-        Column(modifier.fillMaxWidth().selectableGroup().clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
-            options.forEachIndexed { index, label ->
-                val checked = index == selected
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(if (checked) scheme.secondaryContainer else Color.Transparent)
-                    .selectable(checked, role = Role.RadioButton) { if (!checked) { haptic.tap(HapticFeedbackType.TextHandleMove); onSelect(index) } }
-                    .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (checked) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
-                    if (checked) Icon(RayIcons.Check, null, Modifier.size(18.dp), tint = scheme.onSecondaryContainer)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        if (VitrumAdaptiveLayout.stackOptions(maxWidth.value, scale, options.size)) {
+            Column(Modifier.fillMaxWidth().selectableGroup().clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
+                options.forEachIndexed { index, label ->
+                    val checked = index == selected
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(if (checked) scheme.secondaryContainer else Color.Transparent)
+                        .selectable(checked, role = Role.RadioButton) {
+                            if (!checked) haptic.tap(HapticFeedbackType.TextHandleMove)
+                            onSelect(index)
+                        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (checked) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
+                        if (checked) Icon(RayIcons.Check, null, Modifier.size(18.dp), tint = scheme.onSecondaryContainer)
+                    }
                 }
             }
-        }
-        return
-    }
-    Row(modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min)
-        .clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
-        options.forEachIndexed { i, title ->
-            val selectedOption = i == selected
-            Box(
-                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(shape)
-                    .background(if (selectedOption) scheme.secondaryContainer else Color.Transparent)
-                    .selectable(selectedOption, role = Role.Tab) {
-                        if (!selectedOption) haptic.tap(HapticFeedbackType.TextHandleMove)
-                        onSelect(i)
-                    }.padding(horizontal = 4.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(title, style = MaterialTheme.typography.labelMedium,
-                    color = if (selectedOption) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        } else {
+            Row(Modifier.fillMaxWidth().selectableGroup().height(IntrinsicSize.Min)
+                .clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
+                options.forEachIndexed { i, title ->
+                    val selectedOption = i == selected
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(shape)
+                            .background(if (selectedOption) scheme.secondaryContainer else Color.Transparent)
+                            .selectable(selectedOption, role = Role.RadioButton) {
+                                if (!selectedOption) haptic.tap(HapticFeedbackType.TextHandleMove)
+                                onSelect(i)
+                            }.padding(horizontal = 4.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(title, style = MaterialTheme.typography.labelMedium,
+                            color = if (selectedOption) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
             }
         }
     }

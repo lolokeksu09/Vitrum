@@ -28,3 +28,25 @@ internal fun AdaptiveActionPair(
         }
     }
 }
+
+/** Metric and label remain in logical reading order at every font scale. */
+@Composable
+internal fun AdaptiveLabelValue(
+    modifier: Modifier = Modifier,
+    label: @Composable (Modifier) -> Unit,
+    value: @Composable () -> Unit
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (VitrumAdaptiveLayout.stackActions(maxWidth.value, LocalDensity.current.fontScale)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                label(Modifier.fillMaxWidth())
+                value()
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                label(Modifier.weight(1f))
+                value()
+            }
+        }
+    }
+}

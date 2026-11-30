@@ -780,10 +780,12 @@ internal fun MainActivity.SettingsService(section: Int = 0) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 fun row(label: String, v: Pair<Long, Long>) = Triple(label, v, v.first + v.second)
                 listOf(row("Сегодня", TrafficLog.lastDays(1)), row("7 дней", TrafficLog.lastDays(7)), row("Этот месяц", TrafficLog.month())).forEach { (label, v, total) ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Text("↓ ${size(v.first)}  ↑ ${size(v.second)}  = ${size(total)}", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    AdaptiveLabelValue(
+                        label = { Text(I18n.tr(label), it, style = MaterialTheme.typography.bodyLarge) },
+                        value = { Text("↓ ${size(v.first)}  ↑ ${size(v.second)}  = ${size(total)}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    )
                 }
                 Text(I18n.tr("По мобильной сети: сегодня ${size(TrafficLog.mobileLastDays(1))} · 7 дней ${size(TrafficLog.mobileLastDays(7))} · месяц ${size(TrafficLog.mobileMonth())}"),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -792,9 +794,9 @@ internal fun MainActivity.SettingsService(section: Int = 0) {
                 val peak = (rows.maxOfOrNull { it.second + it.third } ?: 0L).coerceAtLeast(1L)
                 rows.forEach { (d, rx, tx) ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(d.substring(5), Modifier.width(52.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        UsageBar((rx + tx).toFloat() / peak, Modifier.weight(1f), height = 6.dp)
-                        Text(size(rx + tx), Modifier.width(78.dp).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
+                        Text(d.substring(5), Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        UsageBar((rx + tx).toFloat() / peak, Modifier.weight(1f).padding(horizontal = 8.dp), height = 6.dp)
+                        Text(size(rx + tx), Modifier.widthIn(min = 64.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
                     }
                 }
                 var lim by remember { mutableStateOf(if (ui.trafficLimitGb > 0) ui.trafficLimitGb.toString() else "") }
