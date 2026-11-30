@@ -48,7 +48,8 @@ private fun GameMetric(modifier: Modifier, label: String, value: String, valueCo
 @Composable
 internal fun MainActivity.GameDialog() {
     if (!AppState.showGame) return
-    var pickApps by remember { mutableStateOf(false) }
+    val routing = routingViewModel
+    val appsEditing by routing.appsEditing.collectAsStateWithLifecycle()
     var selectionBlocked by remember { mutableStateOf(false) }
     fun choose(result: GameRow) {
         when (chooseServerFromUi(result.id)) {
@@ -182,7 +183,7 @@ internal fun MainActivity.GameDialog() {
                         Text(I18n.tr("Выберите игры и пустите через VPN только их или, наоборот, мимо VPN. Выбрано программ: ${ui.apps.size}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton({ model.addGames(installedGames()) }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Найти игры")) }
-                            FilledTonalButton({ pickApps = true }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать вручную")) }
+                            FilledTonalButton({ routing.openApps(AppsPickerEntry.GAME) }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать вручную")) }
                         }
                         Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.setAppMode(it) }
                         Text(I18n.tr("«Только выбранные» значит, что через VPN идут лишь отмеченные программы, остальное напрямую. Применяется при следующем подключении."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -193,6 +194,8 @@ internal fun MainActivity.GameDialog() {
         }
     }
     if (selectionBlocked) ServerChoiceBlockedDialog { selectionBlocked = false }
-    if (pickApps) AppPicker { pickApps = false }
+    appsEditing?.takeIf { it.entry == AppsPickerEntry.GAME }?.let {
+        AppPicker(it, routing::toggleApp, routing::saveApps, routing::closeApps)
+    }
 }
 

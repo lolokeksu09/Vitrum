@@ -227,7 +227,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.appMode(it) }
                 Text(I18n.tr(listOf("Приложения не исключаются из Android VPN. Маршрут определяется правилами.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (ui.appMode != 0) FilledTonalButton(model::openApps, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
+                if (ui.appMode != 0) FilledTonalButton({ model.openApps() }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
                 OutlinedButton({
                     routeQuery = ""
                     routeCandidate = null
@@ -474,7 +474,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             TextButton({ routePreview = false }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Закрыть")) }
         }
     )
-    appsEditing?.let { AppPicker(it, model::toggleApp, model::saveApps, model::closeApps) }
+    appsEditing?.takeIf { it.entry == AppsPickerEntry.ROUTING }?.let { AppPicker(it, model::toggleApp, model::saveApps, model::closeApps) }
     bankPlan?.let { confirmation ->
         val plan = confirmation.plan
         RayDialogFrame(

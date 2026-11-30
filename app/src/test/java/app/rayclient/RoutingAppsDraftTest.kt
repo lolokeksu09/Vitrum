@@ -19,7 +19,7 @@ class RoutingAppsDraftTest {
         assertEquals(AppsCommit.STALE, RoutingAppsCommit.apply(draft, 2, draft.original, false, forbidden))
         assertEquals(AppsCommit.STALE, RoutingAppsCommit.apply(draft, 1, emptyList(), false, forbidden))
         assertEquals(AppsCommit.STALE, RoutingAppsCommit.apply(draft, 1, draft.original, true, forbidden))
-        assertEquals(AppsCommit.STALE, RoutingAppsCommit.apply(draft.copy(mode = 0), 0, draft.original, false, forbidden))
+        assertEquals(AppsCommit.STALE, RoutingAppsCommit.apply(draft.copy(mode = -1), -1, draft.original, false, forbidden))
     }
 
     @Test fun failedSubmissionRestoresLiveSelectionAndDraftCanRetry() {
@@ -32,6 +32,14 @@ class RoutingAppsDraftTest {
         assertEquals(draft.original, live)
         assertEquals(AppsCommit.APPLIED, save(true))
         assertEquals(draft.selected, live)
+    }
+
+    @Test fun gamePickerCanPrepareSelectionInAllAppsMode() {
+        val draft = RoutingAppsDraft(0, emptyList(), entry = AppsPickerEntry.GAME).toggle("game.pkg", true)
+        assertEquals(AppsCommit.APPLIED, RoutingAppsCommit.apply(draft, 0, emptyList(), false) {
+            it == listOf("game.pkg")
+        })
+        assertEquals(AppsPickerEntry.GAME, draft.entry)
     }
 
     @Test fun unchangedDraftDoesNotSubmit() {

@@ -56,3 +56,5 @@ RoutingProfileCatalog stages transitions independently of AppState and preserves
 ## App routing picker draft
 
 RoutingViewModel owns an in-memory RoutingAppsDraft and the explicit apply/cancel contract. Checkbox edits do not mutate AppState. The repository checks the original mode and list under the existing monitor, uses SettingsMutation for rollback and returns a typed result. The picker remains open on failure; a stale draft must be cancelled and reopened. App discovery runs on Dispatchers.IO; AppPickerContent renders immutable inputs with callbacks. No package list is added to saved state or logs. Existing persisted data and active VPN behavior are unchanged. Physical picker/rotation and next-connect acceptance are pending.
+
+The game dialog uses the same draft with a distinct entry marker, preventing duplicate picker rendering. Game mode may prepare a selection while app mode is All; no change to the routing mode itself. Fixed the old AppPicker call detected by compileCloneKotlin in run 46446905766. New checks required.

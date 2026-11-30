@@ -1,11 +1,14 @@
 package app.rayclient
 
 /** A picker never mutates the live app-routing list until an explicit accepted save. */
+internal enum class AppsPickerEntry { ROUTING, GAME }
+
 internal data class RoutingAppsDraft(
     val mode: Int,
     val original: List<String>,
     val selected: List<String> = original,
-    val error: String = ""
+    val error: String = "",
+    val entry: AppsPickerEntry = AppsPickerEntry.ROUTING
 ) {
     fun toggle(pkg: String, enabled: Boolean): RoutingAppsDraft {
         if (pkg.isBlank()) return this
@@ -15,7 +18,7 @@ internal data class RoutingAppsDraft(
     }
 
     fun matches(currentMode: Int, currentApps: List<String>): Boolean =
-        mode in 1..2 && mode == currentMode && original == currentApps
+        mode in 0..2 && mode == currentMode && original == currentApps
 }
 
 internal enum class AppsCommit { APPLIED, STALE, SAVE_FAILED }

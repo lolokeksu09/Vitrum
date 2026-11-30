@@ -51,10 +51,11 @@ internal class RoutingViewModel(private val repository: RoutingRepository) : Vie
     fun appMode(mode: Int) = repository.setAppMode(mode)
     private val appDraft = MutableStateFlow<RoutingAppsDraft?>(null)
     val appsEditing = appDraft.asStateFlow()
-    fun openApps() {
+    fun openApps(entry: AppsPickerEntry = AppsPickerEntry.ROUTING) {
         if (appDraft.value != null) return
         val current = repository.current()
-        if (current.appMode in 1..2) appDraft.value = RoutingAppsDraft(current.appMode, current.apps.toList())
+        if (current.appMode in 0..2 && (entry == AppsPickerEntry.GAME || current.appMode != 0))
+            appDraft.value = RoutingAppsDraft(current.appMode, current.apps.toList(), entry = entry)
     }
     fun closeApps() { appDraft.value = null }
     fun toggleApp(pkg: String, on: Boolean) {
