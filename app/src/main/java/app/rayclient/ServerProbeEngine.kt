@@ -23,34 +23,9 @@ internal class ServerProbeEngine(
     fun current(target: Target): Boolean = isCurrent(target.server) &&
         (!target.server.isAuto || AutoStore.get(context, target.server.link) === target.plan)
 
-    private fun awaitSocket(handle: Int, socket: File): Boolean {
-        if (handle <= 0) return false
-        repeat(40) {
-            if (!Native.isRunning(handle)) return false
-            if (socket.exists()) return true
-            Thread.sleep(150)
-        }
-        return false
-    }
-
-    /** Each invocation owns its directory, config, log, sockets and opaque process handle. */
-    private fun withProcess(config: (File) -> String, action: (File, Int) -> Unit): Boolean {
-        var dir: File? = null
-        var handle = 0
-        return try {
-            val work = java.nio.file.Files.createTempDirectory(context.filesDir.toPath(), "pb-").toFile()
-            dir = work
-            val cfg = File(work, "config.json").apply { writeText(config(work)) }
-            val log = File(work, "xray.log").apply { writeText("") }
-            handle = Native.start(xrayPath(context), cfg.absolutePath, context.filesDir.absolutePath, log.absolutePath, -1)
-            if (handle <= 0) false else { action(work, handle); true }
-        } catch (_: Exception) {
-            false
-        } finally {
-            runCatching { stopNativeProcessIfStarted(handle) { Native.stop(it) } }
-            runCatching { dir?.deleteRecursively() }
-        }
-    }
+    private fun withProcess(config: (File) -> String, action: (File, Int) -> Unit): Boolean =
+        try { IsolatedProbeProcess.run(context, config) { dir, _, handle -> action(dir, handle) } }
+        catch (_: Exception) { false }
 
     fun run(
         servers: List<Server>,
@@ -65,7 +40,7 @@ internal class ServerProbeEngine(
         fun sample(target: Target, socket: File, handle: Int, protocol: String) {
             if (!current(target)) return
             try {
-                if (!awaitSocket(handle, socket)) {
+                if (!IsolatedProbeProcess.awaitSocket(handle, socket)) {
                     fail(target, "проверка не запустилась")
                     return
                 }

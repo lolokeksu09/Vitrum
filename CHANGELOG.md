@@ -1,8 +1,15 @@
 # Vitrum Changelog
 
-## Unreleased — post-2.1.5 refactoring
+## Vitrum 2.1.6 — refactoring candidate (publication pending)
 
 - Consolidate 44 scalar settings updates through one typed change boundary without changing validation or effects; decode nested profile JSON directly.
+- Capture routing settings together and preserve unchanged profile identity.
+- Separate foreground UI, configuration preparation and traffic sample calculation from the VPN service.
+- Share isolated Xray process lifecycle between diagnostics and batch probes; close TLS sockets on failure.
+- Stage protected backup restore fields together and attempt rollback on failed/throwing commits.
+- Split Settings Compose pages and scope diagnostic subscriptions to the relevant pages.
+- Extend opt-in Rust process ownership tests; production backend remains C JNI.
+- Integrated CI, official signing and physical-device acceptance pending. See [release scope](docs/releases/v2.1.6.md).
 
 ## Vitrum 2.1.5 — signed pre-release
 

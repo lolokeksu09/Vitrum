@@ -76,3 +76,7 @@ For the current public release and repository state, use [HANDOFF.md](HANDOFF.md
 ### Routing request state boundary (R2 candidate)
 
 `RoutingConfigSnapshot` captures the current Compose values in a read snapshot before local geodata/whitelist/ASN resolution. A pure mapping builds `RoutingOptions` and advisory dropped-tag information. Route preview uses the same captured app mode and application set. This does not make all independent state mutations atomic or guarantee that a request is still current when applied. `RoutingProfileDraft` centralizes editable profile capture and retains unchanged object identity without changing stored keys, rule order or stale-editor reference identity. Global AppState remains a compatibility facade; further ownership migration and runtime acceptance are pending.
+
+### Isolated diagnostic/probe process ownership (R4 candidate)
+
+`IsolatedProbeProcess` is the shared lifecycle of temporary Xray processes used by ServerProbeEngine and detailed Diagnostics. Each run owns a unique private directory, config, log and handle; stop is attempted before directory cleanup even if measurement fails. No live VPN descriptor is passed. The socket wait is bounded and checks process liveness. TLS diagnostics close raw and wrapped sockets on failure. Existing individual diagnostic steps, direct checks, timeouts, probe scheduling and production runtime remain unchanged, except early exit for a dead diagnostic process and log capture before cleanup. Physical ARM64 verification and durable per-method statistics remain pending.
