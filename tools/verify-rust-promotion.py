@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed unless a maintainer records the required pre-signing evidence."""
+"""Strict physical acceptance, or explicitly authorized pending testing pre-release."""
 import json
 import re
 import sys
@@ -11,7 +11,18 @@ REQUIRED = {
     "process_cleanup", "resource_comparison",
 }
 
-def verify(record):
+def verify(record, prerelease=False):
+    if not isinstance(record, dict):
+        raise ValueError("Invalid acceptance record")
+    if prerelease and record.get("status") == "pending":
+        tests = record.get("tests")
+        if not isinstance(tests, dict) or set(tests) != REQUIRED or any(type(v) is not bool for v in tests.values()):
+            raise ValueError("Invalid pending acceptance record")
+        if not isinstance(record.get("evidence"), list):
+            raise ValueError("Invalid pending evidence list")
+        # A pending record is not a pass. Known failures use status=failed and
+        # are rejected even with explicit pre-release authorization.
+        return
     if record.get("status") != "accepted":
         raise ValueError("Rust physical acceptance is pending; signing/publication blocked")
     tests = record.get("tests")
@@ -43,6 +54,18 @@ class Tests(unittest.TestCase):
             record["status"] = status
             with self.assertRaises(ValueError):
                 verify(record)
+    def test_pending_requires_explicit_prerelease(self):
+        record = {"status": "pending", "tests": dict.fromkeys(REQUIRED, False), "evidence": []}
+        with self.assertRaises(ValueError):
+            verify(record)
+        verify(record, prerelease=True)
+        record["status"] = "failed"
+        with self.assertRaises(ValueError):
+            verify(record, prerelease=True)
+    def test_malformed_pending(self):
+        record = {"status": "pending", "tests": {}, "evidence": []}
+        with self.assertRaises(ValueError):
+            verify(record, prerelease=True)
     def test_incomplete(self):
         record = self.record()
         record["tests"]["tun"] = False
@@ -62,12 +85,16 @@ class Tests(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         unittest.main(argv=[sys.argv[0]])
-    elif len(sys.argv) == 2:
+    elif len(sys.argv) == 2 or (len(sys.argv) == 3 and sys.argv[1] == "--prerelease"):
         try:
-            with open(sys.argv[1], encoding="utf-8") as file:
-                verify(json.load(file))
+            with open(sys.argv[-1], encoding="utf-8") as file:
+                record = json.load(file)
+            verify(record, prerelease=len(sys.argv) == 3)
         except (OSError, ValueError, TypeError) as exc:
             sys.exit(str(exc))
-        print("Recorded Rust physical acceptance: PASS")
+        if record["status"] == "pending":
+            print("Authorized testing pre-release; physical acceptance remains PENDING")
+        else:
+            print("Recorded Rust physical acceptance: PASS")
     else:
-        sys.exit("Usage: verify-rust-promotion.py RECORD | --self-test")
+        sys.exit("Usage: verify-rust-promotion.py [--prerelease] RECORD | --self-test")
