@@ -70,3 +70,7 @@ DiagnosticRepository/DiagnosticViewModel, ShieldRepository/ShieldViewModel and G
 ## Home render state
 
 HomeTab retains one lifecycle-aware HomeUiState collector. Structural derived state isolates HomeChrome, elapsed seconds, HomeTraffic and HomeEvidence; dynamic child composables read their own projection instead of invalidating the outer tab on every tick. Evidence identity and expiry continue to use existing EvidencePolicy. No second clock or repository subscription; actual recomposition counts and device UI parity still need measurement.
+
+## Catalog row reuse
+
+Catalog projections reuse structurally equal rows from the immediately preceding active upstream subscription; replacement links, measurement changes and removed servers are never retained in the next projection. There is no separate long-lived link cache or stability annotation. Probe progress is collected inside CatalogProbeNotice and row comparison is collected inside composed menu content. Lazy content types distinguish row and subscription layouts. Actual Compose skipping and large catalog profiling remain pending.

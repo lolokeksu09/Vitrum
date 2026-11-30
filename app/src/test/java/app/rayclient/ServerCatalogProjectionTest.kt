@@ -110,6 +110,32 @@ class ServerCatalogProjectionTest {
         assertEquals(1, calls)
     }
 
+    @Test fun successiveProjectionsReuseOnlyUnchangedRows() {
+        val first = project()
+        val next = CatalogProjection.build(source.copy(pings = source.pings + (nl.id to 42)),
+            CatalogFilters(query = "Amsterdam"), true, { null }, previousRows = first.comparisonRows)
+        val old = first.comparisonRows.associateBy { it.server.id }
+        val current = next.comparisonRows.associateBy { it.server.id }
+        assertSame(old.getValue(de.id), current.getValue(de.id))
+        assertSame(old.getValue(manual.id), current.getValue(manual.id))
+        assertNotSame(old.getValue(nl.id), current.getValue(nl.id))
+        assertEquals(42, current.getValue(nl.id).ping)
+        assertSame(current.getValue(nl.id), next.groups.single().rows.single())
+    }
+
+    @Test fun rowReuseNeverKeepsRemovedServersOrReplacedLinksAndStats() {
+        val first = project()
+        val changed = de.copy(link = "replacement-link")
+        val next = CatalogProjection.build(source.copy(servers = listOf(changed, nl)),
+            CatalogFilters(), true, { link -> if (link == nl.link) Stat(3, 1.0, 40, emptyList()) else null },
+            previousRows = first.comparisonRows)
+        assertEquals(listOf(de.id, nl.id), next.comparisonRows.map { it.server.id })
+        assertEquals(changed.link, next.comparisonRows.first().server.link)
+        assertNotSame(first.comparisonRows.first(), next.comparisonRows.first())
+        assertNotSame(first.comparisonRows[1], next.comparisonRows[1])
+        assertEquals(3, next.comparisonRows[1].sampleCount)
+    }
+
     @Test fun offlineCatalogStillShowsCachedServersAndEmptySubscription() {
         val ui = project(online = false)
         assertFalse(ui.internetAvailable)
