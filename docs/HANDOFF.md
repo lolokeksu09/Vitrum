@@ -125,3 +125,5 @@ See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up bra
 - #229 merged `3beea83323454a4a380030dc9c0d4c4b5bf6c7f7` after both exact-head checks passed; merge tree matched. Next catalog row reuse and narrow UI observation. Signed 2.1.7 unchanged.
 
 - #230 row reuse checks pending. Startup maintenance and bundled asset installation slice stacked on its exact head. Existing signed 2.1.7 unchanged.
+
+- #230 and #231 merged after both exact-head checks each passed; merge trees matched checked heads. Next ordinary subscription import and bounded response slice. Signed 2.1.7 unchanged.

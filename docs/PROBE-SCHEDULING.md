@@ -21,3 +21,7 @@ Each projection computes one history summary per unique link, including null res
 ## Traffic overview reuse
 
 Traffic settings use one synchronized overview for day, week, month, mobile totals and seven-day rows; remember it by traffic tick and calendar day. The existing limit display reuses the same snapshot. Speed publishes both directions and session total together with one Compose mutable snapshot and keeps the existing 40-point window. Sampling and notification cadence are unchanged. This is a source-level reduction of repeated reads, not a measured recomposition or battery improvement.
+
+## Subscription parsing and response ownership
+
+Ordinary subscription refresh uses a line sequence and deduplicates supported links before parsing, outside the AppState monitor. The commit boundary revalidates the epoch and uses current IDs, selection and routing protection. Shared bounded reads check the monotonic deadline and cooperative ownership before and after each blocking read; existing byte caps remain. Cancellation does not return a partial parsed catalog. The primary HTTP connection closes before fallback. Full response strings and decoded JSON/Base64 still exist; platform blocking reads can still wait for socket timeout. No measured memory or latency claim.
