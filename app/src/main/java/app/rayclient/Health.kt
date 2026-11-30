@@ -97,8 +97,10 @@ object Health {
     }
 
     /** Рейтинг 0..1: 70% доля успешных замеров за сутки (нужно хотя бы 3), 30% задержка. Нет данных — нейтральные 0.5. */
-    fun rank(link: String, pingNow: Int? = null, now: Long = System.currentTimeMillis()): Double {
-        val st = stats(link, now)
+    fun rank(link: String, pingNow: Int? = null, now: Long = System.currentTimeMillis()): Double =
+        rankFromStats(stats(link, now), pingNow)
+
+    internal fun rankFromStats(st: Stat?, pingNow: Int?): Double {
         val up = st?.takeIf { it.n >= 3 }?.uptime ?: 0.5
         val ms = pingNow?.takeIf { it > 0 } ?: st?.medianMs?.takeIf { it > 0 }
         val lat = if (ms == null) 0.5 else (1.0 - (ms - 50) / 450.0).coerceIn(0.0, 1.0)

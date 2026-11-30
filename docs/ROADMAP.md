@@ -139,3 +139,7 @@ Stacked on #225 pending checks. Own game CONNECT socket before handshake; close 
 ### Probe CI repair and DNS worker cleanup
 
 #225 merged `3ffa3724bbc3de08ad72a8cc4e542967f7121aaf` after exact-head checks 46449670818/46449670800. #226 original PR run 46450852581 failed translation coverage (`Game.kt|Отменено`); Android startup 46450852288 passed. Add missing English translation, queue actual cancellable DNS tasks instead of completion-service wrappers, remove cancelled queued jobs and allow idle resolver threads to expire after 30 seconds. MonitorWorker passes cooperative stopped/enabled guard through the existing batch ownership path. Two additional DNS regression cases; new exact-head CI pending. Platform DNS already running may remain blocked; no measured CPU/RAM improvement or physical acceptance claimed.
+
+### Catalog projection work reuse
+
+Stacked on #226 exact head `4d88ab154338c415b43c505eaf7cdbe419f66bdc` while checks run. Resolve history once per unique link per projection (including absent history), use the same aggregate rating formula with that summary, and reuse each comparison row for the filtered list instead of rebuilding it. No retained cross-projection link cache. Default dispatcher projection checks cancellation before each history lookup. Three focused regressions cover lookup count/row identity, cancellation, and rating parity. No change to ordering, filters, persistence, VPN or release. Runtime CPU/RAM/recomposition measurements and physical acceptance remain pending.
