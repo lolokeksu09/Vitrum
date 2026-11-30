@@ -89,3 +89,5 @@ R1 #201 and R2 #202 merged. R3–R7 #203–#207 included in combined release pre
 ## Rust integration follow-up
 
 See the ordered gates in [RUST-RUNTIME.md](RUST-RUNTIME.md). First follow-up branch adds bounded retired-child reaping and actual ARM64/kernel page-size instrumentation guards. CI and physical acceptance pending; production remains C JNI.
+
+- Rust integration 1 merged #209 (`f9bbaba`); 12 Rust host tests and ARM64 packaging PASS (46407692433). Maintainer reports the Clone works on physical hardware, without detailed matrix or page-size evidence. Next: isolated optimized Rust Clone with R8 and packaging guards; official Release remains C. See RUST-RUNTIME.md. New exact-head CI pending.
