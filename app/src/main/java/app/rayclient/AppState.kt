@@ -216,8 +216,11 @@ object AppState {
 
     @Synchronized internal fun trySave(): Boolean {
         if (frozen || !Demo.allowsPersistence) return false
-        captureActiveProfile()
-        val pf = AppStatePersistence.encodeProfiles(profiles.toList())
+        // Stage the active profile without publishing a new identity before sealing succeeds.
+        val profileIndex = if (activeProfile == "sub") -1 else profiles.indexOfFirst { it.id == activeProfile }
+        val stagedProfiles = profiles.toMutableList()
+        if (profileIndex >= 0) stagedProfiles[profileIndex] = snapshotOf(stagedProfiles[profileIndex])
+        val pf = AppStatePersistence.encodeProfiles(stagedProfiles)
         val sealed = Vault.sealFields(mapOf(
             "servers" to AppStatePersistence.encodeServers(servers.toList()),
             "subs" to AppStatePersistence.encodeSubscriptions(subs.toList()),
@@ -281,6 +284,8 @@ object AppState {
             .putInt("updMin", updMinutes)
             .putString("rules", AppStatePersistence.encodeRules(rules.toList()).toString())
             .apply()
+        if (profileIndex >= 0 && profiles[profileIndex] !== stagedProfiles[profileIndex])
+            profiles[profileIndex] = stagedProfiles[profileIndex]
         return true
     }
 
