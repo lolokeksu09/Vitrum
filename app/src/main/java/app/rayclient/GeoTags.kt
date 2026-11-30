@@ -1,6 +1,9 @@
 package app.rayclient
 
 import java.io.File
+import java.io.RandomAccessFile
+import java.io.IOException
+import java.util.Locale
 
 /**
  * Метки `geoip:xx` и `geosite:xx` из баз Xray (geoip.dat, geosite.dat). Если правило ссылается на метку, которой в базе нет,
@@ -11,44 +14,119 @@ object GeoTags {
     class Known(val geoip: Set<String>, val geosite: Set<String>)
     class Sanitized(val rule: Rule?, val dropped: List<String>)
 
-    private fun varint(b: ByteArray, pos: IntArray): Long? {
-        var v = 0L
-        for (shift in 0 until 64 step 7) {
-            if (pos[0] >= b.size) return null
-            val x = b[pos[0]++].toInt() and 0xFF
-            v = v or ((x and 0x7F).toLong() shl shift)
-            if (x < 0x80) return v
-        }
-        return null
+    private interface Source {
+        val size: Long
+        fun byte(at: Long): Int
+        fun bytes(at: Long, length: Int): ByteArray
     }
-
-    /** Названия меток файла `.dat` в нижнем регистре. Битый или обрезанный файл даёт то, что успели прочитать. */
-    fun parse(data: ByteArray): Set<String> {
-        val tags = HashSet<String>()
-        val p = intArrayOf(0)
-        while (p[0] < data.size) {
-            varint(data, p) ?: break
-            val len = varint(data, p) ?: break
-            val end = minOf(data.size.toLong(), p[0] + len).toInt()
-            val q = intArrayOf(p[0])
-            if (varint(data, q) != null) {
-                val n = varint(data, q)
-                if (n != null && n >= 0 && q[0] + n <= end) tags += String(data, q[0], n.toInt(), Charsets.UTF_8).lowercase()
+    private class ArraySource(private val data: ByteArray) : Source {
+        override val size = data.size.toLong()
+        override fun byte(at: Long) = data[at.toInt()].toInt() and 255
+        override fun bytes(at: Long, length: Int) = data.copyOfRange(at.toInt(), at.toInt() + length)
+    }
+    private class FileSource(private val file: RandomAccessFile) : Source {
+        override val size = file.length()
+        private val page = ByteArray(64 * 1024)
+        private var pageStart = -1L
+        private var count = 0
+        override fun byte(at: Long): Int {
+            if (at < pageStart || at >= pageStart + count) {
+                file.seek(at)
+                count = file.read(page)
+                if (count <= 0) throw IOException("truncated")
+                pageStart = at
             }
-            p[0] = end
+            return page[(at - pageStart).toInt()].toInt() and 255
+        }
+        override fun bytes(at: Long, length: Int): ByteArray = ByteArray(length).also {
+            file.seek(at)
+            file.readFully(it)
+        }
+    }
+
+    private class Reader(private val source: Source, private var position: Long, private val end: Long) {
+        fun more() = position < end
+        fun varint(): Long {
+            var value = 0L
+            for (shift in 0..63 step 7) {
+                if (!more()) throw IOException("truncated")
+                val b = source.byte(position++)
+                if (shift == 63 && b > 1) throw IOException("varint overflow")
+                value = value or ((b and 127).toLong() shl shift)
+                if (b and 128 == 0) return value
+            }
+            throw IOException("varint overflow")
+        }
+        private fun advance(length: Long): Long {
+            if (length < 0 || length > end - position) throw IOException("invalid length")
+            val start = position
+            position += length
+            return start
+        }
+        fun slice(): Reader {
+            val length = varint()
+            val start = advance(length)
+            return Reader(source, start, start + length)
+        }
+        fun tag(): String {
+            val length = varint()
+            if (length !in 1..4096L) throw IOException("invalid tag length")
+            return String(source.bytes(advance(length), length.toInt()), Charsets.UTF_8).lowercase(Locale.ROOT)
+        }
+        fun skip(wire: Int) {
+            when (wire) {
+                0 -> varint()
+                1 -> advance(8)
+                2 -> advance(varint())
+                5 -> advance(4)
+                else -> throw IOException("invalid wire type")
+            }
+        }
+    }
+
+    /** Read only the protobuf envelope and tag, skipping CIDR/domain payloads by offset.
+     * An incomplete index is not authoritative: return no index rather than dropping valid rules.
+     * This is not a replacement for GeoSanity or actual Xray validation.
+     */
+    private fun parseSource(source: Source): Set<String> {
+        val tags = HashSet<String>()
+        val all = Reader(source, 0, source.size)
+        while (all.more()) {
+            val key = all.varint()
+            if (key == 0L) throw IOException("invalid field")
+            if (key != 10L) { all.skip((key and 7).toInt()); continue }
+            val entry = all.slice()
+            while (entry.more()) {
+                val field = entry.varint()
+                if (field == 0L) throw IOException("invalid field")
+                if (field == 10L) {
+                    tags += entry.tag()
+                    break
+                }
+                entry.skip((field and 7).toInt())
+            }
         }
         return tags
     }
 
-    private val cache = HashMap<String, Pair<String, Set<String>>>()
+    fun parse(data: ByteArray): Set<String> = runCatching { parseSource(ArraySource(data)) }.getOrDefault(emptySet())
+    internal fun parse(file: File): Set<String> =
+        RandomAccessFile(file, "r").use { parseSource(FileSource(it)) }
 
-    private fun tagsOf(f: File): Set<String>? {
-        if (!f.isFile) return null
-        val key = "${f.length()}:${f.lastModified()}"
-        synchronized(cache) { cache[f.absolutePath]?.let { if (it.first == key) return it.second } }
-        val tags = runCatching { parse(f.readBytes()) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
-        synchronized(cache) { cache[f.absolutePath] = key to tags }
-        return tags
+    // Only the two live data directories are normally used. Bound other callers' cache growth.
+    private val cache = LinkedHashMap<String, Pair<String, Set<String>>>(8, 0.75f, true)
+    private fun signature(f: File) = "${f.length()}:${f.lastModified()}"
+
+    private fun tagsOf(f: File): Set<String>? = synchronized(cache) {
+        if (!f.isFile) return@synchronized null
+        val path = f.absolutePath
+        val key = signature(f)
+        cache[path]?.let { if (it.first == key) return@synchronized it.second }
+        val tags = runCatching { parse(f) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return@synchronized null
+        if (!f.isFile || signature(f) != key) return@synchronized null
+        cache[path] = key to tags
+        if (cache.size > 4) cache.remove(cache.keys.first())
+        tags
     }
 
     /** Метки баз, которыми пользуется Xray (каталог из [GeoData.assetDir]). null — базы не удалось прочитать: тогда ничего не отбрасывается. */

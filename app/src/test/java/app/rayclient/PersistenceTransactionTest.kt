@@ -12,6 +12,32 @@ class PersistenceTransactionTest {
             AppState.sealSnapshot(values, emptySet()) { "sealed:$it" })
     }
 
+    @Test fun malformedFieldIsNotPartiallyPublishedAndBlocksSnapshotReplacement() {
+        val locked = mutableSetOf<String>()
+        val broken = """[{"id":"a","name":"A","link":"synthetic"}, {"id":"broken"}]"""
+        assertNull(AppStatePersistence.readField("servers", locked, { broken }, { it }, AppStatePersistence::servers))
+        assertEquals(setOf("servers"), locked)
+        assertEquals(listOf("other"), AppStatePersistence.readField("favs", locked, { """["other"]""" }, { it }, AppStatePersistence::strings))
+        assertNull(AppStatePersistence.sealSnapshot(mapOf("subs" to "[]"), locked) { fail("Must not seal a partial snapshot"); it })
+    }
+
+    @Test fun unreadablePlainRuleFieldAlsoBlocksWholeSnapshot() {
+        val locked = mutableSetOf<String>()
+        assertNull(AppStatePersistence.readField("rules", locked, { "not-json" }, { it }, AppStatePersistence::rules))
+        assertNull(AppState.sealSnapshot(mapOf("servers" to "[]"), locked) { it })
+    }
+
+    @Test fun oldCatalogSchemaAndAllSubscriptionFieldsRoundTrip() {
+        val server = Server("s", "Synthetic", "synthetic", null)
+        val sub = Sub("sub", "https://example.invalid", "Panel", 1, 2, 3, 4,
+            "support", "announce", "routing", 5, 6, "page", "fallback", "declined", true)
+        assertEquals(listOf(server), AppStatePersistence.servers(AppStatePersistence.encodeServers(listOf(server))))
+        assertEquals(listOf(sub), AppStatePersistence.subscriptions(AppStatePersistence.encodeSubscriptions(listOf(sub))))
+        assertEquals(null, AppStatePersistence.servers("""[{"id":"s","name":"S","link":"synthetic"}]""").single().subId)
+        val old = AppStatePersistence.rules("""[{"k":2,"v":"53","a":0}]""").single()
+        assertTrue(old.enabled)
+    }
+
     @Test fun deletionOrModeToggleInvalidatesInFlightRefresh() {
         val epoch = SubscriptionEpoch()
         val old = epoch.token("s")

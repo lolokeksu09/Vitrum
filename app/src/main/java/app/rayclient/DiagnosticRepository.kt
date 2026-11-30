@@ -128,7 +128,7 @@ internal data class ShieldUiState(
 )
 internal interface ShieldRepository {
     fun current(): ShieldUiState
-    fun inspectDns(): DnsInspection
+    suspend fun inspectDns(): DnsInspection
     fun dnsKey(): DnsInspectionKey
     fun full()
     fun family()
@@ -165,10 +165,10 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
             RayVpnService.switching, RayVpnService.since, AndroidPrivateDnsObservation.read(app)),
         ConnectionEvidence.token
     )
-    override fun inspectDns(): DnsInspection {
+    override suspend fun inspectDns(): DnsInspection = withContext(Dispatchers.IO) {
         val options = runCatching { AppState.routingOptions() }.getOrNull()
         val resolvers = AppState.dnsIps()
-        return DnsInspection(options?.let { DnsRouteAudit.inspect(it, resolvers) },
+        DnsInspection(options?.let { DnsRouteAudit.inspect(it, resolvers) },
             options?.let { EncryptedDnsRouteAudit.inspect(it, resolvers) }, AndroidPrivateDnsObservation.read(app))
     }
     override fun full() { if (!AppState.frozen && !Demo.active && !AppState.shieldBusy) Shield.runFull() }

@@ -30,6 +30,7 @@ internal fun MainActivity.ShieldDialog() {
     val model = shieldViewModel
     val ui by model.state.collectAsStateWithLifecycle()
     val dns by model.dns.collectAsStateWithLifecycle()
+    val dnsBusy by model.dnsBusy.collectAsStateWithLifecycle()
     val checks = ui.checks
     val sc = ui.score
     val close = { model.reset(); AppState.showShield = false }
@@ -179,8 +180,9 @@ internal fun MainActivity.ShieldDialog() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FilledTonalButton({
                             model.inspectDns()
-                        }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text(I18n.tr("Проверить DNS 53/853 и Private DNS"))
+                        }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !dnsBusy) {
+                            if (dnsBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                            Text(I18n.tr(if (dnsBusy) "Проверяю…" else "Проверить DNS 53/853 и Private DNS"))
                         }
                         dnsRouteSnapshot?.let { dns ->
                             Text(I18n.tr("DNS UDP/53: {0}".replace("{0}", I18n.tr(dns.udp.label))),

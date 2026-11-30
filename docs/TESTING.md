@@ -76,3 +76,5 @@ CI does not prove:
 - physical ARM32 Xray runtime behaviour on the Lite target tablet.
 
 Use UNKNOWN where evidence is unavailable. Do not convert an untested scenario into a PASS.
+
+The full PR JVM suite requires both verified bundled geodata files and compares the bounded file index against the previous byte-array index. Local runs without fetched assets explicitly skip that parity test. Synthetic malformed-envelope, cache replacement and large sparse-file cases do not require downloaded assets.

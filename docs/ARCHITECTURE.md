@@ -68,3 +68,7 @@ Excluded applications, Android Private DNS, application-level DoH, user routing 
 - Build entry points: `tools/SETUP_ENV.sh`, `tools/FETCH_BINARIES.sh`, `tools/build.sh` and `tools/build-lite-arm32.sh`.
 
 For the current public release and repository state, use [HANDOFF.md](HANDOFF.md) and [release notes](releases/README.md).
+
+### State persistence and bounded geodata index
+
+`AppStatePersistence` owns the existing JSON codecs and snapshot preparation. `AppState` remains the compatibility facade for Compose and legacy service callers. `GeoTags` reads protobuf tag envelopes via a bounded file page buffer, caches at most four indexes, and does not treat an incomplete index as authoritative. `ShieldViewModel` owns cancellable DNS configuration inspection; IO is delegated to its repository. No storage migration or native backend switch.

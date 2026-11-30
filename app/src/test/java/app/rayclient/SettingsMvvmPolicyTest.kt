@@ -7,21 +7,27 @@ class SettingsMvvmPolicyTest {
     @Test fun frozenStateDoesNotMutateOrPersist() {
         var changed = false
         var persisted = false
-        assertFalse(SettingsMutation.apply(true, { changed = true; true }, { persisted = true }))
+        assertFalse(SettingsMutation.apply(true, { changed = true; true }, { persisted = true; true }))
         assertFalse(changed)
         assertFalse(persisted)
     }
 
     @Test fun unchangedValueDoesNotPersistOrReschedule() {
         var persisted = 0
-        assertFalse(SettingsMutation.apply(false, { false }, { persisted++ }))
+        assertFalse(SettingsMutation.apply(false, { false }, { persisted++; true }))
         assertEquals(0, persisted)
     }
 
     @Test fun mutationPrecedesPersistenceExactlyOnce() {
         val order = mutableListOf<String>()
-        assertTrue(SettingsMutation.apply(false, { order += "change"; true }, { order += "save" }))
+        assertTrue(SettingsMutation.apply(false, { order += "change"; true }, { order += "save"; true }))
         assertEquals(listOf("change", "save"), order)
+    }
+
+    @Test fun failedPersistenceDoesNotAuthorizeEffects() {
+        var attempts = 0
+        assertFalse(SettingsMutation.apply(false, { true }, { attempts++; false }))
+        assertEquals(1, attempts)
     }
 
     @Test fun networkAssignmentPreservesOtherMappings() {

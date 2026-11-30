@@ -74,6 +74,12 @@ capture diagnostics settings:diagnostics light en
 adb shell settings put system font_scale 1.5
 capture routing-large routing light ru
 capture settings-large settings light ru
+adb shell settings put system font_scale 2.0
+capture home-200 home light ru --es vitrum_state connected
+capture servers-200 servers dark en
+capture shield-200 shield light ru
+capture routing-200 routing dark en
+capture settings-200 settings dark en
 adb shell settings put system font_scale 1.0
 
 # Exercise real bottom-tab navigation with synthetic disconnected data.
@@ -116,7 +122,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "game-results", "diagnostics", "routing-large", "settings-large"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
@@ -130,7 +136,7 @@ for path in paths:
         raise SystemExit(f"Duplicate screenshot: {path}")
     digests.add(digest)
     print(f"OK {path} | {width}x{height} | {len(raw)} bytes | SHA-256 {digest}")
-print("PASS: Twelve distinct real Android emulator screenshots captured")
+print("PASS: Seventeen distinct real Android emulator screenshots captured")
 PY
 
 # The debug-only source edits are local; only screenshots and evidence are publishable.
