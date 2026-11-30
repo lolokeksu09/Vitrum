@@ -150,3 +150,5 @@ PRs #234–236 merged after exact-head checks. #236 candidate head `24a9305a7223
 - I1 #238 corrected head `f5a885b62e71c1825a4a117c6829130722073e2b` checks pending. I2 Smart Failover advisory stacked on it; existing automatic switch policy unchanged. Signed 2.1.8 unchanged.
 
 - #238 merged `44cefacd7129eb4b4de99817e779f1b915d87450` after both exact-head checks passed; merge tree matches. I3 Smart Gaming stacked on #239 exact head; signed 2.1.8 unchanged.
+
+- Intelligence #239, #240 and #241 merged after both exact-head workflows passed; compare results show no file differences from tested revisions. Merge commits: `fe59e39da2af030a727387a7ebe1845298649dc3`, `81e9c60781d452c8eb85bdd1064dc0cd8eb4ae3e`, `402aac6f1b899742d555bf62d43b4e28c957e66e`. I5 #242 submitted; I6 recommendations stacked on its exact head. Signed 2.1.8 unchanged. Integration and physical device acceptance remain open.
