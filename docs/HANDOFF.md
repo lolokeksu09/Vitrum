@@ -193,3 +193,7 @@ Shield #251 merged `536b0667e696d967299cff71af37f505572fb1c5` after both exact-h
 ## 2.1.11 published; Shield evidence consistency
 
 #252 merged `b98a7d192ca299c6ca429464d934523a6989b0c7` after all four exact-head gates passed; merge tree matches. Signed testing pre-release published by 46632696480 with matching asset digest `e92f72a672268db448242ef73864d7981922e5605705a08b7f113da524ee627d`, 22723968 bytes. Stable remains 2.1.1. Follow-up fixes source-confirmed inconsistency: DNS config warning appeared inside Checks but not Overview. Project current inspection into overview as a non-scoring check; even known configuration does not establish leak resistance. Missing plain or encrypted route analysis stays unknown unless positive warning evidence exists. Two additional regression cases authored; CI and physical acceptance pending. No new endpoints, native, routing, persistence or TV/Lite changes.
+
+## Shield diagnostic ownership
+
+Shield network diagnostics now carry the captured connection owner through the existing port scan, direct-IP fallback, VPN-IP fallback and chained family probes. A direct-IP confirmation applies only to the session captured when the dialog opened; changed session, frozen/demo or switching state prevents obsolete work. Existing consent and targets unchanged. Cancellation is cooperative; already-started socket operations may drain. Four regression cases authored; local red/green execution not available. Exact-head CI and device acceptance pending.
