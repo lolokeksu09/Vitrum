@@ -22,6 +22,7 @@ internal enum class ShieldAuditKind(val label: String) {
 internal enum class AuditFinding(val label: String) {
     UNKNOWN("не подтверждено"), DIFFERENT("адреса различаются"), SAME("адреса совпадают"),
     CONFIG("настройки изучены"), DIRECT_ROUTE("возможен прямой маршрут"),
+    MIXED_ROUTE("разные маршруты"),
     VISIBLE("признаки VPN обнаружены"), NOT_SEEN("в измеренных проверках признаки не обнаружены")
 }
 internal data class ShieldAuditEntry(
@@ -66,7 +67,8 @@ internal object ShieldAuditPolicy {
     fun captureDns(value: DnsInspection, now: Long): ShieldAuditEntry {
         val routes = listOfNotNull(value.plain?.udp, value.plain?.tcp, value.encrypted?.udp, value.encrypted?.tcp)
         val finding = when {
-            routes.any { it == DnsAuditKind.DIRECT || it == DnsAuditKind.MIXED } -> AuditFinding.DIRECT_ROUTE
+            routes.any { it == DnsAuditKind.DIRECT } -> AuditFinding.DIRECT_ROUTE
+            routes.any { it == DnsAuditKind.MIXED } -> AuditFinding.MIXED_ROUTE
             routes.isEmpty() || routes.any { it == DnsAuditKind.UNKNOWN } -> AuditFinding.UNKNOWN
             else -> AuditFinding.CONFIG
         }
@@ -84,10 +86,10 @@ internal object ShieldAuditPolicy {
     }
 
     fun summary(entry: ShieldAuditEntry): String = when (entry.kind) {
-        ShieldAuditKind.FAMILY -> I18n.tr("IPv4: {0} · IPv6: {1}").replace("{0}", I18n.tr(entry.ipv4.label)).replace("{1}", I18n.tr(entry.ipv6.label))
-        ShieldAuditKind.NETWORK -> I18n.tr(entry.ports.label)
-        ShieldAuditKind.DIRECT -> I18n.tr(entry.finding.label)
-        ShieldAuditKind.DNS, ShieldAuditKind.TRACE -> I18n.tr(entry.finding.label)
+        ShieldAuditKind.FAMILY -> "IPv4: {0} · IPv6: {1}".replace("{0}", entry.ipv4.label).replace("{1}", entry.ipv6.label)
+        ShieldAuditKind.NETWORK -> entry.ports.label
+        ShieldAuditKind.DIRECT -> entry.finding.label
+        ShieldAuditKind.DNS, ShieldAuditKind.TRACE -> entry.finding.label
     }
 
     fun append(events: List<ShieldAuditEntry>, entry: ShieldAuditEntry): List<ShieldAuditEntry> =
