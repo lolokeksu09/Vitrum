@@ -216,6 +216,7 @@ object Shield {
 
     @Synchronized internal fun runNetOwned(owner: ProbeSession, compareDirectIp: Boolean, includeFamily: Boolean = false) {
         if (AppState.shieldBusy || !ShieldProbePolicy.active(owner) || (compareDirectIp && !owner.ready)) return
+        val historyTicket = ShieldAuditHistory.begin()
         AppState.shieldBusy = true
         AppState.shieldNet = null
         val allowed = { ShieldProbePolicy.active(owner) }
@@ -228,8 +229,8 @@ object Shield {
                     now = System::currentTimeMillis)
                 requireDiagnosticActive(allowed)
                 AppState.shieldNet = result
-                ShieldAuditHistory.record(ShieldAuditPolicy.captureNetwork(result, compareDirectIp))
-                if (includeFamily && owner.ready) FamilyHttpProbe.checkOwned(owner)
+                ShieldAuditHistory.record(historyTicket, ShieldAuditPolicy.captureNetwork(result, compareDirectIp))
+                if (includeFamily && owner.ready) FamilyHttpProbe.checkOwned(owner, historyTicket)
             } catch (_: java.util.concurrent.CancellationException) {
                 // A different session must not inherit the obsolete observation.
             } finally { AppState.shieldBusy = false }

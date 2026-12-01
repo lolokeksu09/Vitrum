@@ -119,15 +119,31 @@ internal object ShieldAuditPolicy {
     }
 }
 
-/** Process-only buffer; no file writes, networking, permission requests or telemetry. */
-internal object ShieldAuditHistory {
+/** Process-only buffer; a clear also invalidates all previously started history writers. */
+internal class ShieldAuditBuffer {
+    private var generation = 0L
     var entries by mutableStateOf<List<ShieldAuditEntry>>(emptyList())
         private set
 
-    @Synchronized fun record(proof: FamilyHttpSnapshot, network: ShieldNet?) {
-        entries = ShieldAuditPolicy.append(entries,
-            ShieldAuditPolicy.capture(proof, network, System.currentTimeMillis()))
+    @Synchronized fun begin(): Long = generation
+
+    @Synchronized fun record(ticket: Long, entry: ShieldAuditEntry): Boolean {
+        if (ticket != generation) return false
+        entries = ShieldAuditPolicy.append(entries, entry)
+        return true
     }
-    @Synchronized fun record(entry: ShieldAuditEntry) { entries = ShieldAuditPolicy.append(entries, entry) }
-    @Synchronized fun clear() { entries = emptyList() }
+
+    @Synchronized fun clear() {
+        generation++
+        entries = emptyList()
+    }
+}
+
+/** No file writes, networking, permission requests or telemetry. */
+internal object ShieldAuditHistory {
+    private val buffer = ShieldAuditBuffer()
+    val entries: List<ShieldAuditEntry> get() = buffer.entries
+    fun begin(): Long = buffer.begin()
+    fun record(ticket: Long, entry: ShieldAuditEntry): Boolean = buffer.record(ticket, entry)
+    fun clear() = buffer.clear()
 }

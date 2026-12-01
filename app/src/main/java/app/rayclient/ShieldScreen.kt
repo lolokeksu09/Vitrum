@@ -271,7 +271,7 @@ internal fun MainActivity.ShieldDialog() {
     if (confirmHistoryClear) {
         RayConfirmDialog(
             title = I18n.tr("Очистить историю диагностик?"),
-            message = I18n.tr("Будут удалены последние результаты проверок, хранящиеся только в памяти процесса. Настройки защиты и VPN не изменятся."),
+            message = I18n.tr("История будет очищена. Уже запущенные проверки не вернут удалённые записи. Настройки защиты и VPN не изменятся."),
             confirmLabel = I18n.tr("Очистить"),
             destructive = true,
             onConfirm = {

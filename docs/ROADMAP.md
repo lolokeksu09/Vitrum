@@ -239,3 +239,7 @@ Shield network diagnostics now carry the captured connection owner through the e
 ## Shield auxiliary evidence
 
 After #253 and #254 merged with identical tested trees, verified #254 JUnit artifact 15481787083 (SHA-256 2f91ee56eee716feef69750bc1794b5afed326dc581be55f5dce9f9df17a069f): 688 tests, 683 passed, 5 skipped, no failures/errors; all 35 Shield tests passed. Follow-up binds existing port ownership and root comparison observations to the exact source scan/trace using weak references, rejects stale scan and connection generation, and checks current ownership before each existing root read. No new root capability, command, network target, persistence or routing change. Four regression cases authored; local red/green execution not available; exact-head CI and device acceptance pending.
+
+## Shield history clear boundary
+
+After #255 merged with identical tested tree (`e60a9dbb4e1336b2e3df7d6be5cb1d9b1ff78eee`), verified JUnit artifact 15484855105: 692 tests, 687 passed, five skipped, no failures/errors; all 39 Shield tests passed. Follow-up makes history clear invalidate all earlier history writers, including chained IPv4/IPv6 results, without canceling the diagnostics themselves or discarding live results. The existing 12-result process-only limit is unchanged. Three regression cases authored; local red/green execution not available; exact-head CI and device acceptance pending.
