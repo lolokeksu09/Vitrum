@@ -23,6 +23,9 @@ data class EvidenceSnapshot(
 object EvidencePolicy {
     private const val MAX_AGE_MS = 60_000L
 
+    internal fun shouldClear(proof: EvidenceSnapshot?, invalidatedTo: Long, current: Long): Boolean =
+        proof != null && invalidatedTo == current && proof.token != current
+
     /** Reject stale probes after any change of server, session, network or service generation. */
     fun isCurrent(
         proof: EvidenceSnapshot?,
@@ -44,6 +47,7 @@ object EvidencePolicy {
  */
 object ConnectionEvidence {
     private val generation = EvidenceGeneration()
+    private val requests = ManualProofOwnership(generation)
     private val main = Handler(Looper.getMainLooper())
 
     var snapshot by mutableStateOf<EvidenceSnapshot?>(null)
@@ -56,35 +60,49 @@ object ConnectionEvidence {
     fun invalidate() {
         val next = generation.advance()
         main.post {
-            if (generation.token == next) snapshot = null
+            if (EvidencePolicy.shouldClear(snapshot, next, generation.token)) snapshot = null
         }
     }
 
     fun check() {
+        val token = generation.token
         val session = RayVpnService.since
         val server = AppState.selectedId
         val path = Pinger.probePath
-        if (!RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked ||
-            session <= 0L || path.isBlank()) return
-        if (EvidencePolicy.isCurrent(snapshot, true, session, server, generation.token,
+        fun usable(): Boolean = RayVpnService.connected && !RayVpnService.busy &&
+            !RayVpnService.blocked && !RayVpnService.switching &&
+            RayVpnService.since == session && AppState.selectedId == server && Pinger.probePath == path &&
+            !AppState.frozen && !Demo.active && session > 0L && path.isNotBlank()
+
+        if (!usable()) return
+        if (EvidencePolicy.isCurrent(snapshot, true, session, server, token,
                 System.currentTimeMillis()) && snapshot?.outcome == ProbeOutcome.CHECKING) return
 
-        val id = generation.advance()
-        snapshot = EvidenceSnapshot(ProbeOutcome.CHECKING, -1, System.currentTimeMillis(), server, session, id)
-        Thread({
-            val result = runCatching {
-                HeadProbe.head("http://cp.cloudflare.com/generate_204", Pinger.connector(path), 5000, false)
-            }.getOrNull()
+        val request = requests.begin(token) ?: return
+        if (!usable() || !requests.isCurrent(request)) return
+        snapshot = EvidenceSnapshot(ProbeOutcome.CHECKING, -1, System.currentTimeMillis(), server, session, token)
+        fun finish(result: HeadResult?) {
+            if (!requests.isCurrent(request)) return
+            if (!usable()) {
+                // Do not leave a current request stuck in CHECKING after an interrupted transition.
+                if (snapshot?.token == token && snapshot?.outcome == ProbeOutcome.CHECKING) snapshot = null
+                return
+            }
             val outcome = if (result != null && result.ms >= 0) ProbeOutcome.REACHABLE
                           else ProbeOutcome.NO_REPLY
-            main.post {
-                if (generation.token == id && RayVpnService.connected &&
-                    RayVpnService.since == session && AppState.selectedId == server &&
-                    Pinger.probePath == path) {
-                    snapshot = EvidenceSnapshot(outcome, result?.ms ?: -1,
-                        System.currentTimeMillis(), server, session, id, ProbeSymptom.from(result))
-                }
-            }
-        }, "VitrumManualProof").start()
+            snapshot = EvidenceSnapshot(outcome, result?.ms ?: -1,
+                System.currentTimeMillis(), server, session, token, ProbeSymptom.from(result))
+        }
+        try {
+            Thread({
+                val result = runCatching {
+                    HeadProbe.head("http://cp.cloudflare.com/generate_204", Pinger.connector(path), 5000, false,
+                        allowed = { requests.isCurrent(request) })
+                }.getOrNull()
+                main.post { finish(result) }
+            }, "VitrumManualProof").start()
+        } catch (_: Exception) {
+            finish(null)
+        }
     }
 }
