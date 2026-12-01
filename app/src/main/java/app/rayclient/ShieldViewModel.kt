@@ -19,10 +19,10 @@ import kotlinx.coroutines.launch
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 internal class ShieldViewModel(private val repository: ShieldRepository) : ViewModel() {
-    val state = flow {
+    val state = ConnectionEvidence.observe { flow {
         emit(Unit)
         while (true) { delay(10_000); emit(Unit) }
-    }.flatMapLatest { snapshotFlow { repository.current() } }
+    }.flatMapLatest { snapshotFlow { repository.current() } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
     private val inspection = MutableStateFlow<OwnedDnsInspection?>(null)
     // Only observe system/settings keys while there is an inspection to validate.
@@ -40,7 +40,7 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
     private var dnsJob: Job? = null
     private var dnsRequest = 0L
     fun inspectDns() {
-        if (dnsJob?.isActive == true) return
+        if (dnsJob?.isActive == true || AppState.frozen || Demo.active) return
         val request = ++dnsRequest
         val key = repository.dnsKey()
         dnsRunning.value = true
@@ -48,7 +48,10 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
         dnsJob = viewModelScope.launch {
             try {
                 val value = repository.inspectDns()
-                if (request == dnsRequest && key == repository.dnsKey()) inspection.value = OwnedDnsInspection(value, key)
+                if (request == dnsRequest && key == repository.dnsKey() && !AppState.frozen && !Demo.active) {
+                    inspection.value = OwnedDnsInspection(value, key)
+                    ShieldAuditHistory.record(ShieldAuditPolicy.captureDns(value, System.currentTimeMillis()))
+                }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (request == dnsRequest) inspection.value = null }
             finally { if (request == dnsRequest) dnsRunning.value = false }

@@ -144,8 +144,15 @@ object VpnTraces {
         if (!RayVpnService.connected) { AppState.message = "Сначала подключитесь к серверу: без VPN проверять нечего."; return }
         AppState.traceBusy = true
         val app = ctx.applicationContext; val session = RayVpnService.since
+        val token = ConnectionEvidence.token
         Thread {
-            try { AppState.traceResult = TraceResult(evaluate(probe(app)), System.currentTimeMillis(), session) }
+            try {
+                val result = TraceResult(evaluate(probe(app)), System.currentTimeMillis(), session)
+                if (RayVpnService.connected && RayVpnService.since == session && ConnectionEvidence.token == token) {
+                    AppState.traceResult = result
+                    ShieldAuditHistory.record(ShieldAuditPolicy.captureTrace(result))
+                }
+            }
             finally { AppState.traceBusy = false }
         }.start()
     }
