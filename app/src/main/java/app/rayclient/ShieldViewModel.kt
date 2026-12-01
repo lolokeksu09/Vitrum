@@ -41,6 +41,7 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
     private var dnsRequest = 0L
     fun inspectDns() {
         if (dnsJob?.isActive == true || AppState.frozen || Demo.active) return
+        val historyTicket = ShieldAuditHistory.begin()
         val request = ++dnsRequest
         val key = repository.dnsKey()
         dnsRunning.value = true
@@ -50,7 +51,7 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
                 val value = repository.inspectDns()
                 if (request == dnsRequest && key == repository.dnsKey() && !AppState.frozen && !Demo.active) {
                     inspection.value = OwnedDnsInspection(value, key)
-                    ShieldAuditHistory.record(ShieldAuditPolicy.captureDns(value, System.currentTimeMillis()))
+                    ShieldAuditHistory.record(historyTicket, ShieldAuditPolicy.captureDns(value, System.currentTimeMillis()))
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (request == dnsRequest) inspection.value = null }
