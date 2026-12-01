@@ -243,3 +243,7 @@ After #253 and #254 merged with identical tested trees, verified #254 JUnit arti
 ## Shield history clear boundary
 
 After #255 merged with identical tested tree (`e60a9dbb4e1336b2e3df7d6be5cb1d9b1ff78eee`), verified JUnit artifact 15484855105: 692 tests, 687 passed, five skipped, no failures/errors; all 39 Shield tests passed. Follow-up makes history clear invalidate all earlier history writers, including chained IPv4/IPv6 results, without canceling the diagnostics themselves or discarding live results. The existing 12-result process-only limit is unchanged. Three regression cases authored; local red/green execution not available; exact-head CI and device acceptance pending.
+
+## 2.1.12 release gate
+
+See [integration scope and acceptance](releases/v2.1.12.md). Require #256 complete CI and integrated candidate gates before merge; verify official author-signed APK and physical upgrade. No stable promotion.
