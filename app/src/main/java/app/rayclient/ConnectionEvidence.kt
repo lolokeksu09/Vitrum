@@ -5,7 +5,7 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.Flow
 
 /** A manual HTTP response over the Xray Unix socket. NOT DNS/IPv6/leak validation. */
 enum class ProbeOutcome { CHECKING, REACHABLE, NO_REPLY }
@@ -43,18 +43,20 @@ object EvidencePolicy {
  * The only outbound request goes via the existing Xray Unix-socket connector.
  */
 object ConnectionEvidence {
-    private val generation = AtomicLong()
+    private val generation = EvidenceGeneration()
     private val main = Handler(Looper.getMainLooper())
 
     var snapshot by mutableStateOf<EvidenceSnapshot?>(null)
         private set
 
-    val token: Long get() = generation.get()
+    val token: Long get() = generation.token
+
+    internal fun <T> observe(snapshots: () -> Flow<T>): Flow<T> = generation.observe(snapshots)
 
     fun invalidate() {
-        val next = generation.incrementAndGet()
+        val next = generation.advance()
         main.post {
-            if (generation.get() == next) snapshot = null
+            if (generation.token == next) snapshot = null
         }
     }
 
@@ -64,10 +66,10 @@ object ConnectionEvidence {
         val path = Pinger.probePath
         if (!RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked ||
             session <= 0L || path.isBlank()) return
-        if (EvidencePolicy.isCurrent(snapshot, true, session, server, generation.get(),
+        if (EvidencePolicy.isCurrent(snapshot, true, session, server, generation.token,
                 System.currentTimeMillis()) && snapshot?.outcome == ProbeOutcome.CHECKING) return
 
-        val id = generation.incrementAndGet()
+        val id = generation.advance()
         snapshot = EvidenceSnapshot(ProbeOutcome.CHECKING, -1, System.currentTimeMillis(), server, session, id)
         Thread({
             val result = runCatching {
@@ -76,7 +78,7 @@ object ConnectionEvidence {
             val outcome = if (result != null && result.ms >= 0) ProbeOutcome.REACHABLE
                           else ProbeOutcome.NO_REPLY
             main.post {
-                if (generation.get() == id && RayVpnService.connected &&
+                if (generation.token == id && RayVpnService.connected &&
                     RayVpnService.since == session && AppState.selectedId == server &&
                     Pinger.probePath == path) {
                     snapshot = EvidenceSnapshot(outcome, result?.ms ?: -1,
