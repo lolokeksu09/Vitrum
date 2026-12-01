@@ -23,6 +23,8 @@ internal fun MainActivity.SettingsDiagnostics() {
     val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
     val probeTasks by diagnostic.probeTasks.collectAsStateWithLifecycle()
     val speedBusy by diagnostic.speedBusy.collectAsStateWithLifecycle()
+    val speedCancelling by diagnostic.speedCancelling.collectAsStateWithLifecycle()
+    val diagnosticCancelling by diagnostic.diagnosticCancelling.collectAsStateWithLifecycle()
     var directCheck by remember { mutableStateOf<DiagnosticKind?>(null) }
     var showLog by remember { mutableStateOf(false) }
     var confirmLogClear by remember { mutableStateOf(false) }
@@ -33,6 +35,9 @@ internal fun MainActivity.SettingsDiagnostics() {
             OutlinedTextField(ui.speedUrl, { model.setSpeedUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
             val can = diagnostics.session.ready && !speedBusy
             FilledTonalButton({ diagnostic.measureSpeed(ui.speedUrl) }, enabled = can, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (speedBusy) I18n.tr("Измеряю…") else I18n.tr("Измерить скорость через VPN")) }
+            if (speedBusy) TextButton(diagnostic::cancelSpeed, enabled = !speedCancelling, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(I18n.tr(if (speedCancelling) "Останавливаю замер…" else "Отмена"))
+            }
             if (!ui.connected) Text(I18n.tr("Подключитесь к серверу, чтобы измерить."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             diagnostics.speed?.let { r ->
                 if (r.ok) {
@@ -99,6 +104,9 @@ internal fun MainActivity.SettingsDiagnostics() {
                 Modifier.padding(top = 8.dp).heightIn(min = 48.dp), enabled = !diagnostics.diagnosticBusy) { Text(I18n.tr("Проверка портов и IP")) }
             TextButton({ directCheck = DiagnosticKind.ALL_PORTS },
                 enabled = !diagnostics.diagnosticBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Полное сканирование портов (до минуты)")) }
+            if (diagnostics.diagnosticBusy) TextButton(diagnostic::dismissReport, enabled = !diagnosticCancelling, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(I18n.tr(if (diagnosticCancelling) "Останавливаю замер…" else "Отмена"))
+            }
             TextButton({ showLog = !showLog }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(if (showLog) I18n.tr("Скрыть лог Xray") else I18n.tr("Показать лог Xray")) }
             if (showLog) Text(diagnostics.logTail.ifBlank { I18n.tr("Пока пусто") }, style = MaterialTheme.typography.bodySmall)
         }
