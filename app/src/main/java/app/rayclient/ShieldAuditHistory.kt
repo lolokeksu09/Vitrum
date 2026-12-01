@@ -69,7 +69,7 @@ internal object ShieldAuditPolicy {
         return when {
             routes.any { it == DnsAuditKind.DIRECT } -> AuditFinding.DIRECT_ROUTE
             routes.any { it == DnsAuditKind.MIXED } -> AuditFinding.MIXED_ROUTE
-            routes.isEmpty() || routes.any { it == DnsAuditKind.UNKNOWN } -> AuditFinding.UNKNOWN
+            value.plain == null || value.encrypted == null || routes.any { it == DnsAuditKind.UNKNOWN } -> AuditFinding.UNKNOWN
             else -> AuditFinding.CONFIG
         }
     }

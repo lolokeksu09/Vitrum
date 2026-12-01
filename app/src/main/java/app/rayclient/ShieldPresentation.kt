@@ -12,10 +12,18 @@ internal enum class ShieldCategory(val title: String) {
 internal object ShieldPresentation {
     fun category(key: String): ShieldCategory = when (key) {
         "ip", "ipv6", "direct" -> ShieldCategory.IP
-        "doh" -> ShieldCategory.DNS
+        "doh", "dnsAudit" -> ShieldCategory.DNS
         "ports", "build", "signature", "installer", "clock", "othervpn", "vpnapps" -> ShieldCategory.DEVICE
         "battery" -> ShieldCategory.BACKGROUND
         else -> ShieldCategory.CONNECTION
+    }
+
+    // UI-only observation, never part of the numeric score or automated settings actions.
+    fun overviewChecks(checks: List<Check>, dns: DnsInspection?): List<Check> {
+        val finding = dns?.let(ShieldAuditPolicy::dnsFinding)
+        val warning = finding == AuditFinding.DIRECT_ROUTE || finding == AuditFinding.MIXED_ROUTE
+        return checks + Check("DNS", if (warning) St.WARN else St.UNKNOWN,
+            if (warning) finding!!.label else "Утечки не проверены", 0, key = "dnsAudit")
     }
 
     fun attention(checks: List<Check>): List<Check> =
@@ -38,6 +46,7 @@ internal object ShieldPresentation {
     }
 
     fun advice(check: Check): String = when (check.key) {
+        "dnsAudit" -> check.detail
         "alwayson" -> "Проверьте постоянный VPN и блокировку соединений без VPN."
         "battery" -> "Система может закрывать VPN в фоне."
         "ports" -> "Открытые порты сами по себе не доказывают утечку."
