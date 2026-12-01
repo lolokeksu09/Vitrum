@@ -2,6 +2,8 @@
 
 ## Unreleased — Shield evidence consistency
 
+- Shield network diagnostics now carry the captured connection owner through the existing port scan, direct-IP fallback, VPN-IP fallback and chained family probes. A direct-IP confirmation applies only to the session captured when the dialog opened; changed session, frozen/demo or switching state prevents obsolete work. Existing consent and targets unchanged. Cancellation is cooperative; already-started socket operations may drain. Four regression cases authored; local red/green execution not available. Exact-head CI and device acceptance pending.
+
 - Include current DNS configuration warnings and untested leak status in overview without changing the weighted score or network behavior.
 - Incomplete DNS configuration analysis stays unknown unless a direct or mixed route is found.
 

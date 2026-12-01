@@ -37,7 +37,7 @@ internal fun MainActivity.ShieldDialog() {
     var expandedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Act?>(null) }
     var strengthen by remember { mutableStateOf<List<Act>?>(null) }
-    var confirmDirect by remember { mutableStateOf(false) }
+    var confirmDirect by remember { mutableStateOf<ProbeSession?>(null) }
     var confirmHistoryClear by remember { mutableStateOf(false) }
     val familyProof = ui.family
     val dnsRouteSnapshot = dns?.plain
@@ -97,7 +97,7 @@ internal fun MainActivity.ShieldDialog() {
                                             ShieldCategory.CONNECTION, ShieldCategory.BACKGROUND -> Unit
                                             ShieldCategory.IP -> {
                                                 if (ui.ready) {
-                                                    TextButton({ confirmDirect = true }, enabled = !ui.busy && familyProof?.running != true,
+                                                    TextButton({ confirmDirect = ShieldProbePolicy.current() }, enabled = !ui.busy && familyProof?.running != true,
                                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                                         Text(I18n.tr("Отдельно сравнить IP вне VPN"))
                                                     }
@@ -281,13 +281,13 @@ internal fun MainActivity.ShieldDialog() {
             onDismiss = { confirmHistoryClear = false }
         )
     }
-    if (confirmDirect) {
+    confirmDirect?.let { owner ->
         RayConfirmDialog(
             title = I18n.tr("Сравнить IP вне VPN?"),
             message = I18n.tr("VITRUM выполнит HTTPS-запрос к внешней службе из собственного процесса, исключённого из Android VPN. Служба увидит ваш прямой IP. Затем приложение сравнит его с IP через Xray. Равенство или различие адресов не доказывает отсутствие утечек других приложений."),
             confirmLabel = I18n.tr("Запросить прямой IP"),
-            onConfirm = { model.compareDirect(); confirmDirect = false },
-            onDismiss = { confirmDirect = false }
+            onConfirm = { model.compareDirect(owner); confirmDirect = null },
+            onDismiss = { confirmDirect = null }
         )
     }
     confirm?.let { a ->

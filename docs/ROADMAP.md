@@ -231,3 +231,7 @@ Shield action center integrated via #251. See [verified integration and candidat
 ## Shield follow-up
 
 2.1.11 signed and published; physical acceptance remains open. Align overview and DNS warning projection and reject partial configuration as completed evidence. See HANDOFF; verify exact-head CI before merge.
+
+## Shield diagnostic ownership
+
+Shield network diagnostics now carry the captured connection owner through the existing port scan, direct-IP fallback, VPN-IP fallback and chained family probes. A direct-IP confirmation applies only to the session captured when the dialog opened; changed session, frozen/demo or switching state prevents obsolete work. Existing consent and targets unchanged. Cancellation is cooperative; already-started socket operations may drain. Four regression cases authored; local red/green execution not available. Exact-head CI and device acceptance pending.

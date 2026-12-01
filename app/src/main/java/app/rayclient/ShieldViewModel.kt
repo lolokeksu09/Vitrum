@@ -66,6 +66,7 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
     fun full() = repository.full()
     fun family() = repository.family()
     fun compareDirect() = repository.compareDirect()
+    fun compareDirect(owner: ProbeSession) = repository.compareDirect(owner)
     fun clearHistory() = repository.clearHistory()
     fun owners() = repository.owners()
     fun traces() = repository.traces()

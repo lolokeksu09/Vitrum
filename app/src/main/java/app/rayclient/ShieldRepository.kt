@@ -30,6 +30,7 @@ internal interface ShieldRepository {
     fun full()
     fun family()
     fun compareDirect()
+    fun compareDirect(owner: ProbeSession) { if (ShieldProbePolicy.active(owner)) compareDirect() }
     fun clearHistory()
     fun owners()
     fun traces()
@@ -71,6 +72,7 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
     override fun full() { if (!AppState.frozen && !Demo.active && !AppState.shieldBusy) Shield.runFull() }
     override fun family() { if (!AppState.frozen && !Demo.active) FamilyHttpProbe.check() }
     override fun compareDirect() { if (!AppState.frozen && !Demo.active) Shield.runNet(compareDirectIp = true) }
+    override fun compareDirect(owner: ProbeSession) = Shield.runNetOwned(owner, compareDirectIp = true)
     override fun clearHistory() = ShieldAuditHistory.clear()
     override fun owners() { if (!AppState.frozen && !Demo.active && AppState.rootOn && !AppState.ownersBusy) PortOwners.run(app) }
     override fun traces() { if (!AppState.frozen && !Demo.active && !AppState.traceBusy) VpnTraces.run(app) }
