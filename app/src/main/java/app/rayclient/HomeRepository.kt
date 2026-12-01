@@ -91,7 +91,7 @@ internal object LegacyHomeRepository : HomeRepository {
     private fun connection() = HomeConnection(RayVpnService.connected, RayVpnService.busy,
         RayVpnService.blocked, RayVpnService.switching, AppState.quickBusy, RayVpnService.since,
         AppState.selectedId, ConnectionEvidence.token, Pinger.probePath)
-    override val snapshots = snapshotFlow { current() }
+    override val snapshots = ConnectionEvidence.observe { snapshotFlow { current() } }
     override fun current(): HomeSource {
         val link = connection()
         val selected = AppState.servers.firstOrNull { it.id == link.selectedId }
