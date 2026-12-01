@@ -63,7 +63,14 @@ object Health {
     }
 
     /** В истории вместо ссылки хранится её хэш: ключи серверов не лежат на диске в открытом виде. */
-    private fun k(link: String) = MessageDigest.getInstance("SHA-256").digest(link.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+    private fun k(link: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(link.toByteArray())
+        val hex = "0123456789abcdef"
+        return String(CharArray(16) { i ->
+            val byte = digest[i / 2].toInt() and 0xff
+            hex[if (i % 2 == 0) byte ushr 4 else byte and 15]
+        })
+    }
     @Volatile var onChange: (() -> Unit)? = null
 
     @Synchronized fun add(link: String, ok: Boolean, ms: Int, now: Long = System.currentTimeMillis(),
@@ -101,12 +108,35 @@ object Health {
     }
 
     /** Рейтинг 0..1: 70% доля успешных замеров за сутки (нужно хотя бы 3), 30% задержка. Нет данных — нейтральные 0.5. */
-    fun rank(link: String, pingNow: Int? = null, now: Long = System.currentTimeMillis()): Double =
-        rankFromStats(stats(link, now), pingNow)
+    @Synchronized fun rank(link: String, pingNow: Int? = null, now: Long = System.currentTimeMillis()): Double {
+        val ping = pingNow?.takeIf { it > 0 }
+        val samples = map[k(link)] ?: return rankFromValues(0.5, ping)
+        // The ranking path needs neither timeline dots nor per-method summaries.
+        // When an actual positive ping exists, the historical median is unused.
+        val times = if (ping == null) IntArray(samples.size) else null
+        var count = 0
+        var good = 0
+        for (sample in samples) {
+            if (now - sample.t > DAY_MS) continue
+            count++
+            if (sample.ok) {
+                times?.set(good, sample.ms)
+                good++
+            }
+        }
+        val uptime = if (count >= 3) good.toDouble() / count else 0.5
+        val latency = ping ?: if (times != null && good > 0) {
+            java.util.Arrays.sort(times, 0, good)
+            times[good / 2].takeIf { it > 0 }
+        } else null
+        return rankFromValues(uptime, latency)
+    }
 
-    internal fun rankFromStats(st: Stat?, pingNow: Int?): Double {
-        val up = st?.takeIf { it.n >= 3 }?.uptime ?: 0.5
-        val ms = pingNow?.takeIf { it > 0 } ?: st?.medianMs?.takeIf { it > 0 }
+    internal fun rankFromStats(st: Stat?, pingNow: Int?): Double =
+        rankFromValues(st?.takeIf { it.n >= 3 }?.uptime ?: 0.5,
+            pingNow?.takeIf { it > 0 } ?: st?.medianMs?.takeIf { it > 0 })
+
+    private fun rankFromValues(up: Double, ms: Int?): Double {
         val lat = if (ms == null) 0.5 else (1.0 - (ms - 50) / 450.0).coerceIn(0.0, 1.0)
         return 0.7 * up + 0.3 * lat
     }
