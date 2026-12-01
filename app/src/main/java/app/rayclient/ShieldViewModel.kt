@@ -9,7 +9,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -23,13 +25,16 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
     }.flatMapLatest { snapshotFlow { repository.current() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
     private val inspection = MutableStateFlow<OwnedDnsInspection?>(null)
-    // Poll non-Compose Android network state as well as observing Compose settings.
-    private val dnsKeys = flow {
-        emit(Unit)
-        while (true) { delay(10_000); emit(Unit) }
-    }.flatMapLatest { snapshotFlow { repository.dnsKey() } }
-    val dns = combine(inspection, dnsKeys) { value, key -> value?.current(key) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), null)
+    // Only observe system/settings keys while there is an inspection to validate.
+    // Session invalidation is immediate; system-only changes retain the existing poll interval.
+    val dns = inspection.observeOwnedDns {
+        ConnectionEvidence.observe {
+            flow {
+                emit(Unit)
+                while (true) { delay(10_000); emit(Unit) }
+            }.flatMapLatest { snapshotFlow { repository.dnsKey() } }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), null)
     private val dnsRunning = MutableStateFlow(false)
     val dnsBusy = dnsRunning.asStateFlow()
     private var dnsJob: Job? = null
@@ -64,3 +69,11 @@ internal class ShieldViewModel(private val repository: ShieldRepository) : ViewM
     fun truth() = repository.truth()
     fun strengthen(acts: List<Act>) = repository.strengthen(acts)
 }
+
+/** The key producer has no collector until a user-requested inspection exists. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal fun Flow<OwnedDnsInspection?>.observeOwnedDns(keys: () -> Flow<DnsInspectionKey>): Flow<DnsInspection?> =
+    flatMapLatest { owned ->
+        if (owned == null) flowOf(null)
+        else keys().map { key -> owned.current(key) }
+    }
