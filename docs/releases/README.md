@@ -2,7 +2,7 @@
 
 Public releases are listed in root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
 
-- [Vitrum 2.1.10 testing candidate](v2.1.10.md) — not published; candidate CI pending.
+- [Vitrum 2.1.10 signed testing pre-release](v2.1.10.md) — published, physical acceptance pending.
 - [Vitrum 2.1.9 Intelligence signed testing pre-release](v2.1.9.md) — published, physical acceptance pending.
 - Public stable releases retained: `v1.0.0`, `lite-v1.0.0`, `v2.0.0`, `v2.1.1`.
 - [Vitrum 2.1.8 signed testing pre-release](v2.1.8.md) — [published APK](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.8), positive maintainer device feedback; full matrix pending.
