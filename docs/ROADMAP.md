@@ -195,3 +195,7 @@ See [VITRUM-INTELLIGENCE.md](VITRUM-INTELLIGENCE.md). I1 Smart Connect extends t
 - Intelligence I4: bounded opt-in background monitor adaptation; I5: current-session local HTTP findings; I6: contextual recommendations and explicit navigation/recheck. #239–241 integrated; I5/I6 require successful exact-head checks and physical acceptance before release qualification. See VITRUM-INTELLIGENCE.md.
 
 - I5/I6 merged after exact-head checks. [2.1.9 candidate](releases/v2.1.9.md) adds integrated expiry and UI cleanup; release qualification pending.
+
+## Post-2.1.9 lifecycle hardening
+
+Post-2.1.9 evidence lifecycle: a single atomic StateFlow generation owner now invalidates Home and Game snapshots even without another Compose state mutation. Smart Gaming sharing drops cached recommendations when observation stops; Home evaluates freshness using current time at publication and hides evidence in blocked/busy/switching/missing-socket states. Six additional JVM regression cases authored. No changes to probe requests, connection switching, native code, persisted data, or published artifacts. CI pending.

@@ -105,4 +105,15 @@ class HomeMvvmPolicyTest {
         assertNull(HomeUiState(source(active.copy(switching = true)), 3000, false).elapsedSeconds)
         assertFalse(HomeUiState(source(active.copy(evidenceToken = 2), proof = proof), 3000, false).proofFresh)
     }
+    @Test fun evidenceIsHiddenDuringBlockedBusyAndMissingSocketStates() {
+        val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
+        val ui = HomeUiState(source(active, proof = proof), 3000, false)
+        assertTrue(ui.proofFresh)
+        for (c in listOf(active.copy(blocked = true), active.copy(busy = true),
+            active.copy(switching = true), active.copy(socketPath = ""))) {
+            val invalid = ui.copy(source = source(c, proof = proof))
+            assertFalse(invalid.proofFresh)
+            assertEquals(HomeEvidence(null, false, null), invalid.evidence)
+        }
+    }
 }

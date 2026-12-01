@@ -1,10 +1,10 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.9 — unreleased testing candidate
+## Vitrum 2.1.9 — signed testing pre-release
 
 - Add local Smart Connect, Smart Failover advisory, Smart Gaming, Adaptive Monitoring, Connection Intelligence and Smart Recommendations.
 - Expire gaming recommendations on screen without extra probes; retain historical results. Consolidate Home diagnostics and recommendations into one panel.
-- Preserve existing VPN behavior, signer, package and Rust/Xray runtime; no telemetry or new endpoints. Candidate verification and physical acceptance remain pending. See [2.1.9 candidate](docs/releases/v2.1.9.md).
+- Preserve existing VPN behavior, signer, package and Rust/Xray runtime; no telemetry or new endpoints. Candidate CI and signed publication passed; physical acceptance remains pending. See [2.1.9 release](docs/releases/v2.1.9.md).
 
 ## Vitrum 2.1.8 — signed testing pre-release
 

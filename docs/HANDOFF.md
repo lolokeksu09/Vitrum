@@ -1,12 +1,13 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-11-30.  
+Last synchronized: 2026-12-01.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate official, author-signed **Vitrum 2.1.2 pre-release** (versionCode 287) was published on 2026-11-12 from source commit `729f27e26dc0773e358969cc53a219aee1a0a8d8`. It includes subscription error redaction merged after 2.1.1. The certificate matched the existing maintainer certificate in CI; full physical-device VPN, network/leak and data-preservation acceptance is not verified for 2.1.2.
 
 ## Public releases
 
-- Latest signed testing pre-release: [Vitrum 2.1.8](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.8), versionCode 293, source `8416dc541c8b42351a867694849afc41a449dc1c`, release run [46502467977](https://github.com/lolokeksu09/Vitrum/actions/runs/46502467977) PASS, APK SHA-256 `d0556f6161923f8a4a00a1b53c7346f4f2a03b1a3d9a2abfb304d4954c83f2a5`. Maintainer reports successful physical-device operation on 2026-11-30; detailed scenario evidence pending.
+- Latest signed testing pre-release: [Vitrum 2.1.9](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.9), versionCode 294, source `cfb7f21ea562b060315319d7641f9bd10c02ec86`, release CI 46586283143 PASS, SHA-256 `b92529b2ac5e8a9f3a0962f6fe76fa6512c42828df43d0d0816710ef71979ffa`. Physical acceptance pending.
+- Previous signed testing pre-release: [Vitrum 2.1.8](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.8), versionCode 293, source `8416dc541c8b42351a867694849afc41a449dc1c`, release run [46502467977](https://github.com/lolokeksu09/Vitrum/actions/runs/46502467977) PASS, APK SHA-256 `d0556f6161923f8a4a00a1b53c7346f4f2a03b1a3d9a2abfb304d4954c83f2a5`. Maintainer reports successful physical-device operation on 2026-11-30; detailed scenario evidence pending.
 - Previous signed testing pre-release: [Vitrum 2.1.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7), versionCode 292. Stable stays 2.1.1.
 
 - [Vitrum 2.1.5 signed pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.5) — versionCode 290; source `d805e9cd5745534ce173dccecec9549f76477359`; APK SHA-256 `533f2acb0422a578462e3ae84c56625be6955c17747329b0712573ac9f79f71e`; official build 46393234929 PASS and published. Physical acceptance pending. Stable remains 2.1.1.
@@ -154,3 +155,9 @@ PRs #234–236 merged after exact-head checks. #236 candidate head `24a9305a7223
 - Intelligence #239, #240 and #241 merged after both exact-head workflows passed; compare results show no file differences from tested revisions. Merge commits: `fe59e39da2af030a727387a7ebe1845298649dc3`, `81e9c60781d452c8eb85bdd1064dc0cd8eb4ae3e`, `402aac6f1b899742d555bf62d43b4e28c957e66e`. I5 #242 submitted; I6 recommendations stacked on its exact head. Signed 2.1.8 unchanged. Integration and physical device acceptance remain open.
 
 - #242 and #243 merged as `e39394910d3fd42cbe88a3c86e1287b367018df2` and `a6a41e0bb7bf9f3ba34345ca87d5afe4cac947e2` after both checks passed; merge trees match tested heads. JUnit XML from 46514637759: 646 passed, 5 skipped, 0 failed/errors; all 40 Intelligence cases passed. 2.1.9 candidate (294) adds gaming visible expiry, unified Home diagnostics and integration tests. See [candidate gates](releases/v2.1.9.md). Signed 2.1.8 and stable 2.1.1 unchanged; no physical acceptance or new APK yet.
+
+## Post-2.1.9 checkpoint
+
+Published signed testing pre-release on 2026-12-01; [official APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.9/Vitrum-2.1.9.apk), source `cfb7f21ea562b060315319d7641f9bd10c02ec86`, [release run 46586283143](https://github.com/lolokeksu09/Vitrum/actions/runs/46586283143) PASS. APK SHA-256 `b92529b2ac5e8a9f3a0962f6fe76fa6512c42828df43d0d0816710ef71979ffa`, 22708832 bytes; GitHub asset digest matches release notes. Existing author certificate verified by CI. Stable stays 2.1.1; physical acceptance pending.
+
+Post-2.1.9 evidence lifecycle: a single atomic StateFlow generation owner now invalidates Home and Game snapshots even without another Compose state mutation. Smart Gaming sharing drops cached recommendations when observation stops; Home evaluates freshness using current time at publication and hides evidence in blocked/busy/switching/missing-socket states. Six additional JVM regression cases authored. No changes to probe requests, connection switching, native code, persisted data, or published artifacts. CI pending.

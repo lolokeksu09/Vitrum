@@ -74,7 +74,7 @@ internal data class HomeUiState(val source: HomeSource, val now: Long, val ipBus
     val error get() = source.status.startsWith("Ошибка")
     val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,
         connection.blocked, error, connection.selecting, connection.switching)
-    val proofFresh get() = EvidencePolicy.isCurrent(source.proof, connection.connected,
+    val proofFresh get() = EvidencePolicy.isCurrent(source.proof, connection.canProbe,
         connection.since, connection.selectedId, connection.evidenceToken, now)
     val elapsedSeconds: Long? get() =
         if (connection.connected && !connection.switching && connection.since > 0 && now >= connection.since)
@@ -97,7 +97,8 @@ internal class HomeViewModel(
                 while (active) { delay(1000); emit(now()) }
             }
         }
-    val state = combine(source, clock, ipBusy, ::HomeUiState)
+    // The timer triggers updates; sample current time for newly published evidence as well.
+    val state = combine(source, clock, ipBusy) { snapshot, _, busy -> HomeUiState(snapshot, now(), busy) }
         .stateIn(scope, SharingStarted.WhileSubscribed(0), HomeUiState(repository.current(), now(), false))
     private val pending = MutableStateFlow<QuickStart?>(null)
     val pendingConnect = pending.asStateFlow()
