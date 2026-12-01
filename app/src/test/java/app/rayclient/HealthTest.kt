@@ -106,4 +106,39 @@ class HealthTest {
         for (i in 0 until 400) Health.add("Y", true, 10, now - 400 + i)   // кольцевой буфер ограничен
         assertTrue(Health.count() <= 4 + 200)
     }
+    @Test fun rankOnlyPathMatchesFullSummaryAcrossWindowBoundaries() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            for (n in 0..12) {
+                val link = "synthetic-$n"
+                repeat(n) { i ->
+                    Health.add(link, i % 4 != 0, (i * 37) % 700,
+                        now - (n - i) * 3 * H, HealthMethod.HEAD)
+                }
+                for (time in listOf(now - H, now, now + 24 * H + 1)) {
+                    for (ping in listOf(null, -1, 0, 20, 500, 1000)) {
+                        assertEquals(Health.rankFromStats(Health.stats(link, time), ping),
+                            Health.rank(link, ping, time), 1e-12)
+                    }
+                }
+            }
+        } finally { Health.clear() }
+    }
+
+    @Test fun directHexEncodingPreservesPersistedHealthKey() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            val link = "synthetic://тест"
+            val expected = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(link.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+            Health.add(link, true, 80, now)
+            val json = Health.toJson()
+            assertTrue(org.json.JSONObject(json).has(expected))
+            Health.clear()
+            Health.fromJson(json, now)
+            assertEquals(80, Health.stats(link, now)!!.medianMs)
+        } finally { Health.clear() }
+    }
 }
