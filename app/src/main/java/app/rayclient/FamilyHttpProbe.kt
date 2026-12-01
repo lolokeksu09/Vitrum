@@ -80,13 +80,14 @@ object FamilyHttpProbe {
     var snapshot by mutableStateOf<FamilyHttpSnapshot?>(null)
         private set
 
-    fun check() {
-        val session = RayVpnService.since
-        val server = AppState.selectedId
-        val path = Pinger.probePath
-        if (!RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked ||
-            session <= 0L || path.isBlank()) return
-        val token = ConnectionEvidence.token
+    fun check() = checkOwned(ShieldProbePolicy.current())
+
+    @Synchronized internal fun checkOwned(owner: ProbeSession) {
+        if (!owner.ready || !ShieldProbePolicy.active(owner)) return
+        val session = owner.since
+        val server = owner.serverId
+        val path = owner.path
+        val token = owner.token
         val active = snapshot
         if (active?.running == true && FamilyHttpPolicy.isCurrent(
                 active, true, false, false, session, server, path, token, nextRequest.get(),
@@ -97,17 +98,14 @@ object FamilyHttpProbe {
 
         Thread({
             fun stillCurrent(): Boolean = nextRequest.get() == request &&
-                ConnectionEvidence.token == token && RayVpnService.connected &&
-                !RayVpnService.busy && !RayVpnService.blocked &&
-                RayVpnService.since == session && AppState.selectedId == server &&
-                Pinger.probePath == path
+                ShieldProbePolicy.active(owner)
             if (!stillCurrent()) return@Thread
             val v4 = FamilyHttpPolicy.classify(runCatching {
-                HeadProbe.get("http://api4.ipify.org", Pinger.connector(path))
+                HeadProbe.get("http://api4.ipify.org", Pinger.connector(path), ::stillCurrent)
             }.getOrNull(), IpFamily.V4)
             if (!stillCurrent()) return@Thread
             val v6 = FamilyHttpPolicy.classify(runCatching {
-                HeadProbe.get("http://api6.ipify.org", Pinger.connector(path))
+                HeadProbe.get("http://api6.ipify.org", Pinger.connector(path), ::stillCurrent)
             }.getOrNull(), IpFamily.V6)
             main.post {
                 if (stillCurrent()) {
@@ -121,6 +119,7 @@ object FamilyHttpProbe {
     }
 
     fun current(now: Long): FamilyHttpSnapshot? {
+        if (!ShieldProbePolicy.current().ready || AppState.frozen || Demo.active) return null
         val value = snapshot ?: return null
         return value.takeIf {
             FamilyHttpPolicy.isCurrent(it, RayVpnService.connected, RayVpnService.busy,
