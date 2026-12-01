@@ -72,7 +72,13 @@ class ShieldPresentationTest {
         assertEquals(St.WARN, ShieldPresentation.status(warnings))
         assertEquals(listOf("dnsAudit"), ShieldPresentation.attention(warnings).map { it.key })
         assertEquals(ShieldCategory.DNS, ShieldPresentation.category(warnings.last().key))
-        assertEquals(Shield.score(listOf(ok)), Shield.score(warnings))
+        val before = Shield.score(listOf(ok))
+        val after = Shield.score(warnings)
+        assertEquals(before.value, after.value)
+        assertEquals(before.scored, after.scored)
+        assertEquals(before.verified, after.verified)
+        assertEquals(before.preliminary, after.preliminary)
+        assertEquals(before.capReason, after.capReason)
     }
 
     @Test fun incompleteDnsSettingsAreNotPresentedAsCompletedInspection() {
