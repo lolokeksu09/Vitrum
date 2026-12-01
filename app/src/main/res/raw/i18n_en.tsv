@@ -1485,3 +1485,4 @@ S	Только отметки времени и категории резуль�
 S	Не доказывает отсутствие DNS, IPv4/IPv6 или других утечек.	Does not prove absence of DNS, IPv4/IPv6 or other leaks.
 S	{0} | порты: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN	{0} | ports: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN
 S	Проверить подключение и порты	Check connection and ports
+S	История будет очищена. Уже запущенные проверки не вернут удалённые записи. Настройки защиты и VPN не изменятся.	History will be cleared. Checks already running will not restore deleted entries. Protection and VPN settings will not change.
