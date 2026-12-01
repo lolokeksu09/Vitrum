@@ -7,9 +7,9 @@ internal data class GameUiState(val mode: Boolean, val target: String, val live:
     val results: List<GameRow>, val busy: Boolean, val hasServers: Boolean, val selectedId: String?,
     val connected: Boolean, val apps: List<String>, val appMode: Int, val recommendation: GameRow? = null,
     val recommendationExpiresAt: Long? = null) {
+    fun withoutRecommendation(): GameUiState = copy(recommendation = null, recommendationExpiresAt = null)
     fun withoutExpiredRecommendation(now: Long): GameUiState =
-        if (recommendationExpiresAt?.let { now >= it } == true)
-            copy(recommendation = null, recommendationExpiresAt = null) else this
+        if (recommendationExpiresAt?.let { now >= it } == true) withoutRecommendation() else this
 }
 internal interface GameRepository {
     val snapshots: Flow<GameUiState>
@@ -27,7 +27,7 @@ internal object GameAppSelection {
 }
 
 internal object LegacyGameRepository : GameRepository {
-    override val snapshots = snapshotFlow { current() }
+    override val snapshots = ConnectionEvidence.observe { snapshotFlow { current() } }
     override fun current(): GameUiState {
         val recommendation = Pinger.gamingRecommendationSnapshot()
         return GameUiState(AppState.gameMode, AppState.gameTarget, AppState.gameLive,
