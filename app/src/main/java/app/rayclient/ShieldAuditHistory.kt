@@ -64,16 +64,18 @@ internal object ShieldAuditPolicy {
             else -> AuditFinding.DIFFERENT
         })
 
-    fun captureDns(value: DnsInspection, now: Long): ShieldAuditEntry {
+    fun dnsFinding(value: DnsInspection): AuditFinding {
         val routes = listOfNotNull(value.plain?.udp, value.plain?.tcp, value.encrypted?.udp, value.encrypted?.tcp)
-        val finding = when {
+        return when {
             routes.any { it == DnsAuditKind.DIRECT } -> AuditFinding.DIRECT_ROUTE
             routes.any { it == DnsAuditKind.MIXED } -> AuditFinding.MIXED_ROUTE
             routes.isEmpty() || routes.any { it == DnsAuditKind.UNKNOWN } -> AuditFinding.UNKNOWN
             else -> AuditFinding.CONFIG
         }
-        return ShieldAuditEntry(now, PortObservation.UNKNOWN, ProbeObservation.UNKNOWN, ProbeObservation.UNKNOWN, ShieldAuditKind.DNS, finding)
     }
+
+    fun captureDns(value: DnsInspection, now: Long): ShieldAuditEntry = ShieldAuditEntry(
+        now, PortObservation.UNKNOWN, ProbeObservation.UNKNOWN, ProbeObservation.UNKNOWN, ShieldAuditKind.DNS, dnsFinding(value))
 
     fun captureTrace(result: TraceResult): ShieldAuditEntry {
         val (seen, measured) = VpnTraces.summary(result.items)
