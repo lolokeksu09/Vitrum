@@ -1484,3 +1484,4 @@ S	VITRUM — история проверок Щита приватности	VIT
 S	Только отметки времени и категории результатов.	Only timestamps and result categories.
 S	Не доказывает отсутствие DNS, IPv4/IPv6 или других утечек.	Does not prove absence of DNS, IPv4/IPv6 or other leaks.
 S	{0} | порты: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN	{0} | ports: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN
+S	Проверить подключение и порты	Check connection and ports
