@@ -17,7 +17,7 @@ internal class GameViewModel(private val repository: GameRepository,
         val remaining = expiresAt - now()
         if (remaining > 0) delay(remaining)
         emit(snapshot.withoutExpiredRecommendation(expiresAt))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current().withoutExpiredRecommendation(now()))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), repository.current().withoutRecommendation())
     fun setMode(enabled: Boolean) = repository.setMode(enabled)
     fun setTarget(target: String) = repository.setTarget(target)
     val probeTasks = Pinger.taskState
