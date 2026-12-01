@@ -1,10 +1,10 @@
 # Vitrum Changelog
 
-## Unreleased — Privacy Shield action center
+## Vitrum 2.1.11 — Privacy Shield testing candidate
 
 - Compact overview with prioritized recommendations, grouped checks and expandable technical detail.
 - Categorized in-memory history and changes since the previous matching check, without raw identifiers; separate direct-IP consent preserved.
-- Candidate CI and device acceptance pending.
+- PR #251 integrated after successful checks (677 JVM tests passed, five skipped); [candidate and acceptance](docs/releases/v2.1.11.md). Final release-candidate CI and device acceptance pending.
 
 ## Vitrum 2.1.10 — signed testing pre-release
 
