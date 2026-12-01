@@ -15,23 +15,30 @@ object LeakCheck {
     private val ipHosts = listOf("api.ipify.org", "icanhazip.com", "ifconfig.me/ip")   // если одна служба недоступна, пробуем следующую
 
     /** Реальный IP (запрос идёт мимо VPN) и расхождение часов телефона с сервером по заголовку Date (мс, плюс: телефон спешит). Оба null, если ни одна служба не ответила. */
-    fun directProbe(): Pair<String?, Long?> {
+    fun directProbe(allowed: () -> Boolean = { true }): Pair<String?, Long?> {
+        requireDiagnosticActive(allowed)
         for (h in ipHosts) {
+            requireDiagnosticActive(allowed)
             try {
                 val c = URL("https://$h").openConnection() as HttpURLConnection
                 try {
                     c.connectTimeout = 5000; c.readTimeout = 5000
                     c.instanceFollowRedirects = false // never follow an HTTPS response to plaintext HTTP
                     c.setRequestProperty("Accept", "text/plain")
+                    requireDiagnosticActive(allowed)
                     if (c.responseCode !in 200..299) continue
-                    val body = c.inputStream.bufferedReader().use { BoundedNetworkInput.prefix(it, 512, BoundedNetworkInput.deadline(System.nanoTime(), 5000)) }
+                    requireDiagnosticActive(allowed)
+                    val deadline = BoundedNetworkInput.deadline(System.nanoTime(), 5000)
+                    val body = c.inputStream.bufferedReader().use { BoundedNetworkInput.prefix(it, 512) { requireDiagnosticActive(allowed); deadline() } }
                     val ip = parseIp(body)
                     val now = System.currentTimeMillis()
                     val date = c.getHeaderFieldDate("Date", 0L)
                     if (ip != null) return ip to (if (date > 0L) now - date else null)
                 } finally { c.disconnect() }
-            } catch (e: Exception) { }
+            } catch (e: java.util.concurrent.CancellationException) { throw e }
+            catch (e: Exception) { }
         }
+        requireDiagnosticActive(allowed)
         return null to null
     }
 
@@ -59,30 +66,36 @@ object LeakCheck {
         (1090..1100) + (2090..2100) + (7880..7900) + (8090..8100) + (9100..9110) + (10800..10830) + (20000..20010) + (30000..30010) + (50000..50010)
 
     /** Открытые TCP-порты на 127.0.0.1 (любых программ). */
-    fun scan(full: Boolean): List<Int> {
+    fun scan(full: Boolean, allowed: () -> Boolean = { true }): List<Int> {
         val ports = if (full) (1..65535).toList() else common.distinct()
-        return BoundedPortScan.scan(ports) { port ->
+        return BoundedPortScan.scan(ports, allowed = allowed) { port ->
             try { Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 100) }; true }
             catch (_: Exception) { false }
         }
     }
 
-    fun run(full: Boolean = false): String {
+    fun run(full: Boolean = false, allowed: () -> Boolean = { true }): String {
+        requireDiagnosticActive(allowed)
         val sb = StringBuilder()
         val t0 = System.currentTimeMillis()
-        val ports = scan(full)
+        val ports = scan(full, allowed)
+        requireDiagnosticActive(allowed)
         sb.appendLine("1. Открытые TCP-порты на 127.0.0.1 (всех программ, " + (if (full) "полное сканирование" else "быстрое: ${common.distinct().size} типичных портов") + "): " + if (ports.isEmpty()) "нет" else ports.joinToString(", "))
         sb.appendLine("   Просмотр занял ${(System.currentTimeMillis() - t0) / 1000} с. Порты ${BRAND} в этом списке не появляются: служебный вход работает через сокет в закрытой папке.")
-        val real = directIp()
+        val real = directProbe(allowed).first ?: "не удалось определить"
+        requireDiagnosticActive(allowed)
         sb.appendLine("2. Ваш реальный IP (запрос идёт мимо VPN): $real")
-        if (RayVpnService.connected && Pinger.probePath.isNotEmpty()) {
-            val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(Pinger.probePath))
+        val path = Pinger.probePath
+        if (RayVpnService.connected && path.isNotEmpty()) {
+            val r = HeadProbe.get("http://api.ipify.org", Pinger.connector(path), allowed)
+            requireDiagnosticActive(allowed)
             val vpn = if (r.ms >= 0) parseIp(r.body) ?: "не разобрал ответ" else "ошибка: ${r.note}"
             sb.appendLine("3. IP через VPN: $vpn")
             if (parseIp(vpn) != null && vpn == real) sb.appendLine("   IP совпадают: трафик, возможно, идёт мимо VPN.")
             if (r.ms < 0) {
                 sb.appendLine("   Подробности: ${r.detail.ifBlank { r.note }}")
-                val h = HeadProbe.head("http://cp.cloudflare.com/generate_204", Pinger.connector(Pinger.probePath), 6000, false)
+                val h = HeadProbe.head("http://cp.cloudflare.com/generate_204", Pinger.connector(path), 6000, false, allowed)
+                requireDiagnosticActive(allowed)
                 sb.appendLine("   Для сравнения HEAD cp.cloudflare.com через VPN: " + if (h.ms >= 0) "${h.ms} мс" else "нет ответа (${h.note}; ${h.detail})")
                 val sv = AppState.servers.firstOrNull { it.id == AppState.selectedId }
                 sb.appendLine("   Сервер: ${sv?.name ?: "?"}; подключено ${(System.currentTimeMillis() - RayVpnService.since) / 1000} с")
@@ -90,6 +103,7 @@ object LeakCheck {
                 if (tail.isNotBlank()) sb.appendLine("   Лог Xray:\n$tail")
             }
         } else sb.appendLine("3. IP через VPN: подключитесь к серверу, чтобы увидеть.")
+        requireDiagnosticActive(allowed)
         sb.appendLine("Запросы IP идут на api.ipify.org.")
         return sb.toString()
     }
