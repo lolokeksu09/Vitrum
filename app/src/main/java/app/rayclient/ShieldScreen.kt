@@ -80,12 +80,17 @@ internal fun MainActivity.ShieldDialog() {
                                 ShieldCategory.entries.forEach { category ->
                                     val rows = ui.checks.filter { ShieldPresentation.category(it.key) == category }
                                     val expanded = expandedCategory == category.name
-                                    val status = when (category) {
-                                        ShieldCategory.DNS -> if (dns != null) "Настройки изучены · утечки не проверены" else "Утечки не проверены"
-                                        else -> ShieldPresentation.statusLabel(ShieldPresentation.status(rows))
-                                    }
-                                    key(category) { ShieldCategoryCard(category.title, status,
-                                        if (category == ShieldCategory.DNS) St.UNKNOWN else ShieldPresentation.status(rows),
+                                    val dnsFinding = dns?.let(ShieldAuditPolicy::dnsFinding)
+                                    val dnsWarning = dnsFinding == AuditFinding.DIRECT_ROUTE || dnsFinding == AuditFinding.MIXED_ROUTE
+                                    val state = if (category == ShieldCategory.DNS) {
+                                        if (dnsWarning) St.WARN else St.UNKNOWN
+                                    } else ShieldPresentation.status(rows)
+                                    val status = if (category == ShieldCategory.DNS) {
+                                        if (dnsWarning) dnsFinding!!.label
+                                        else if (dns != null && dnsFinding != AuditFinding.UNKNOWN) "Настройки изучены · утечки не проверены"
+                                        else "Утечки не проверены"
+                                    } else ShieldPresentation.statusLabel(state)
+                                    key(category) { ShieldCategoryCard(category.title, status, state,
                                         expanded, { expandedCategory = if (expanded) null else category.name }) {
                                         rows.forEach { ch -> ShieldCheckRow(ch, apply, batterySettings) }
                                         when (category) {
@@ -110,6 +115,9 @@ internal fun MainActivity.ShieldDialog() {
                             style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                         val v4 = familyProof?.ipv4
                         val v6 = familyProof?.ipv6
+                        ShieldFamilyStatus("IPv4", v4, familyProof?.running == true)
+                        ShieldFamilyStatus("IPv6", v6, familyProof?.running == true)
+                                                ShieldDetails {
                         Text(I18n.tr("IPv4: {0}".replace("{0}", when {
                             v4?.status == FamilyHttpStatus.REACHABLE -> I18n.tr("ответ через Xray · {0} мс".replace("{0}", v4.ms.toString()))
                             familyProof?.running == true -> "проверяется"
@@ -122,7 +130,6 @@ internal fun MainActivity.ShieldDialog() {
                             v6?.issue != null -> I18n.tr(v6.issue.label)
                             else -> "не проверено или результат устарел"
                         })), style = MaterialTheme.typography.bodyMedium)
-                                                ShieldDetails {
                                                     ShieldHint("Только по нажатию: два запроса к api4.ipify.org и api6.ipify.org через приватный Unix-сокет Xray. HTTP без TLS после выхода с сервера. Публичный IP не сохраняется и не показывается.")
                         if (ui.blockV6) Text(
                             I18n.tr("Настройка «Не использовать IPv6» включена. Тест через служебный Xray-сокет не проверяет IPv6-трафик других приложений."),
@@ -137,7 +144,10 @@ internal fun MainActivity.ShieldDialog() {
                             if (dnsBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                             Text(I18n.tr(if (dnsBusy) "Проверяю…" else "Проверить настройки DNS"))
                         }
-                                                if (dns != null) ShieldHint("Результат относится к текущим настройкам.")
+                                                if (dns != null) {
+                                                    ShieldHint("Результат относится к текущим настройкам.")
+                                                    if (dnsWarning) Text(I18n.tr(dnsFinding!!.label), style = MaterialTheme.typography.bodyMedium, color = Pal.Amber)
+                                                }
                                                 ShieldDetails {
                                                     Text(I18n.tr(ui.routeDescription), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         dnsRouteSnapshot?.let { dns ->
@@ -356,7 +366,7 @@ private fun ShieldRunButton(ui: ShieldUiState, run: () -> Unit) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
         }
-        Text(I18n.tr(if (busy) "Проверяю…" else "Проверить порты и IPv4/IPv6"))
+        Text(I18n.tr(if (busy) "Проверяю…" else "Проверить подключение и порты"))
     }
 }
 
@@ -490,4 +500,20 @@ private fun ShieldHistory(history: List<ShieldAuditEntry>, onRun: () -> Unit, on
         first = { FilledTonalButton(onCopy, it.heightIn(min = 48.dp)) { Text(I18n.tr("Скопировать отчёт")) } },
         second = { TextButton(onClear, it.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить"), color = MaterialTheme.colorScheme.error) } }
     )
+}
+
+@Composable
+private fun ShieldFamilyStatus(label: String, result: FamilyHttpResult?, running: Boolean) {
+    val state = if (!running && result?.status == FamilyHttpStatus.REACHABLE) St.OK else St.UNKNOWN
+    val description = when {
+        running -> "проверяется"
+        state == St.OK -> "получен ответ"
+        else -> "не подтверждено"
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ShieldMark(state)
+        Spacer(Modifier.width(8.dp))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(I18n.tr(description), style = MaterialTheme.typography.bodySmall, color = shieldColor(state))
+    }
 }
