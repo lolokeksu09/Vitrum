@@ -211,39 +211,27 @@ object Shield {
     /** Manual chain: port inventory first, then IPv4/IPv6 through Xray. Never a DNS leak proof. */
     fun runFull() = runNet(compareDirectIp = false, includeFamily = true)
 
-    @Synchronized fun runNet(compareDirectIp: Boolean = false, includeFamily: Boolean = false) {
-        if (AppState.shieldBusy) return
+    @Synchronized fun runNet(compareDirectIp: Boolean = false, includeFamily: Boolean = false) =
+        runNetOwned(ShieldProbePolicy.current(), compareDirectIp, includeFamily)
+
+    @Synchronized internal fun runNetOwned(owner: ProbeSession, compareDirectIp: Boolean, includeFamily: Boolean = false) {
+        if (AppState.shieldBusy || !ShieldProbePolicy.active(owner) || (compareDirectIp && !owner.ready)) return
         AppState.shieldBusy = true
         AppState.shieldNet = null
-        val serverId = AppState.selectedId
-        val session = RayVpnService.since
-        val token = ConnectionEvidence.token
-        val path = Pinger.probePath
-        val viaVpn = RayVpnService.connected && !RayVpnService.busy &&
-            !RayVpnService.blocked && session > 0 && path.isNotBlank()
+        val allowed = { ShieldProbePolicy.active(owner) }
         Thread({
             try {
-                val ports = LeakCheck.scan(false)
-                // The direct-IP comparison must be explicitly requested; it leaves Android VPN.
-                val pair = if (compareDirectIp && viaVpn) LeakCheck.directProbe() else (null to null)
-                var vpn: String? = null
-                var note = ""
-                if (viaVpn) {
-                    val r = LeakCheck.vpnIp(Pinger.connector(path))
-                    vpn = r.first
-                    note = r.second
-                }
-                // Do not publish completed tests for a new server or underlying network.
-                if (ConnectionEvidence.token == token &&
-                    AppState.selectedId == serverId && RayVpnService.since == session &&
-                    Pinger.probePath == path && (!viaVpn || (RayVpnService.connected &&
-                    !RayVpnService.busy && !RayVpnService.blocked))) {
-                    val result = ShieldNet(ports, pair.first, vpn, note,
-                        System.currentTimeMillis(), serverId, session, pair.second, token)
-                    AppState.shieldNet = result
-                    ShieldAuditHistory.record(ShieldAuditPolicy.captureNetwork(result, compareDirectIp))
-                    if (includeFamily && viaVpn) FamilyHttpProbe.check()
-                }
+                val result = ShieldProbePolicy.collect(owner, compareDirectIp, allowed,
+                    scan = { LeakCheck.scan(false, allowed) },
+                    direct = { LeakCheck.directProbe(allowed) },
+                    vpn = { LeakCheck.vpnIp(Pinger.connector(owner.path), allowed) },
+                    now = System::currentTimeMillis)
+                requireDiagnosticActive(allowed)
+                AppState.shieldNet = result
+                ShieldAuditHistory.record(ShieldAuditPolicy.captureNetwork(result, compareDirectIp))
+                if (includeFamily && owner.ready) FamilyHttpProbe.checkOwned(owner)
+            } catch (_: java.util.concurrent.CancellationException) {
+                // A different session must not inherit the obsolete observation.
             } finally { AppState.shieldBusy = false }
         }, "VitrumShieldManualCheck").start()
     }
