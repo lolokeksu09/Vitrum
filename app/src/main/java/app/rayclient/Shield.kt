@@ -238,8 +238,10 @@ object Shield {
                     AppState.selectedId == serverId && RayVpnService.since == session &&
                     Pinger.probePath == path && (!viaVpn || (RayVpnService.connected &&
                     !RayVpnService.busy && !RayVpnService.blocked))) {
-                    AppState.shieldNet = ShieldNet(ports, pair.first, vpn, note,
+                    val result = ShieldNet(ports, pair.first, vpn, note,
                         System.currentTimeMillis(), serverId, session, pair.second, token)
+                    AppState.shieldNet = result
+                    ShieldAuditHistory.record(ShieldAuditPolicy.captureNetwork(result, compareDirectIp))
                     if (includeFamily && viaVpn) FamilyHttpProbe.check()
                 }
             } finally { AppState.shieldBusy = false }
