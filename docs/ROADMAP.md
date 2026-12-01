@@ -227,3 +227,7 @@ Signed 2.1.10 published on 2026-12-01 at `1cd91c54b77a9dd3bb606ab746a974d9208c64
 ## 2.1.11 release gate
 
 Shield action center integrated via #251. See [verified integration and candidate acceptance](releases/v2.1.11.md). Require candidate CI, actual showcase inspection, exact merged source and author-signed testing APK before device acceptance. Process-only history and existing privacy boundaries retained.
+
+## Shield follow-up
+
+2.1.11 signed and published; physical acceptance remains open. Align overview and DNS warning projection and reject partial configuration as completed evidence. See HANDOFF; verify exact-head CI before merge.
