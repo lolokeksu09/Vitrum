@@ -1,15 +1,12 @@
 # Vitrum Changelog
 
-## Unreleased — Shield evidence consistency
+## Vitrum 2.1.12 — Shield maintenance testing candidate
 
-- Clearing Shield history prevents already-running checks from repopulating it.
-
-- Reject obsolete port ownership and VPN visibility observations after a new scan or connection change.
-
-- Shield network diagnostics now carry the captured connection owner through the existing port scan, direct-IP fallback, VPN-IP fallback and chained family probes. A direct-IP confirmation applies only to the session captured when the dialog opened; changed session, frozen/demo or switching state prevents obsolete work. Existing consent and targets unchanged. Cancellation is cooperative; already-started socket operations may drain. Four regression cases authored; local red/green execution not available. Exact-head CI and device acceptance pending.
-
-- Include current DNS configuration warnings and untested leak status in overview without changing the weighted score or network behavior.
-- Incomplete DNS configuration analysis stays unknown unless a direct or mixed route is found.
+- Align DNS warnings in overview and checks; keep incomplete analysis unknown.
+- Bind existing diagnostic stages and direct-IP consent to the captured connection; stop obsolete work cooperatively.
+- Reject stale port-owner and VPN visibility observations and obsolete root comparisons.
+- Prevent already-running checks from repopulating cleared history; preserve live results and process-only retention.
+- 13 new regression cases across #253–256. [Candidate scope and acceptance](docs/releases/v2.1.12.md); final CI and physical acceptance pending.
 
 ## Vitrum 2.1.11 — signed Privacy Shield testing pre-release
 
