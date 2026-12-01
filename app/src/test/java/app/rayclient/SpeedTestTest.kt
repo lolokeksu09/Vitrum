@@ -13,7 +13,8 @@ class SpeedTestTest {
         override val input: InputStream = ByteArrayInputStream(response)
         val sent = ByteArrayOutputStream()
         override val output: OutputStream = sent
-        override fun close() {}
+        var closed = false
+        override fun close() { closed = true }
     }
     private fun reply(code: String, body: ByteArray = ByteArray(0)) = ("HTTP/1.1 $code\r\nContent-Length: ${body.size}\r\n\r\n").toByteArray() + body
 
@@ -50,4 +51,35 @@ class SpeedTestTest {
     }
 
     @Test fun parsesStatus() { assertEquals(200, SpeedTest.statusCode("HTTP/1.1 200 OK")); assertNull(SpeedTest.statusCode("мусор")) }
+    @Test fun cancelledDuringSocketOpenClosesWithoutWritingRequest() {
+        val c = FakeConn(reply("200 OK", ByteArray(100)))
+        var active = true
+        val result = SpeedTest.measure({ active = false; c }, "http://example.com/x", allowed = { active })
+        assertFalse(result.ok)
+        assertEquals(0L, result.bytes)
+        assertEquals(0, c.sent.size())
+        assertTrue(c.closed)
+    }
+
+    @Test fun cancelledDuringBodyReadDiscardsPartialBytesAndClosesSocket() {
+        var active = true
+        var closed = false
+        val body = reply("200 OK", ByteArray(128))
+        val conn = object : Conn {
+            override val input = object : java.io.FilterInputStream(ByteArrayInputStream(body)) {
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    val count = super.read(b, off, len)
+                    active = false
+                    return count
+                }
+            }
+            override val output = ByteArrayOutputStream()
+            override fun close() { closed = true }
+        }
+        val result = SpeedTest.measure({ conn }, "http://example.com/x", allowed = { active })
+        assertFalse(result.ok)
+        assertEquals(0L, result.bytes)
+        assertTrue(closed)
+    }
+
 }
