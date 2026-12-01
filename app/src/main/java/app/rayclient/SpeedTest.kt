@@ -54,8 +54,9 @@ object SpeedTest {
         val u = runCatching { URL(HeadProbe.plain(url.trim())) }.getOrNull() ?: return SpeedResult(0, 0, 0, "неверный адрес")
         val hostPort = if (u.port > 0) "${u.host}:${u.port}" else u.host
         val t0 = System.nanoTime()
-        val conn = try { connector.open(10_000) } catch (e: Exception) { return SpeedResult(0, 0, 0, HeadProbe.PROXY_UNAVAILABLE) }
+        val conn = try { connector.open(10_000) } catch (e: Exception) { return if (!allowed()) cancelled() else SpeedResult(0, 0, 0, HeadProbe.PROXY_UNAVAILABLE) }
         try {
+            if (!allowed()) return cancelled()
             conn.output.write("GET http://$hostPort${u.file.ifEmpty { "/" }} HTTP/1.1\r\nHost: $hostPort\r\nUser-Agent: RayClient\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n".toByteArray())
             conn.output.flush()
             if (!allowed()) return cancelled()

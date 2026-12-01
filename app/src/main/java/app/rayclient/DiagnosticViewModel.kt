@@ -19,6 +19,10 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
     val state = repository.snapshots.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
     private val speedRunning = MutableStateFlow(false)
     val speedBusy = speedRunning.asStateFlow()
+    private val speedStopping = MutableStateFlow(false)
+    val speedCancelling = speedStopping.asStateFlow()
+    private val diagnosticStopping = MutableStateFlow(false)
+    val diagnosticCancelling = diagnosticStopping.asStateFlow()
     private var speedJob: Job? = null
     private var diagnosticJob: Job? = null
     private var trafficJob: Job? = null
@@ -26,12 +30,13 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
 
     fun diagnose(kind: DiagnosticKind, directConsent: Boolean = false) {
         if (AppState.frozen || Demo.active || !DiagnosticRequestPolicy.allow(kind, directConsent) ||
-            diagnosticJob?.isActive == true || repository.current().diagnosticBusy) return
+            diagnosticJob?.isCompleted == false || repository.current().diagnosticBusy) return
         val original = repository.current()
         val selected = original.selected
         if (kind == DiagnosticKind.SERVER && selected == null) return
         val owner = DiagnosticOwner(original.session, selected?.link)
         diagnosticJob = viewModelScope.launch {
+            diagnosticStopping.value = false
             repository.setDiagnosticBusy(true)
             repository.setReport(null)
             try {
@@ -44,24 +49,37 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
                 val current = repository.current()
                 if (owner.matches(current.session, current.selected?.link)) repository.setReport("Ошибка", owner)
             }
-            finally { repository.setDiagnosticBusy(false) }
+            finally { diagnosticStopping.value = false; repository.setDiagnosticBusy(false) }
         }
     }
-    fun dismissReport() { diagnosticJob?.cancel(); repository.setReport(null) }
+    fun dismissReport() {
+        diagnosticJob?.takeIf { !it.isCompleted }?.let {
+            diagnosticStopping.value = true
+            it.cancel()
+        }
+        repository.setReport(null)
+    }
     fun measureSpeed(url: String) {
-        if (AppState.frozen || Demo.active || speedJob?.isActive == true) return
+        if (AppState.frozen || Demo.active || speedJob?.isCompleted == false) return
         val original = repository.current().session
         if (!original.ready) return
         speedJob = viewModelScope.launch {
+            speedStopping.value = false
             speedRunning.value = true
             repository.setSpeed(null)
             try {
                 val result = repository.speed(original, url)
-                if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(result, original)
+                if (!AppState.frozen && !Demo.active && DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(result, original)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 if (DiagnosticRequestPolicy.sameSession(original, repository.current().session)) repository.setSpeed(SpeedResult(0L, 0L, 0L, "Ошибка"), original)
-            } finally { speedRunning.value = false }
+            } finally { speedStopping.value = false; speedRunning.value = false }
+        }
+    }
+    fun cancelSpeed() {
+        speedJob?.takeIf { !it.isCompleted }?.let {
+            speedStopping.value = true
+            it.cancel()
         }
     }
     fun loadTraffic(period: AppTraffic.Period) {

@@ -64,4 +64,25 @@ class DiagnosticMvvmPolicyTest {
         assertTrue(DiagnosticRequestPolicy.allow(DiagnosticKind.WIZARD, false))
         assertTrue(DiagnosticRequestPolicy.allow(DiagnosticKind.SERVER, false))
     }
+    @Test fun speedContinuationRejectsCancellationAndObsoleteTransport() {
+        fun allowed(current: ProbeSession = session, active: Boolean = true, frozen: Boolean = false, demo: Boolean = false) =
+            DiagnosticRequestPolicy.continueSpeed(session, current, active, frozen, demo)
+        assertTrue(allowed())
+        assertFalse(allowed(active = false))
+        assertFalse(allowed(frozen = true))
+        assertFalse(allowed(demo = true))
+        assertFalse(allowed(session.copy(token = 8)))
+        assertFalse(allowed(session.copy(ready = false)))
+        assertFalse(allowed(session.copy(path = "/changed")))
+        assertFalse(allowed(session.copy(since = 2000)))
+        assertFalse(allowed(session.copy(serverId = "b")))
+    }
+
+    @Test fun speedTransportGuardDoesNotReplaceFinalLinkValidation() {
+        val original = session.copy(link = "synthetic-old")
+        val current = original.copy(link = "synthetic-new")
+        assertTrue(DiagnosticRequestPolicy.continueSpeed(original, current, true, false, false))
+        assertFalse(DiagnosticRequestPolicy.sameSession(original, current))
+    }
+
 }
