@@ -215,3 +215,7 @@ Follow-up to #245 (merged `3a02e01a375e5b594e23e7abf661516eabc3deb0`; exact-head
 ### Diagnostic projection cost
 
 #248 merged `61c28d572396d0fc426ecc5286881dd0cb05a25c` after exact-head checks 46603707220 and 46603707286 passed; merge tree matches. Next slice reduces repeated calculations without changing ranking or security semantics: Health.rank uses a single pass over the existing window, does not build timeline dots or sort latency samples when a positive current ping is available, uses primitive latency storage otherwise, and preserves the exact historical median, formula and persisted 16-character SHA-256 prefix. Shield observes DNS inspection keys only while an inspection result exists, uses reactive connection invalidation plus the existing ten-second system refresh interval, and reads installer metadata once per Shield projection. Three additional JVM regression cases authored: rank parity across windows, persisted hash compatibility and conditional DNS observation. No new endpoints, polling frequency increase, schema, native, VPN/routing, TV/Lite or release changes. Exact-head CI, actual resource measurements and device acceptance pending; signed 2.1.9 unchanged.
+
+## 2.1.10 integrated release gate
+
+See [candidate scope and acceptance](releases/v2.1.10.md). 23 new regressions across #245–249; verified 672 passed / 5 skipped / 0 failures/errors at #249 head before version bump. Require #249 and integrated candidate gates before merge. Physical Rust, resource and device acceptance remain open. No signed release yet.
