@@ -71,7 +71,7 @@ internal fun MainActivity.ShieldDialog() {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         when (section) {
-                            0 -> ShieldOverview(ui, onRun = model::full, onOpen = openCategory,
+                            0 -> ShieldOverview(ui, dns, onRun = model::full, onOpen = openCategory,
                                 onChecks = { section = 1 }, onApply = apply, onBattery = batterySettings,
                                 onStrengthen = { strengthen = it })
                             1 -> {
@@ -416,10 +416,10 @@ private fun ShieldCheckRow(ch: Check, apply: (Act) -> Unit, battery: () -> Unit)
 }
 
 @Composable
-private fun ShieldOverview(ui: ShieldUiState, onRun: () -> Unit, onOpen: (ShieldCategory) -> Unit,
+private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> Unit, onOpen: (ShieldCategory) -> Unit,
                            onChecks: () -> Unit, onApply: (Act) -> Unit, onBattery: () -> Unit,
                            onStrengthen: (List<Act>) -> Unit) {
-    val checks = ui.checks
+    val checks = ShieldPresentation.overviewChecks(ui.checks, dns)
     val warnings = ShieldPresentation.attention(checks)
     val state = ShieldPresentation.status(checks)
     Panel {
