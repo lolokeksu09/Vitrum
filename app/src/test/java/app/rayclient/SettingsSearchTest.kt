@@ -19,6 +19,14 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.matches("фрагментация mtu", "Сеть и DNS", "DNS, фрагментация, MTU"))
     }
 
+    @Test fun removedPrivilegeSettingsAreNotSearchable() {
+        listOf("protect", "routes", "connect", "auto", "network", "look", "service",
+            "traffic", "diagnostics", "help", "about").forEach { page ->
+            assertFalse(SettingsSearch.matches("root", "", SettingsSearchKeywords.forPage(page)))
+            assertFalse(SettingsSearch.matches("рут", "", SettingsSearchKeywords.forPage(page)))
+        }
+    }
+
     @Test fun unrelatedTermsDoNotMatch() {
         assertFalse(SettingsSearch.matches("dns root", "Сеть и DNS", "DNS и трафик"))
         assertFalse(SettingsSearch.matches("vpn", "Оформление", "Тема"))

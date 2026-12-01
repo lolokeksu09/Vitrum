@@ -28,7 +28,7 @@ Architecture, verification limits, and release procedure: `docs/ARCHITECTURE.md`
 - Do not add analytics, advertising, or trackers; do not send HWID or device data to a panel.
 
 ## Development constraints
-- Do not implement root-required features without a separate maintainer request.
+- Main Vitrum is unprivileged-only. Do not add root/su access, privileged background tuning or privileged diagnostics. Preserve the legacy backup exclusion for the retired setting.
 - Do not change VPN/TUN/DNS/routing semantics without a specific, confirmed defect.
 - Do not change the signing key: updates must remain compatible with the existing certificate.
 - Do not copy DUORAY code or text; Vitrum is licensed under GNU GPL v3.0.
