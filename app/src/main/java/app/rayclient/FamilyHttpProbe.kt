@@ -82,7 +82,7 @@ object FamilyHttpProbe {
 
     fun check() = checkOwned(ShieldProbePolicy.current())
 
-    @Synchronized internal fun checkOwned(owner: ProbeSession) {
+    @Synchronized internal fun checkOwned(owner: ProbeSession, historyTicket: Long = ShieldAuditHistory.begin()) {
         if (!owner.ready || !ShieldProbePolicy.active(owner)) return
         val session = owner.since
         val server = owner.serverId
@@ -112,7 +112,7 @@ object FamilyHttpProbe {
                     val result = FamilyHttpSnapshot(v4, v6, System.currentTimeMillis(),
                         session, server, path, token, request, false)
                     snapshot = result
-                    ShieldAuditHistory.record(result, null)
+                    ShieldAuditHistory.record(historyTicket, ShieldAuditPolicy.capture(result, null, System.currentTimeMillis()))
                 }
             }
         }, "VitrumFamilyHttpProbe").start()
