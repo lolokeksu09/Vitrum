@@ -46,15 +46,15 @@ class DiagnosticCancellationTest {
     @Test fun cancelledHeadDoesNotWriteAfterSocketOpen() {
         var active = true
         var closed = false
-        val output = java.io.ByteArrayOutputStream()
+        val sent = java.io.ByteArrayOutputStream()
         val conn = object : Conn {
             override val input = java.io.ByteArrayInputStream("HTTP/1.1 200 OK\\r\\n\\r\\n".toByteArray())
-            override val output = output
+            override val output = sent
             override fun close() { closed = true }
         }
         val result = HeadProbe.head("http://example.org/", { active = false; conn }, retry = false, allowed = { active })
         assertEquals(-1, result.ms)
-        assertEquals(0, output.size())
+        assertEquals(0, sent.size())
         assertTrue(closed)
     }
 }
