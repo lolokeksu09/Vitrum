@@ -21,8 +21,17 @@ internal data class DiagnosticUiState(
 )
 /** A report may be produced while disconnected; ownership still includes the selected link and connection epoch. */
 internal class DiagnosticOwner(private val session: ProbeSession, private val link: String?) {
+    private val transport = session.copy(link = null)
     fun matches(current: ProbeSession, currentLink: String?): Boolean =
         session == current && link == currentLink
+    fun allows(current: ProbeSession, currentLink: String?, active: Boolean, frozen: Boolean, demo: Boolean): Boolean =
+        active && !frozen && !demo && matches(current, currentLink)
+    fun allowsTransport(current: ProbeSession, active: Boolean, frozen: Boolean, demo: Boolean): Boolean =
+        active && !frozen && !demo && transport == current
+}
+
+internal fun requireDiagnosticActive(allowed: () -> Boolean) {
+    if (!allowed()) throw java.util.concurrent.CancellationException("diagnostic no longer current")
 }
 internal enum class DiagnosticKind { WIZARD, SERVER, PORTS, ALL_PORTS }
 internal object DiagnosticRequestPolicy {
@@ -39,7 +48,7 @@ internal object DiagnosticRequestPolicy {
 internal interface DiagnosticRepository {
     val snapshots: Flow<DiagnosticUiState>
     fun current(): DiagnosticUiState
-    suspend fun run(kind: DiagnosticKind, server: Server?): String
+    suspend fun run(kind: DiagnosticKind, server: Server?, owner: DiagnosticOwner): String
     suspend fun speed(session: ProbeSession, url: String): SpeedResult
     suspend fun traffic(period: AppTraffic.Period): AppTraffic.Result?
     fun setDiagnosticBusy(busy: Boolean)
@@ -76,18 +85,26 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
         HealthUi.version.let { Pinger.gameCandidates() }, selected,
         current, RayVpnService.logTail)
     }
-    override suspend fun run(kind: DiagnosticKind, server: Server?): String = withContext(Dispatchers.IO) {
-        coroutineContext.ensureActive()
-        when (kind) {
-            DiagnosticKind.WIZARD -> {
-                val w = ConnWizard.run(app, server)
-                coroutineContext.ensureActive()
-                if (server != null && !ConnWizard.hasCause(w)) w + "\n\n— Подробная проверка сервера —\n" + Diagnostics.run(server) else w
-            }
-            DiagnosticKind.SERVER -> server?.let { Diagnostics.run(it) }.orEmpty()
-            DiagnosticKind.PORTS -> LeakCheck.run()
-            DiagnosticKind.ALL_PORTS -> LeakCheck.run(true)
+    override suspend fun run(kind: DiagnosticKind, server: Server?, owner: DiagnosticOwner): String = withContext(Dispatchers.IO) {
+        val context = coroutineContext
+        val allowed = { owner.allowsTransport(transport(), context.isActive, AppState.frozen, Demo.active) }
+        fun validate() {
+            val current = session()
+            requireDiagnosticActive { owner.allows(current, current.link, context.isActive, AppState.frozen, Demo.active) }
         }
+        validate()
+        val result = when (kind) {
+            DiagnosticKind.WIZARD -> {
+                val w = ConnWizard.run(app, server, allowed)
+                validate()
+                if (server != null && !ConnWizard.hasCause(w)) w + "\n\n— Подробная проверка сервера —\n" + Diagnostics.run(server, allowed) else w
+            }
+            DiagnosticKind.SERVER -> server?.let { Diagnostics.run(it, allowed) }.orEmpty()
+            DiagnosticKind.PORTS -> LeakCheck.run(allowed = allowed)
+            DiagnosticKind.ALL_PORTS -> LeakCheck.run(true, allowed)
+        }
+        validate()
+        result
     }
     override suspend fun speed(session: ProbeSession, url: String) = withContext(Dispatchers.IO) {
         val owner = coroutineContext
