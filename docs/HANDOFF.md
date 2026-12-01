@@ -189,3 +189,7 @@ Signed 2.1.10 published on 2026-12-01 at `1cd91c54b77a9dd3bb606ab746a974d9208c64
 ## 2.1.11 release candidate
 
 Shield #251 merged `536b0667e696d967299cff71af37f505572fb1c5` after both exact-head checks (46628766852, 46628766976) passed; merge tree matches. Verified JUnit artifact 15476897831: 682 tests / 677 passed / 5 skipped / 0 failures/errors; all 29 Shield tests passed. Prepare version 296 and [acceptance](releases/v2.1.11.md); final four CI gates and physical UI/Rust acceptance pending. Current signed APK remains 2.1.10.
+
+## 2.1.11 published; Shield evidence consistency
+
+#252 merged `b98a7d192ca299c6ca429464d934523a6989b0c7` after all four exact-head gates passed; merge tree matches. Signed testing pre-release published by 46632696480 with matching asset digest `e92f72a672268db448242ef73864d7981922e5605705a08b7f113da524ee627d`, 22723968 bytes. Stable remains 2.1.1. Follow-up fixes source-confirmed inconsistency: DNS config warning appeared inside Checks but not Overview. Project current inspection into overview as a non-scoring check; even known configuration does not establish leak resistance. Missing plain or encrypted route analysis stays unknown unless positive warning evidence exists. Two additional regression cases authored; CI and physical acceptance pending. No new endpoints, native, routing, persistence or TV/Lite changes.
