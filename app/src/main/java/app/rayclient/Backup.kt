@@ -120,7 +120,7 @@ object Backup {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ray", Context.MODE_PRIVATE)
 
-    /** Ключи, которые копия не восстанавливает: переключатель root-функций после восстановления всегда выключен. */
+    /** Legacy settings excluded from import and export; the obsolete privilege toggle cannot be restored. */
     private val NEVER_RESTORED = setOf("rootOn")
 
     fun restorable(key: String): Boolean = key !in NEVER_RESTORED

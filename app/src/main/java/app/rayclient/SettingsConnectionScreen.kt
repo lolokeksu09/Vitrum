@@ -48,29 +48,6 @@ internal fun MainActivity.SettingsConnection() {
                 Text(I18n.tr("Названия пунктов зависят от версии прошивки."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        GroupTitle("Работа в фоне (root)", "Нужен root. Вместо ручной настройки команды root исключают приложение из экономии заряда и разрешают работу в фоне. Меняется только это приложение, после подтверждения. «Сбросить к умолчанию» возвращает системные значения, в том числе убирает исключение из экономии заряда, даже если вы включили его вручную раньше. Команды взяты по памяти и на вашей прошивке не проверялись. Автозапуск оболочек производителей так не включается.")
-        Panel {
-            var confirmBg by remember { mutableStateOf(0) }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!ui.rootOn) Text(I18n.tr("Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
-                    ui.bgRootInfo?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ confirmBg = 1 }, enabled = !ui.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ui.bgRootBusy) I18n.tr("Работаю…") else I18n.tr("Применить (root)")) }
-                        FilledTonalButton({ BgRoot.run(act, 0) }, enabled = !ui.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить (root)")) }
-                    }
-                    FilledTonalButton({ confirmBg = 2 }, enabled = !ui.bgRootBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить к умолчанию (root)")) }
-                }
-            }
-            if (confirmBg != 0) RayConfirmDialog(
-                title = if (confirmBg == 1) I18n.tr("Разрешить работу в фоне?") else I18n.tr("Сбросить к умолчанию?"),
-                message = if (confirmBg == 1) I18n.tr("Через root будут выполнены три команды только для ${BRAND}: исключение из экономии заряда (dumpsys deviceidle whitelist) и разрешение работы в фоне (cmd appops RUN_IN_BACKGROUND и RUN_ANY_BACKGROUND). Менеджер root может спросить разрешение.")
-                    else I18n.tr("Через root будут выполнены три команды только для ${BRAND}: приложение уберут из исключений экономии заряда, а разрешения работы в фоне вернут к значениям по умолчанию."),
-                confirmLabel = I18n.tr("Выполнить"),
-                onConfirm = { BgRoot.run(act, confirmBg); confirmBg = 0 },
-                onDismiss = { confirmBg = 0 }
-            )
-        }
         GroupTitle("Подписки")
         Panel {
             SwitchRow("Автообновление", "Обновление идёт в фоне, в том числе при закрытом приложении. Идентификатор устройства панели не передаётся.", ui.autoUpd) { model.setAutoUpd(it) }

@@ -74,9 +74,6 @@ object AppState {
     var xrayLog by mutableStateOf(XrayLog.DEFAULT)   // уровень журнала Xray
     var notifSpeed by mutableStateOf(false)   // скорость в уведомлении VPN
     var haptics by mutableStateOf(true)       // вибрация при нажатиях и подключении
-    var rootOn by mutableStateOf(false)       // root-функции включены (по умолчанию выключено; в резервную копию не переносится)
-    var rootInfo by mutableStateOf<Boolean?>(null)   // последняя проверка root: true — есть, false — нет, null — не проверялось (не сохраняется)
-    var rootChecking by mutableStateOf(false)
     var blockAds by mutableStateOf(false)
     var blockV6 by mutableStateOf(false)
     var bypassLan by mutableStateOf(true)
@@ -111,12 +108,6 @@ object AppState {
     var shieldNet by mutableStateOf<ShieldNet?>(null)
     var traceBusy by mutableStateOf(false)                      // идёт проверка «что видят другие приложения»
     var traceResult by mutableStateOf<TraceResult?>(null)       // её результат (не сохраняется)
-    var bgRootBusy by mutableStateOf(false)                     // идёт root-настройка работы в фоне
-    var bgRootInfo by mutableStateOf<String?>(null)             // её итог (не сохраняется)
-    var truthBusy by mutableStateOf(false)                      // идёт root-сравнение с эталоном
-    var truthResult by mutableStateOf<TruthResult?>(null)       // его результат (не сохраняется)
-    var ownersBusy by mutableStateOf(false)                     // идёт root-проверка «чьи это порты»
-    var portOwners by mutableStateOf<PortOwnersResult?>(null)   // её результат (не сохраняется)
     val apps = mutableStateListOf<String>()
     val presets = mutableStateListOf<String>()
     var selectedId by mutableStateOf<String?>(null)
@@ -189,7 +180,7 @@ object AppState {
         pingUrl = p.safeString("pingUrl", pingUrl)!!; autoUpd = p.safeBoolean("autoUpd", true); updMinutes = p.safeInt("updMin", 1440)
         useWhitelist = p.safeBoolean("wl", false); ruGeo = p.safeBoolean("ruGeo", false); ruGeoAt = p.safeLong("ruGeoAt", 0L)
         connLog = p.safeBoolean("connLog", false)
-        fragment = p.safeBoolean("fragment", false); mtu = TunParams.orDefault(p.safeInt("mtu", TunParams.DEFAULT_MTU)); speedUrl = p.safeString("speedUrl", SpeedTest.DEFAULT_URL)!!.ifBlank { SpeedTest.DEFAULT_URL }; bgHintShown = p.safeBoolean("bgHint", false); trafficLimitMobileOnly = p.safeBoolean("trLimMob", false); trafficLimitGb = p.safeInt("trLimitGb", 0).coerceIn(0, 100000); memLimit = p.safeInt("memLimit", 0).coerceIn(0, MemLimit.CHOICES.lastIndex); updAutoDefault = p.safeBoolean("updAutoDef", false); fakeDns = p.safeBoolean("fakeDns", false); dnsTcp = p.safeBoolean("dnsTcp", false); dnsQuery = p.safeInt("dnsQ", 0).coerceIn(0, 2); xrayLog = XrayLog.orDefault(p.safeString("xlog", XrayLog.DEFAULT)!!); notifSpeed = p.safeBoolean("notifSpeed", false); haptics = p.safeBoolean("haptics", true); rootOn = p.safeBoolean("rootOn", false);blockAds = p.safeBoolean("blockAds", false); blockV6 = p.safeBoolean("blockV6", false); bypassLan = p.safeBoolean("bypassLan", true); sniff = p.safeBoolean("sniff", true); fragLength = p.safeString("fragLen", fragLength)!!; fragInterval = p.safeString("fragInt", fragInterval)!!; fingerprint = p.safeString("fp", "")!!; secureScreen = p.safeBoolean("secure", false); shieldAuto = p.safeBoolean("shieldAuto", false); appLock = p.safeBoolean("appLock", false); privateNotif = p.safeBoolean("privNotif", true); gameMode = p.safeBoolean("gameMode", false); gameTarget = p.safeString("gameTarget", gameTarget)!!
+        fragment = p.safeBoolean("fragment", false); mtu = TunParams.orDefault(p.safeInt("mtu", TunParams.DEFAULT_MTU)); speedUrl = p.safeString("speedUrl", SpeedTest.DEFAULT_URL)!!.ifBlank { SpeedTest.DEFAULT_URL }; bgHintShown = p.safeBoolean("bgHint", false); trafficLimitMobileOnly = p.safeBoolean("trLimMob", false); trafficLimitGb = p.safeInt("trLimitGb", 0).coerceIn(0, 100000); memLimit = p.safeInt("memLimit", 0).coerceIn(0, MemLimit.CHOICES.lastIndex); updAutoDefault = p.safeBoolean("updAutoDef", false); fakeDns = p.safeBoolean("fakeDns", false); dnsTcp = p.safeBoolean("dnsTcp", false); dnsQuery = p.safeInt("dnsQ", 0).coerceIn(0, 2); xrayLog = XrayLog.orDefault(p.safeString("xlog", XrayLog.DEFAULT)!!); notifSpeed = p.safeBoolean("notifSpeed", false); haptics = p.safeBoolean("haptics", true); blockAds = p.safeBoolean("blockAds", false); blockV6 = p.safeBoolean("blockV6", false); bypassLan = p.safeBoolean("bypassLan", true); sniff = p.safeBoolean("sniff", true); fragLength = p.safeString("fragLen", fragLength)!!; fragInterval = p.safeString("fragInt", fragInterval)!!; fingerprint = p.safeString("fp", "")!!; secureScreen = p.safeBoolean("secure", false); shieldAuto = p.safeBoolean("shieldAuto", false); appLock = p.safeBoolean("appLock", false); privateNotif = p.safeBoolean("privNotif", true); gameMode = p.safeBoolean("gameMode", false); gameTarget = p.safeString("gameTarget", gameTarget)!!
         scenariosOn = p.safeBoolean("scenOn", false); balancerStrategy = p.safeInt("balStrat", 0).coerceIn(0, 3); schedOn = p.safeBoolean("schOn", false); schedFrom = p.safeInt("schFrom", 23 * 60).coerceIn(0, 1439); schedTo = p.safeInt("schTo", 7 * 60).coerceIn(0, 1439); scenarioKs = p.safeInt("scenKs", 0)
         field("scen") { raw -> JSONArray(raw).let { a -> List(minOf(4, a.length())) { i ->
             a.getJSONObject(i).let { Scen(it.optInt("v"), it.optString("p"), it.optInt("k")) }
@@ -244,7 +235,7 @@ object AppState {
             .putInt("scenKs", scenarioKs)
             .putString("scen", JSONArray().also { a -> scen.forEach { s -> a.put(JSONObject().put("v", s.vpn).put("p", s.profile).put("k", s.ks)) } }.toString())
             .putBoolean("gameMode", gameMode)
-            .putBoolean("fragment", fragment).putInt("mtu", mtu).putString("speedUrl", speedUrl).putBoolean("bgHint", bgHintShown).putInt("trLimitGb", trafficLimitGb).putBoolean("trLimMob", trafficLimitMobileOnly).putInt("memLimit", memLimit).putBoolean("updAutoDef", updAutoDefault).putBoolean("fakeDns", fakeDns).putBoolean("dnsTcp", dnsTcp).putInt("dnsQ", dnsQuery).putString("xlog", xrayLog).putBoolean("notifSpeed", notifSpeed).putBoolean("haptics", haptics).putBoolean("rootOn", rootOn).putBoolean("blockAds", blockAds).putBoolean("blockV6", blockV6).putBoolean("bypassLan", bypassLan).putBoolean("sniff", sniff).putString("fragLen", fragLength).putString("fragInt", fragInterval).putString("fp", fingerprint)
+            .putBoolean("fragment", fragment).putInt("mtu", mtu).putString("speedUrl", speedUrl).putBoolean("bgHint", bgHintShown).putInt("trLimitGb", trafficLimitGb).putBoolean("trLimMob", trafficLimitMobileOnly).putInt("memLimit", memLimit).putBoolean("updAutoDef", updAutoDefault).putBoolean("fakeDns", fakeDns).putBoolean("dnsTcp", dnsTcp).putInt("dnsQ", dnsQuery).putString("xlog", xrayLog).putBoolean("notifSpeed", notifSpeed).putBoolean("haptics", haptics).remove("rootOn").putBoolean("blockAds", blockAds).putBoolean("blockV6", blockV6).putBoolean("bypassLan", bypassLan).putBoolean("sniff", sniff).putString("fragLen", fragLength).putString("fragInt", fragInterval).putString("fp", fingerprint)
             .putBoolean("secure", secureScreen).putBoolean("appLock", appLock).putBoolean("privNotif", privateNotif)
             .putBoolean("shieldAuto", shieldAuto)
             .putString("gameTarget", gameTarget)
@@ -381,7 +372,7 @@ object AppState {
         when (mode) {
             2 -> Pinger.viaServers(list)
             3 -> Pinger.viaVpn()
-            else -> Pinger.directBatch(list, mode, pingWorkers(16), rootOn)
+            else -> Pinger.directBatch(list, mode, pingWorkers(16))
         }
     }
 }

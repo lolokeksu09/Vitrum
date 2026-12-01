@@ -283,14 +283,13 @@ object Pinger {
         } catch (_: Exception) { AppState.pingBusy = false; tasks.finish(owner) }
     }
 
-    fun directBatch(list: List<Server>, mode: Int, workers: Int, root: Boolean) {
+    fun directBatch(list: List<Server>, mode: Int, workers: Int) {
         val targets = list.filter { !it.isAuto && current(it) }
         val id = begin(if (mode == 0) ProbeKind.TCP else ProbeKind.ICMP, targets) ?: return
         AppState.pingBusy = true
         try {
             Thread {
                 try {
-                    val rootReady by lazy { root && RootShell.available() }
                     ProbeWorkers.forEach(targets, workers) { sv ->
                         if (!active(id) || !current(sv)) return@forEach
                         val result = runCatching {
@@ -302,7 +301,7 @@ object Pinger {
                                 val t0 = System.nanoTime()
                                 java.net.Socket().use { it.connect(java.net.InetSocketAddress(addr, parsed.port), 3000) }
                                 ((System.nanoTime() - t0) / 1_000_000).toInt()
-                            } else IcmpPing.ping(addr) { rootReady }.also { if (it < 0) error("нет ответа") }
+                            } else IcmpPing.ping(addr).also { if (it < 0) error("нет ответа") }
                         }.getOrDefault(-1)
                         tasks.complete(id, sv.id, outcome(result >= 0)) {
                             if (current(sv)) { AppState.pings[sv.id] = result; AppState.pingNotes.remove(sv.id) }

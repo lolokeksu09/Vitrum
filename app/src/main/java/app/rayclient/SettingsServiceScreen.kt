@@ -25,18 +25,6 @@ internal fun MainActivity.SettingsService(section: Int = 0) {
 private fun MainActivity.SettingsMaintenance() {
     val model = settingsViewModel
     val ui by model.state.collectAsStateWithLifecycle()
-    GroupTitle("Root", "Необязательные функции, которым нужен root-доступ. Они помечены словом root. Пока переключатель выключен, приложение вообще не обращается к su. Сам переключатель root не запрашивает: запрос покажет менеджер root при первом нажатии на кнопку такой функции или на «Проверить root». Сейчас такая функция одна: «Щит → Чьи это порты». Переключатель не переносится через резервную копию: после восстановления он выключен.")
-    Panel {
-        SwitchRow("Root-функции", "Показывать и разрешать функции, которым нужен root.", ui.rootOn) { model.setRootOn(it) }
-        if (ui.rootOn) {
-            Divider()
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(when (ui.rootInfo) { true -> I18n.tr("Root доступен."); false -> I18n.tr("Root не выдан или su не найден. Выдайте доступ приложению в менеджере root."); null -> I18n.tr("Root не проверялся.") },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton({ model.checkRoot() }, enabled = !ui.rootChecking, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ui.rootChecking) I18n.tr("Проверяю…") else I18n.tr("Проверить root")) }
-            }
-        }
-    }
     GroupTitle("Обновления")
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

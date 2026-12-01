@@ -120,7 +120,7 @@ internal fun MainActivity.SettingsTab() {
                         SettingsHubSection("Внешний вид и сервис", listOf(
                             SettingsHubItem("look", "Оформление", "Тема", RayIcons.Palette,
                                 SettingsSearchKeywords.forPage("look")),
-                            SettingsHubItem("service", "Сервис", "Обновления, root и память Xray", RayIcons.Terminal,
+                            SettingsHubItem("service", "Сервис", "Обновления и память Xray", RayIcons.Terminal,
                                 SettingsSearchKeywords.forPage("service")),
                             SettingsHubItem("traffic", "Статистика трафика", "Расход данных, приложения и лимиты", RayIcons.Globe,
                                 SettingsSearchKeywords.forPage("traffic")),
