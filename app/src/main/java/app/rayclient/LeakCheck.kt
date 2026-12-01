@@ -48,13 +48,17 @@ object LeakCheck {
     fun directIp(): String = directIpOrNull() ?: "не удалось определить"
 
     /** IP на выходе VPN: запрос идёт через служебный сокет. Возвращает (IP или null, причина сбоя). */
-    fun vpnIp(connector: Connector): Pair<String?, String> {
+    fun vpnIp(connector: Connector, allowed: () -> Boolean = { true }): Pair<String?, String> {
+        requireDiagnosticActive(allowed)
         var note = "нет ответа"
         for (h in ipHosts) {
-            val r = HeadProbe.get("http://$h", connector)
+            requireDiagnosticActive(allowed)
+            val r = HeadProbe.get("http://$h", connector, allowed)
+            requireDiagnosticActive(allowed)
             if (r.ms >= 0) { parseIp(r.body)?.let { return it to "" }; note = "не разобрал ответ" } else note = r.note
             if (note == HeadProbe.PROXY_UNAVAILABLE) break   // сокет недоступен: другие службы не помогут
         }
+        requireDiagnosticActive(allowed)
         return null to note
     }
 
