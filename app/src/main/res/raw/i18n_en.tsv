@@ -1429,3 +1429,58 @@ S	Сравните доступные серверы. Перед переклю�
 S	Повторите проверку качества. Другого сервера в списке нет.	Repeat the quality check. There is no alternative server in the list.
 S	Открыть журнал	Open log
 S	Открыть список серверов	Open server list
+S	Прямой IP без отдельного согласия не запрашивается.	Direct IP is not requested without separate consent.
+S	Настройки изучены · утечки не проверены	Settings inspected · leaks not tested
+S	Утечки не проверены	Leaks not tested
+S	Ответы через VPN	Responses through VPN
+S	Проверяет ответ внешнего узла, а не отсутствие утечек.	Checks for a remote response, not for the absence of leaks.
+S	Внешняя служба увидит IP выхода VPN.	The external service will see the VPN exit IP.
+S	Проверяются настройки DNS, не реальные утечки.	Checks DNS settings, not actual leaks.
+S	Результат относится к текущим настройкам.	The result applies to current settings.
+S	Дополнительные проверки	Additional checks
+S	Технические детали	Technical details
+S	Скрыть подробности	Hide details
+S	Настройки батареи	Battery settings
+S	Состояние настроек и локальных проверок. Отсутствие утечек не подтверждено.	Status of settings and local checks. Absence of leaks is not confirmed.
+S	Рекомендации	Recommendations
+S	Все проверки	All checks
+S	Последние 12 результатов за текущий запуск приложения. Без IP и ссылок серверов.	Last 12 results in this app session. No IPs or server links.
+S	Запустите проверку, чтобы увидеть первый результат.	Run a check to see your first result.
+S	Защита подключения	Connection protection
+S	IP и интернет	IP and internet
+S	Безопасность устройства	Device security
+S	Критичный пункт	Critical item
+S	Проверьте постоянный VPN и блокировку соединений без VPN.	Check always-on VPN and block connections without VPN.
+S	Система может закрывать VPN в фоне.	The system may stop VPN in the background.
+S	Открытые порты сами по себе не доказывают утечку.	Open ports alone do not prove a leak.
+S	При сбое VPN трафик может идти напрямую.	Traffic may go directly if the VPN fails.
+S	После смены сети соединение может зависнуть.	The connection may stall after a network change.
+S	Используйте подписки по HTTPS.	Use HTTPS subscriptions.
+S	Проверьте настройки шифрования сервера.	Check the server encryption settings.
+S	Проверьте источник установки Vitrum.	Check where Vitrum was installed from.
+S	Проверьте автоматическую дату и время.	Check automatic date and time.
+S	Проверьте, работает ли другой VPN.	Check whether another VPN is running.
+S	Сравнение IP не доказывает отсутствие утечек.	Comparing IPs does not prove the absence of leaks.
+S	Откройте подробности проверки.	Open the check details.
+S	Проверка IPv4 и IPv6	IPv4 and IPv6 check
+S	Проверка подключения и портов	Connection and port check
+S	Сравнение IP	IP comparison
+S	Проверка настроек DNS	DNS settings inspection
+S	Видимость VPN	VPN visibility
+S	адреса различаются	addresses differ
+S	адреса совпадают	addresses match
+S	настройки изучены	settings inspected
+S	возможен прямой маршрут	direct route possible
+S	признаки VPN обнаружены	VPN indicators observed
+S	в измеренных проверках признаки не обнаружены	no indicators found in measured checks
+S	Проверенные пункты в порядке	Checked items are in order
+S	Развёрнуто	Expanded
+S	Свёрнуто	Collapsed
+S	Проверить настройки DNS	Inspect DNS settings
+S	IPv4: {0} · IPv6: {1}	IPv4: {0} · IPv6: {1}
+S	не проверено	not checked
+S	Локальные порты: {0}	Local ports: {0}
+S	VITRUM — история проверок Щита приватности	VITRUM — Privacy Shield check history
+S	Только отметки времени и категории результатов.	Only timestamps and result categories.
+S	Не доказывает отсутствие DNS, IPv4/IPv6 или других утечек.	Does not prove absence of DNS, IPv4/IPv6 or other leaks.
+S	{0} | порты: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN	{0} | ports: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN
