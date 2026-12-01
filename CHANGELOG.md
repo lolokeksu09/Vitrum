@@ -1,11 +1,17 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.10 — unreleased testing candidate
+## Unreleased — Privacy Shield action center
+
+- Compact overview with prioritized recommendations, grouped checks and expandable technical detail.
+- Categorized in-memory history and changes since the previous matching check, without raw identifiers; separate direct-IP consent preserved.
+- Candidate CI and device acceptance pending.
+
+## Vitrum 2.1.10 — signed testing pre-release
 
 - Separate manual proof requests from session invalidation; refresh current Intelligence evidence and discard stale recommendations.
 - Cancel VPN speed tests and detailed diagnostics, stop new work and reject partial results; retain existing cleanup and IO limits.
 - Reduce server ranking allocations and unused median sorting, preserve history keys and formula; observe DNS inspection only when a result exists.
-- Preserve package, signing lineage, Rust/Xray runtime, routing and stored formats. [Candidate scope and acceptance](docs/releases/v2.1.10.md); candidate CI and physical acceptance pending.
+- Preserve package, signing lineage, Rust/Xray runtime, routing and stored formats. [Candidate scope and acceptance](docs/releases/v2.1.10.md); signed publication verified by release CI 46619513150; physical acceptance pending.
 
 ## Vitrum 2.1.9 — signed testing pre-release
 
