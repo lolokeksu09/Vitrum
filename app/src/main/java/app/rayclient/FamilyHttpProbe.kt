@@ -114,7 +114,7 @@ object FamilyHttpProbe {
                     val result = FamilyHttpSnapshot(v4, v6, System.currentTimeMillis(),
                         session, server, path, token, request, false)
                     snapshot = result
-                    ShieldAuditHistory.record(result, AppState.shieldNet)
+                    ShieldAuditHistory.record(result, null)
                 }
             }
         }, "VitrumFamilyHttpProbe").start()
