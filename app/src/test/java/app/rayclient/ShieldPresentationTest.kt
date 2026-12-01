@@ -58,4 +58,30 @@ class ShieldPresentationTest {
         assertEquals(AuditFinding.VISIBLE, ShieldAuditPolicy.captureTrace(seen).finding)
         assertFalse(ShieldAuditPolicy.report(listOf(ShieldAuditPolicy.captureTrace(seen))).contains("private"))
     }
+
+    @Test fun overviewIncludesDnsObservationWithoutChangingWeightedScore() {
+        val ok = Check("synthetic", St.OK, "", 2, key = "kill")
+        val missing = ShieldPresentation.overviewChecks(listOf(ok), null)
+        assertEquals(St.UNKNOWN, ShieldPresentation.status(missing))
+        assertEquals(St.UNKNOWN, missing.last().st)
+        assertEquals(0, missing.last().weight)
+        val direct = DnsInspection(
+            DnsAuditResult(DnsAuditKind.DIRECT, DnsAuditKind.PROXY, DnsAuditKind.MIXED, 1),
+            null, AndroidPrivateDnsMode.UNKNOWN)
+        val warnings = ShieldPresentation.overviewChecks(listOf(ok), direct)
+        assertEquals(St.WARN, ShieldPresentation.status(warnings))
+        assertEquals(listOf("dnsAudit"), ShieldPresentation.attention(warnings).map { it.key })
+        assertEquals(ShieldCategory.DNS, ShieldPresentation.category(warnings.last().key))
+        assertEquals(Shield.score(listOf(ok)), Shield.score(warnings))
+    }
+
+    @Test fun incompleteDnsSettingsAreNotPresentedAsCompletedInspection() {
+        val plain = DnsAuditResult(DnsAuditKind.PROXY, DnsAuditKind.PROXY, DnsAuditKind.PROXY, 1)
+        val partial = DnsInspection(plain, null, AndroidPrivateDnsMode.UNKNOWN)
+        assertEquals(AuditFinding.UNKNOWN, ShieldAuditPolicy.dnsFinding(partial))
+        val encrypted = EncryptedDnsRouteResult(DnsAuditKind.PROXY, DnsAuditKind.PROXY, DnsAuditKind.PROXY, 1)
+        val complete = partial.copy(encrypted = encrypted)
+        assertEquals(AuditFinding.CONFIG, ShieldAuditPolicy.dnsFinding(complete))
+        assertEquals(St.UNKNOWN, ShieldPresentation.overviewChecks(emptyList(), complete).single().st)
+    }
 }
