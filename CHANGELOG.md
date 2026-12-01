@@ -1,5 +1,12 @@
 # Vitrum Changelog
 
+## Vitrum 2.1.10 — unreleased testing candidate
+
+- Separate manual proof requests from session invalidation; refresh current Intelligence evidence and discard stale recommendations.
+- Cancel VPN speed tests and detailed diagnostics, stop new work and reject partial results; retain existing cleanup and IO limits.
+- Reduce server ranking allocations and unused median sorting, preserve history keys and formula; observe DNS inspection only when a result exists.
+- Preserve package, signing lineage, Rust/Xray runtime, routing and stored formats. [Candidate scope and acceptance](docs/releases/v2.1.10.md); candidate CI and physical acceptance pending.
+
 ## Vitrum 2.1.9 — signed testing pre-release
 
 - Add local Smart Connect, Smart Failover advisory, Smart Gaming, Adaptive Monitoring, Connection Intelligence and Smart Recommendations.

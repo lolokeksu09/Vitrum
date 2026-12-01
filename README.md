@@ -189,3 +189,5 @@ Vitrum is distributed under the [GNU General Public License v3.0](LICENSE). Thir
 [2.1.8 release scope and acceptance](docs/releases/v2.1.8.md). Signed testing release published; full physical matrix remains open.
 
 [2.1.9 Intelligence release](docs/releases/v2.1.9.md) — signed testing pre-release; physical acceptance pending.
+
+[2.1.10 diagnostic lifecycle candidate](docs/releases/v2.1.10.md) — not published; latest signed testing release remains 2.1.9.
