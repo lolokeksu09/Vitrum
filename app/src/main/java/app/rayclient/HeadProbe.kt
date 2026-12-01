@@ -33,16 +33,20 @@ object HeadProbe {
             conn.output.write("$method http://$hostPort$path HTTP/1.1\r\nHost: $hostPort\r\nUser-Agent: RayClient\r\nConnection: close\r\n\r\n".toByteArray())
             conn.output.flush()
             val rd = conn.input.bufferedReader()
-            val deadline = BoundedNetworkInput.deadline(t0, timeout)
-            val check = { if (!allowed()) throw IOException("cancelled"); deadline() }
+            val check = BoundedNetworkInput.deadline(t0, timeout)
             val http = BoundedNetworkInput.HttpReader(rd, check)
             val line = http.line() ?: return HeadResult(-1, "сервер закрыл соединение")
+            if (!allowed()) return HeadResult(-1, "Отменено")
             if (!line.startsWith("HTTP/")) return HeadResult(-1, "странный ответ")
             val code = line.split(' ').getOrNull(1)?.toIntOrNull() ?: 0
             if (code == 0 || code >= 500) return HeadResult(-1, "сервер ответил кодом $code")
             val ms = ((System.nanoTime() - t0) / 1_000_000).toInt()
             var body = ""
-            if (method == "GET") { http.skipHeaders(); body = BoundedNetworkInput.prefix(rd, 400, check) }
+            if (method == "GET") {
+                http.skipHeaders()
+                if (!allowed()) return HeadResult(-1, "Отменено")
+                body = BoundedNetworkInput.prefix(rd, 400) { if (!allowed()) throw IOException("cancelled"); check() }
+            }
             return HeadResult(ms, "", body)
         } catch (e: SocketTimeoutException) { return HeadResult(-1, "таймаут")
         } catch (e: EOFException) { return HeadResult(-1, "сервер закрыл соединение")
