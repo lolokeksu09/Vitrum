@@ -18,7 +18,8 @@ object HeadProbe {
     const val PROXY_UNAVAILABLE = "локальный прокси недоступен"
     fun plain(url: String) = if (url.startsWith("https://")) "http://" + url.removePrefix("https://") else url
 
-    private fun once(url: String, connector: Connector, timeout: Int, method: String): HeadResult {
+    private fun once(url: String, connector: Connector, timeout: Int, method: String, allowed: () -> Boolean): HeadResult {
+        if (!allowed()) return HeadResult(-1, "Отменено")
         val u = runCatching { URL(plain(url)) }.getOrNull()?.takeIf { it.protocol == "http" && it.host.isNotBlank() && it.userInfo == null }
             ?: return HeadResult(-1, "странный ответ")
         val host = u.host
@@ -28,10 +29,12 @@ object HeadProbe {
         val t0 = System.nanoTime()
         val conn = try { connector.open(timeout) } catch (e: Exception) { return HeadResult(-1, PROXY_UNAVAILABLE, detail = "${e.javaClass.simpleName}: ${e.message}") }
         try {
+            if (!allowed()) return HeadResult(-1, "Отменено")
             conn.output.write("$method http://$hostPort$path HTTP/1.1\r\nHost: $hostPort\r\nUser-Agent: RayClient\r\nConnection: close\r\n\r\n".toByteArray())
             conn.output.flush()
             val rd = conn.input.bufferedReader()
-            val check = BoundedNetworkInput.deadline(t0, timeout)
+            val deadline = BoundedNetworkInput.deadline(t0, timeout)
+            val check = { if (!allowed()) throw IOException("cancelled"); deadline() }
             val http = BoundedNetworkInput.HttpReader(rd, check)
             val line = http.line() ?: return HeadResult(-1, "сервер закрыл соединение")
             if (!line.startsWith("HTTP/")) return HeadResult(-1, "странный ответ")
@@ -57,17 +60,20 @@ object HeadProbe {
         var last = HeadResult(-1, "нет ответа"); var warm: HeadResult? = null
         for (k in 0 until 2) {
             if (!allowed()) return HeadResult(-1, "Отменено")
-            if (warm == null && (k == 0 || (retry && last.note == "таймаут"))) { val r = once(url, connector, timeout, "HEAD"); if (r.ms >= 0) warm = r else last = r }
+            if (warm == null && (k == 0 || (retry && last.note == "таймаут"))) { val r = once(url, connector, timeout, "HEAD", allowed); if (r.ms >= 0) warm = r else last = r }
         }
         if (!allowed()) return HeadResult(-1, "Отменено")
         val w = warm ?: return last
         if (!retry) return w
-        val m = once(url, connector, timeout, "HEAD")
+        val m = once(url, connector, timeout, "HEAD", allowed)
         return if (!allowed()) HeadResult(-1, "Отменено") else if (m.ms >= 0) m else w
     }
 
     /** GET с телом ответа (проверка внешнего IP). */
-    fun get(url: String, connector: Connector): HeadResult = once(url, connector, 8000, "GET")
+    fun get(url: String, connector: Connector, allowed: () -> Boolean = { true }): HeadResult {
+        val result = once(url, connector, 8000, "GET", allowed)
+        return if (allowed()) result else HeadResult(-1, "Отменено")
+    }
 
     /** Серверы с одним IP (у «мостов» он общий) проверяются по очереди, остальные группы параллельно. */
     fun runAll(ips: List<String>, connectors: List<Connector>, url: String, workers: Int = 6, timeout: Int = 8000, retry: Boolean = true, onResult: (Int, HeadResult) -> Unit) {
