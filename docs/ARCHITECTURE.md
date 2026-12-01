@@ -51,7 +51,7 @@ The diagram is conceptual. It does not specify every internal thread, socket or 
 - Xray is the proxy engine. Vitrum creates its configuration from selected servers, subscriptions and routing settings; it does not replace Xray with another proxy core.
 - Server credentials and subscription data must not be committed, printed in logs or included in public diagnostic reports.
 - Stored secrets use the application storage mechanisms and Android Keystore. Temporary runtime configuration containing credentials must remain in the application's private storage and be cleaned up according to the existing lifecycle.
-- No root access, advertising SDK, analytics or tracking service is part of the supported architecture.
+- Main Vitrum has no privileged execution or root-dependent functionality. No advertising SDK, analytics or tracking service is part of the supported architecture.
 - The internal Clone build type uses a separate application suffix and is intended for testing; its signing identity is not the official release identity.
 
 ## Diagnostics are not network guarantees

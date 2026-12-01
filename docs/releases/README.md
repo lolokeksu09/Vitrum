@@ -2,7 +2,7 @@
 
 Public releases are listed in root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
 
-- [Vitrum 2.1.12 Shield maintenance candidate](v2.1.12.md) — not published; candidate CI pending.
+- [Vitrum 2.1.12 Shield maintenance release](v2.1.12.md) — published; physical acceptance pending.
 - [Vitrum 2.1.11 Privacy Shield release](v2.1.11.md) — published; physical acceptance pending.
 - [Vitrum 2.1.10 signed testing pre-release](v2.1.10.md) — published, physical acceptance pending.
 - [Vitrum 2.1.9 Intelligence signed testing pre-release](v2.1.9.md) — published, physical acceptance pending.
