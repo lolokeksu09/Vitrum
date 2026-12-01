@@ -20,12 +20,6 @@ class IcmpPingTest {
         assertTrue(IcmpPing.classify("", false) is IcmpPing.Result.Unavailable)
     }
 
-    @Test fun rootCommandPassesTheRootShellCheckOnlyForPlainAddresses() {
-        assertEquals("ping -c 1 -W 3 203.0.113.7", IcmpPing.command("203.0.113.7"))
-        assertEquals("ping -c 1 -W 3 2001:db8::1", IcmpPing.command("2001:db8::1"))
-        listOf("1.2.3.4; reboot", "1.2.3.4 -f", "a`id`", "\$(id)", "1.2.3.4|cat", "", "1.2.3.4\nid").forEach { assertNull(it, IcmpPing.command(it)) }
-    }
-
     @Test fun threadSettingFallsBackToTheOldNumbers() {
         val old = AppState.pingThreads
         try {

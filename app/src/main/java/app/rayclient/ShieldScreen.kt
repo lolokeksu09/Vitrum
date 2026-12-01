@@ -186,27 +186,8 @@ internal fun MainActivity.ShieldDialog() {
                                             }
                                             ShieldCategory.DEVICE -> {
                                                 ShieldDetails(title = "Дополнительные проверки") {
-                if (ui.ports) {
-                    GroupTitle(I18n.tr("Чьи это порты (root)"))
-                    Text(I18n.tr(if (ui.rootOn) "Нужен root: без него Android не даёт приложению узнать, кому принадлежит порт. Кнопка один раз запросит root-доступ, прочитает список сокетов и пакетов и ничего не изменит. Порты берутся из последней проверки сети."
-                        else "Нужен root. Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."),
-                        Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (ui.rootOn) FilledTonalButton({ model.owners() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.ownersBusy, shape = RoundedCornerShape(16.dp)) {
-                        if (ui.ownersBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                        Text(I18n.tr(if (ui.ownersBusy) "Проверяю…" else "Узнать, чьи порты (root)"))
-                    }
-                    if (ui.rootOn) ui.owners?.items?.forEach { o ->
-                        Panel(Modifier.padding(top = 8.dp)) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(I18n.tr("Порт {0}".replace("{0}", o.port.toString())), style = MaterialTheme.typography.titleSmall)
-                                Text(I18n.tr(o.label), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = if (o.self) Pal.Red else MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (o.self) Text(I18n.tr("Это порт самого {0}: так быть не должно, сообщите об этом.".replace("{0}", BRAND)), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = Pal.Red)
-                            }
-                        }
-                    }
-                }
                 GroupTitle(I18n.tr("Что видят другие приложения"))
-                Text(I18n.tr("Проверка без root: что о VPN может узнать любое приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.".replace("{0}", BRAND)),
+                Text(I18n.tr("Проверка средствами Android: что о VPN может узнать обычное приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.".replace("{0}", BRAND)),
                     Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton({ model.traces() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ui.ready && !ui.traceBusy, shape = RoundedCornerShape(16.dp)) {
                     if (ui.traceBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
@@ -217,25 +198,10 @@ internal fun MainActivity.ShieldDialog() {
                     Text(I18n.tr("Признак VPN виден в {0} из {1} измеренных проверок.".replace("{0}", seen.toString()).replace("{1}", measured.toString())), Modifier.padding(top = 10.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall,
                         color = if (measured == 0) Pal.Gray else if (seen > 0) Pal.Amber else Pal.Green)
                     if (tr.session != ui.since || !ui.connected) Notice(I18n.tr("Результат относится к прошлому подключению. Проверьте снова."), Pal.Amber)
-                    if (seen > 0) Text(I18n.tr("Это не ошибка: система показывает приложениям, что VPN есть. {0} эти признаки не скрывает. Скрывают их внешние модули на телефоне с root. Исключение приложения из туннеля (например банка) направляет его трафик мимо VPN, но признаки VPN остаются.".replace("{0}", BRAND)),
+                    if (seen > 0) Text(I18n.tr("Это не ошибка: система показывает приложениям, что VPN есть. {0} эти признаки не скрывает. Исключение приложения из туннеля (например банка) направляет его трафик мимо VPN, но признаки VPN остаются.".replace("{0}", BRAND)),
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     tr.items.forEach { t ->
                         TraceRow(t.title, t.detail, t.state, when (t.state) { TraceState.SEEN -> "Виден"; TraceState.CLEAN -> "Не виден"; TraceState.UNKNOWN -> "Не удалось измерить" })
-                    }
-                    GroupTitle(I18n.tr("Сравнение с эталоном (root)"))
-                    Text(I18n.tr(if (ui.rootOn) "Root покажет, что в системе на самом деле: какие VPN-интерфейсы есть, и входит ли {0} в правила VPN. Так видно разницу между «признака нет» и «признак есть, но приложению закрыт». Только чтение.".replace("{0}", BRAND)
-                        else "Нужен root. Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."),
-                        Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (ui.rootOn) {
-                        FilledTonalButton({ model.truth() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ui.ready && !ui.truthBusy, shape = RoundedCornerShape(16.dp)) {
-                            if (ui.truthBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                            Text(I18n.tr(if (ui.truthBusy) "Проверяю…" else "Сравнить с эталоном (root)"))
-                        }
-                        ui.truth?.let { tt ->
-                            if (tt.traceAt != tr.at) Notice(I18n.tr("Сравнение относится к прошлой проверке. Запустите его снова."), Pal.Amber)
-                            Spacer(Modifier.height(8.dp))
-                            tt.notes.forEach { n -> TraceRow(n.title, n.detail, n.state, n.word) }
-                        }
                     }
                 }
                                                 }
