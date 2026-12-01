@@ -71,7 +71,7 @@ object ProblemReport {
         line("• Маршрутизация: стратегия ${DS.getOrElse(AppState.domainStrategy) { "?" }}; остальной трафик ${ACT.getOrElse(AppState.defaultAction) { "?" }}; правил ${AppState.rules.size}, из них выключено ${AppState.rules.count { !it.enabled }}")
         line("• Kill switch: ${AppState.killSwitch}; переподключение при смене сети: ${AppState.reconnectNet}; автопереключение: ${AppState.autoSwitch}")
         line("• Фрагментация: ${AppState.fragment}; без IPv6: ${AppState.blockV6}; поддельный DNS: ${AppState.fakeDns}; определение адреса: ${AppState.sniff}; игровой режим: ${AppState.gameMode}")
-        line("• Замер: ${PING.getOrElse(AppState.pingMode) { "?" }}, потоков ${if (AppState.pingThreads == 0) "авто" else AppState.pingThreads.toString()}; Hysteria2 по таймеру: ${AppState.hyRestart}; Root-функции: ${AppState.rootOn}")
+        line("• Замер: ${PING.getOrElse(AppState.pingMode) { "?" }}, потоков ${if (AppState.pingThreads == 0) "авто" else AppState.pingThreads.toString()}; Hysteria2 по таймеру: ${AppState.hyRestart}")
         line("• Серверов: ${AppState.servers.size}, подписок: ${AppState.subs.size}")
         val log = LogTail.read(File(ctx.filesDir, "xray.log")).ifBlank { RayVpnService.logTail }
         if (log.isNotBlank()) { line(); line("Конец журнала Xray:"); log.trim().lines().takeLast(40).forEach { line(it.take(300)) } }
