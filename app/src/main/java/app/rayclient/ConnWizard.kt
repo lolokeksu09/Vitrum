@@ -75,7 +75,8 @@ object ConnWizard {
     const val MIN_PLAUSIBLE = 1_767_225_600_000L
 
     @Suppress("DEPRECATION")
-    fun run(ctx: Context, sv: Server?): String {
+    fun run(ctx: Context, sv: Server?, allowed: () -> Boolean = { true }): String {
+        requireDiagnosticActive(allowed)
         val steps = mutableListOf<WStep>()
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         val caps = runCatching { cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }.filter { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } }.getOrDefault(emptyList())
@@ -86,12 +87,14 @@ object ConnWizard {
         steps += clockStep(runCatching { android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.AUTO_TIME) == 1 }.getOrNull(), System.currentTimeMillis())
         steps += backgroundStep(Background.ignoringBatteryOptimizations(ctx))
         steps += serverStep(sv != null)
+        requireDiagnosticActive(allowed)
         if (sv != null && !sv.isAuto) {
             val p = runCatching { Links.parse(sv.link) }.getOrNull()
             if (p == null) steps += WStep("Ссылка сервера", WState.FAIL, "не разобрана", "Удалите сервер и добавьте заново или обновите подписку.")
             else {
                 val t0 = System.nanoTime()
                 val addr = runCatching { InetAddress.getByName(p.host) }.getOrNull()
+                requireDiagnosticActive(allowed)
                 steps += dnsStep(addr != null, (System.nanoTime() - t0) / 1_000_000)
                 if (addr != null) {
                     if (p.proto == "hysteria2") steps += tcpStep(false, 0, udpOnly = true)
@@ -103,6 +106,7 @@ object ConnWizard {
                 }
             }
         } else if (sv != null) steps += WStep("Адрес сервера", WState.OK, "авто-сервер: сервер выбирает балансировщик, подробная проверка одной ссылки не нужна")
+        requireDiagnosticActive(allowed)
         return "Проверка идёт мимо VPN (приложение вне туннеля). Адрес сервера определяет системный DNS, остальные данные уходят на сам выбранный сервер.\n\n" + format(steps)
     }
 }

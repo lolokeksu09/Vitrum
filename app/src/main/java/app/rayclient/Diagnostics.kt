@@ -13,7 +13,8 @@ import javax.net.ssl.SSLSocket
 
 /** Пошаговая проверка одного сервера: где именно обрывается цепочка. */
 object Diagnostics {
-    fun run(sv: Server): String {
+    fun run(sv: Server, allowed: () -> Boolean = { true }): String {
+        requireDiagnosticActive(allowed)
         val out = StringBuilder()
         fun line(s: String) { out.append(s).append('\n') }
         val ctx = AppState.context()
@@ -27,6 +28,7 @@ object Diagnostics {
         line("Протокол: ${p.proto}, сеть: $network, защита: $security")
         val ip = try { java.net.InetAddress.getAllByName(p.host).let { a -> (a.firstOrNull { it is java.net.Inet4Address } ?: a.first()).hostAddress!! } }
             catch (e: Exception) { line("1. Адрес ${p.host}: не найден (${e.javaClass.simpleName})"); return out.toString() }
+        requireDiagnosticActive(allowed)
         line("1. Адрес ${p.host} → $ip")
         // 2. TCP
         if (p.proto != "hysteria2") {
@@ -34,6 +36,7 @@ object Diagnostics {
             line(try { Socket().use { it.connect(InetSocketAddress(ip, p.port), 4000) }; "2. TCP ${p.port}: открыт, ${(System.nanoTime() - t0) / 1_000_000} мс" }
                 catch (e: Exception) { "2. TCP ${p.port}: ${e.javaClass.simpleName} ${e.message ?: ""}" })
         } else line("2. TCP пропущен: Hysteria2 работает по UDP")
+        requireDiagnosticActive(allowed)
         // 3. TLS-рукопожатие без отправки данных
         if (security == "tls" || security == "reality") {
             val sni = net?.optJSONObject(if (security == "tls") "tlsSettings" else "realitySettings")?.optString("serverName") ?: p.host
@@ -51,22 +54,27 @@ object Diagnostics {
                 }
             } catch (e: Exception) { "3. TLS с SNI $sni: ${e.javaClass.simpleName} ${e.message?.take(80) ?: ""}" })
         }
+        requireDiagnosticActive(allowed)
         // 4. Xray: HEAD строго через этот сервер (через сокет в приватной папке, без портов)
         try {
             val started = IsolatedProbeProcess.run(ctx, { dir ->
                 ConfigBuilder.buildProbe(listOf(p to ip), dir.absolutePath, "info")
             }) { dir, log, handle ->
                 val sock = File(dir, "p0.sock")
-                if (!IsolatedProbeProcess.awaitSocket(handle, sock)) line("4. Xray не запустился или сокет не создан") else {
+                if (!IsolatedProbeProcess.awaitSocket(handle, sock, allowed)) line("4. Xray не запустился или сокет не создан") else {
                     val url = AppState.pingUrl
-                    val r = HeadProbe.head(url, Pinger.connector(sock.absolutePath))
+                    val r = HeadProbe.head(url, Pinger.connector(sock.absolutePath), allowed = allowed)
+                    requireDiagnosticActive(allowed)
                     line("4. HEAD ${HeadProbe.plain(url)} через сервер: " + if (r.ms >= 0) "${r.ms} мс" else "нет ответа (${r.note})")
                 }
+                requireDiagnosticActive(allowed)
                 val tail = runCatching { log.readLines().filter { it.isNotBlank() }.takeLast(8).joinToString("\n") { it.replace(Regex("^\\d{4}/\\d\\d/\\d\\d "), "").take(220) } }.getOrDefault("")
                 if (tail.isNotBlank()) { line("Лог Xray:"); line(tail) }
             }
             if (!started) line("4. Xray не запустился или сокет не создан")
-        } catch (e: Exception) { line("4. Ошибка: ${e.message}") }
+        } catch (e: java.util.concurrent.CancellationException) { throw e }
+        catch (e: Exception) { line("4. Ошибка: ${e.message}") }
+        requireDiagnosticActive(allowed)
         return out.toString()
     }
 }

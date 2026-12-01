@@ -40,14 +40,14 @@ internal class DiagnosticViewModel(private val repository: DiagnosticRepository)
             repository.setDiagnosticBusy(true)
             repository.setReport(null)
             try {
-                val report = repository.run(kind, selected)
+                val report = repository.run(kind, selected, owner)
                 val current = repository.current()
-                if (owner.matches(current.session, current.selected?.link)) repository.setReport(report, owner)
+                if (owner.allows(current.session, current.selected?.link, true, AppState.frozen, Demo.active)) repository.setReport(report, owner)
             }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 val current = repository.current()
-                if (owner.matches(current.session, current.selected?.link)) repository.setReport("Ошибка", owner)
+                if (owner.allows(current.session, current.selected?.link, true, AppState.frozen, Demo.active)) repository.setReport("Ошибка", owner)
             }
             finally { diagnosticStopping.value = false; repository.setDiagnosticBusy(false) }
         }

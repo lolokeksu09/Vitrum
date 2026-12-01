@@ -59,4 +59,16 @@ class IsolatedProbeProcessTest {
         assertEquals("config", result.exceptionOrNull()?.message)
         assertTrue(folder.root.listFiles()!!.isEmpty())
     }
+
+    @Test fun cancellationStillStopsOnlyOwnedProcessAndDeletesPrivateFiles() {
+        val stopped = mutableListOf<Int>()
+        val result = runCatching {
+            IsolatedProbeProcess.run(folder.root, { "synthetic" }, { _, _ -> 17 }, { stopped += it }) { _, _, _ ->
+                requireDiagnosticActive { false }
+            }
+        }
+        assertTrue(result.exceptionOrNull() is java.util.concurrent.CancellationException)
+        assertEquals(listOf(17), stopped)
+        assertTrue(folder.root.listFiles()!!.isEmpty())
+    }
 }
