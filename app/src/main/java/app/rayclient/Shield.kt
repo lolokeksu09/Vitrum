@@ -49,6 +49,7 @@ object Shield {
     fun inputFrom(ctx: Context): ShieldInput {
         val ao = runCatching { Settings.Secure.getString(ctx.contentResolver, "always_on_vpn_app") }.getOrNull()
         val lock = runCatching { Settings.Secure.getInt(ctx.contentResolver, "always_on_vpn_lockdown", 0) }.getOrDefault(0)
+        val installSource = installer(ctx)
         val direct = (if (AppState.appMode != 0) 1 else 0) + (if (AppState.exceptRu) 1 else 0) + (if (AppState.useWhitelist) 1 else 0) + AppState.presets.size + AppState.rules.count { it.action == 1 }
         return ShieldInput(AppState.killSwitchEffective(), AppState.reconnectNet, AppState.dnsDoh,
             AppState.subs.filter { it.url.startsWith("http://") }.map { it.name }, AppState.subs.isNotEmpty(),
@@ -59,7 +60,7 @@ object Shield {
             batteryOk = Background.ignoringBatteryOptimizations(ctx),
             autoTime = runCatching { Settings.Global.getInt(ctx.contentResolver, "auto_time") == 1 }.getOrNull(),
             vpnIfaces = if (RayVpnService.connected) null else vpnIfaces(), vpnApps = vpnApps(ctx),
-            installerKnown = installer(ctx).first, installer = installer(ctx).second,
+            installerKnown = installSource.first, installer = installSource.second,
             evidenceToken = ConnectionEvidence.token)
     }
 
