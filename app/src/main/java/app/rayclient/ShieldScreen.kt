@@ -208,7 +208,7 @@ internal fun MainActivity.ShieldDialog() {
                 GroupTitle(I18n.tr("Что видят другие приложения"))
                 Text(I18n.tr("Проверка без root: что о VPN может узнать любое приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.".replace("{0}", BRAND)),
                     Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton({ model.traces() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ui.connected && !ui.traceBusy, shape = RoundedCornerShape(16.dp)) {
+                FilledTonalButton({ model.traces() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ui.ready && !ui.traceBusy, shape = RoundedCornerShape(16.dp)) {
                     if (ui.traceBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                     Text(I18n.tr(if (ui.traceBusy) "Проверяю…" else if (ui.trace == null) "Проверить, что видят другие приложения" else "Проверить снова"))
                 }
@@ -227,7 +227,7 @@ internal fun MainActivity.ShieldDialog() {
                         else "Нужен root. Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root»."),
                         Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (ui.rootOn) {
-                        FilledTonalButton({ model.truth() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.truthBusy, shape = RoundedCornerShape(16.dp)) {
+                        FilledTonalButton({ model.truth() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ui.ready && !ui.truthBusy, shape = RoundedCornerShape(16.dp)) {
                             if (ui.truthBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                             Text(I18n.tr(if (ui.truthBusy) "Проверяю…" else "Сравнить с эталоном (root)"))
                         }
