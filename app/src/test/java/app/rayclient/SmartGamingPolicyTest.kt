@@ -65,4 +65,14 @@ class SmartGamingPolicyTest {
         assertFalse(measurement.matches(server, AutoPlan("Synthetic", emptyList(), emptyList(), null)))
         assertFalse(measurement.matches(null, plan))
     }
+    @Test fun replayResetNeverRetainsRecommendationButPreservesHistory() {
+        val best = row("best", List(12) { 40 })
+        val state = GameUiState(false, "example.org", null, listOf(best), false, true,
+            "best", false, emptyList(), 0, best, 301001)
+        val reset = state.withoutRecommendation()
+        assertNull(reset.recommendation)
+        assertNull(reset.recommendationExpiresAt)
+        assertEquals(state.results, reset.results)
+        assertEquals(state.selectedId, reset.selectedId)
+    }
 }
