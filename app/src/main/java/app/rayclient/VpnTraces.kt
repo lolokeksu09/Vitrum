@@ -144,6 +144,7 @@ object VpnTraces {
         if (!RayVpnService.connected) { AppState.message = "Сначала подключитесь к серверу: без VPN проверять нечего."; return }
         val owner = ShieldProbePolicy.current()
         if (!owner.ready || !ShieldProbePolicy.active(owner)) return
+        val historyTicket = ShieldAuditHistory.begin()
         AppState.traceResult = null
         AppState.truthResult = null
         AppState.traceBusy = true
@@ -154,7 +155,7 @@ object VpnTraces {
                 val result = TraceResult(evaluate(probe(app)), System.currentTimeMillis(), owner.since, owner.token)
                 if (ShieldProbePolicy.active(owner)) {
                     AppState.traceResult = result
-                    ShieldAuditHistory.record(ShieldAuditPolicy.captureTrace(result))
+                    ShieldAuditHistory.record(historyTicket, ShieldAuditPolicy.captureTrace(result))
                 }
             }
             finally { AppState.traceBusy = false }
