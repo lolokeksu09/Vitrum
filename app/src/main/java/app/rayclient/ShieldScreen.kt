@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 internal fun MainActivity.ShieldDialog() {
     if (!AppState.showShield) return
     val model = shieldViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val dns by model.dns.collectAsStateWithLifecycle()
+    val dnsBusy by model.dnsBusy.collectAsStateWithLifecycle()
     val close = { model.reset(); AppState.showShield = false }
     DisposableEffect(model) { onDispose { model.reset() } }
     var section by rememberSaveable { mutableIntStateOf(0) }
@@ -103,17 +106,17 @@ internal fun MainActivity.ShieldDialog() {
                             style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                         val v4 = familyProof?.ipv4
                         val v6 = familyProof?.ipv6
-                        Text(I18n.tr("IPv4 HTTP: {0}".replace("{0}", when {
+                        Text(I18n.tr("IPv4: {0}".replace("{0}", when {
                             v4?.status == FamilyHttpStatus.REACHABLE -> I18n.tr("ответ через Xray · {0} мс".replace("{0}", v4.ms.toString()))
                             familyProof?.running == true -> "проверяется"
-                            v4?.issue != null -> "UNKNOWN · " + I18n.tr(v4.issue.label)
-                            else -> "UNKNOWN · не проверено или результат устарел"
+                            v4?.issue != null -> I18n.tr(v4.issue.label)
+                            else -> "не проверено или результат устарел"
                         })), style = MaterialTheme.typography.bodyMedium)
-                        Text(I18n.tr("IPv6 HTTP: {0}".replace("{0}", when {
+                        Text(I18n.tr("IPv6: {0}".replace("{0}", when {
                             v6?.status == FamilyHttpStatus.REACHABLE -> I18n.tr("ответ через Xray · {0} мс".replace("{0}", v6.ms.toString()))
                             familyProof?.running == true -> "проверяется"
-                            v6?.issue != null -> "UNKNOWN · " + I18n.tr(v6.issue.label)
-                            else -> "UNKNOWN · не проверено или результат устарел"
+                            v6?.issue != null -> I18n.tr(v6.issue.label)
+                            else -> "не проверено или результат устарел"
                         })), style = MaterialTheme.typography.bodyMedium)
                                                 ShieldDetails {
                                                     ShieldHint("Только по нажатию: два запроса к api4.ipify.org и api6.ipify.org через приватный Unix-сокет Xray. HTTP без TLS после выхода с сервера. Публичный IP не сохраняется и не показывается.")
@@ -191,7 +194,7 @@ internal fun MainActivity.ShieldDialog() {
                 GroupTitle(I18n.tr("Что видят другие приложения"))
                 Text(I18n.tr("Проверка без root: что о VPN может узнать любое приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.".replace("{0}", BRAND)),
                     Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton({ model.traces() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.traceBusy, shape = RoundedCornerShape(16.dp)) {
+                FilledTonalButton({ model.traces() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = ui.connected && !ui.traceBusy, shape = RoundedCornerShape(16.dp)) {
                     if (ui.traceBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                     Text(I18n.tr(if (ui.traceBusy) "Проверяю…" else if (ui.trace == null) "Проверить, что видят другие приложения" else "Проверить снова"))
                 }
