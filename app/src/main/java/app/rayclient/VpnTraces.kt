@@ -17,7 +17,7 @@ enum class TraceState { SEEN, CLEAN, UNKNOWN }
 class TraceItem(val key: String, val title: String, val state: TraceState, val detail: String)
 
 /** Итог проверки; session нужен, чтобы пометить результат прошлого подключения. */
-class TraceResult(val items: List<TraceItem>, val at: Long, val session: Long)
+class TraceResult(val items: List<TraceItem>, val at: Long, val session: Long, val evidenceToken: Long? = null)
 
 /** Сырые наблюдения; null — проба не отработала. Без типов Android, чтобы логику проверяли обычные тесты. */
 class TraceSnapshot(
@@ -142,13 +142,17 @@ object VpnTraces {
     fun run(ctx: Context) {
         if (AppState.traceBusy) return
         if (!RayVpnService.connected) { AppState.message = "Сначала подключитесь к серверу: без VPN проверять нечего."; return }
+        val owner = ShieldProbePolicy.current()
+        if (!owner.ready || !ShieldProbePolicy.active(owner)) return
+        AppState.traceResult = null
+        AppState.truthResult = null
         AppState.traceBusy = true
-        val app = ctx.applicationContext; val session = RayVpnService.since
-        val token = ConnectionEvidence.token
+        val app = ctx.applicationContext
         Thread {
             try {
-                val result = TraceResult(evaluate(probe(app)), System.currentTimeMillis(), session)
-                if (RayVpnService.connected && RayVpnService.since == session && ConnectionEvidence.token == token) {
+                if (!ShieldProbePolicy.active(owner)) return@Thread
+                val result = TraceResult(evaluate(probe(app)), System.currentTimeMillis(), owner.since, owner.token)
+                if (ShieldProbePolicy.active(owner)) {
                     AppState.traceResult = result
                     ShieldAuditHistory.record(ShieldAuditPolicy.captureTrace(result))
                 }

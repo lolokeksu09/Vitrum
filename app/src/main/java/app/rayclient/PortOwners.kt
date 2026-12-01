@@ -8,7 +8,10 @@ class Listener(val port: Int, val uid: Int)
 /** uid == null: слушающего сокета с этим портом не нашли (порт мог закрыться). */
 class PortOwner(val port: Int, val uid: Int?, val label: String, val self: Boolean)
 
-class PortOwnersResult(val items: List<PortOwner>, val at: Long)
+class PortOwnersResult(val items: List<PortOwner>, val at: Long, scan: ShieldNet? = null) {
+    private val source = scan?.let { java.lang.ref.WeakReference(it) }
+    fun belongsTo(scan: ShieldNet?): Boolean = scan != null && source?.get() === scan
+}
 
 /**
  * «Чьи это порты» (нужен root): «Щит» находит открытые порты на 127.0.0.1, но без root не может сказать, чьи они, потому что
@@ -63,17 +66,27 @@ object PortOwners {
     fun run(ctx: Context) {
         if (AppState.ownersBusy) return
         if (!AppState.rootOn) { AppState.message = "Root-функции выключены. Включите их в «Настройки → Сервис → Root»."; return }
-        val ports = AppState.shieldNet?.ports.orEmpty()
+        val scan = ShieldAuxEvidence.currentPorts()
+        val ports = scan?.ports.orEmpty()
         if (ports.isEmpty()) { AppState.message = "Нет открытых портов в последней проверке сети."; return }
+        val owner = ShieldProbePolicy.current()
+        fun allowed() = AppState.rootOn && ShieldProbePolicy.active(owner) &&
+            scan != null && ShieldAuxEvidence.currentPorts() === scan
+        if (!allowed()) return
+        AppState.portOwners = null
         AppState.ownersBusy = true
         val myUid = android.os.Process.myUid()
         Thread {
             try {
+                if (!allowed()) return@Thread
                 if (!RootShell.available()) { AppState.message = "Нет root-доступа. Выдайте его приложению в менеджере root и повторите."; return@Thread }
+                if (!allowed()) return@Thread
                 val tcp = RootShell.run("cat /proc/net/tcp /proc/net/tcp6")
                 if (!tcp.ok && tcp.out.isBlank()) { AppState.message = "Не удалось прочитать список сокетов."; return@Thread }
+                if (!allowed()) return@Thread
                 val pk = RootShell.run("cmd package list packages -U").out
-                AppState.portOwners = PortOwnersResult(owners(ports, parseListeners(tcp.out), parsePackages(pk), myUid), System.currentTimeMillis())
+                val result = PortOwnersResult(owners(ports, parseListeners(tcp.out), parsePackages(pk), myUid), System.currentTimeMillis(), scan)
+                if (allowed()) AppState.portOwners = result
             } finally { AppState.ownersBusy = false }
         }.start()
     }

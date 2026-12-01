@@ -235,3 +235,7 @@ Shield action center integrated via #251. See [verified integration and candidat
 ## Shield diagnostic ownership
 
 Shield network diagnostics now carry the captured connection owner through the existing port scan, direct-IP fallback, VPN-IP fallback and chained family probes. A direct-IP confirmation applies only to the session captured when the dialog opened; changed session, frozen/demo or switching state prevents obsolete work. Existing consent and targets unchanged. Cancellation is cooperative; already-started socket operations may drain. Four regression cases authored; local red/green execution not available. Exact-head CI and device acceptance pending.
+
+## Shield auxiliary evidence
+
+After #253 and #254 merged with identical tested trees, verified #254 JUnit artifact 15481787083 (SHA-256 2f91ee56eee716feef69750bc1794b5afed326dc581be55f5dce9f9df17a069f): 688 tests, 683 passed, 5 skipped, no failures/errors; all 35 Shield tests passed. Follow-up binds existing port ownership and root comparison observations to the exact source scan/trace using weak references, rejects stale scan and connection generation, and checks current ownership before each existing root read. No new root capability, command, network target, persistence or routing change. Four regression cases authored; local red/green execution not available; exact-head CI and device acceptance pending.

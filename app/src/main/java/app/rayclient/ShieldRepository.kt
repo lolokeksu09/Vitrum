@@ -41,6 +41,10 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
     private val app = context.applicationContext
     override fun current(): ShieldUiState {
         val checks = Shield.evaluate(app)
+        val owner = ShieldProbePolicy.current()
+        val now = System.currentTimeMillis()
+        val net = AppState.shieldNet.takeIf { ShieldAuxEvidence.portsCurrent(it, owner, now) }
+        val trace = AppState.traceResult.takeIf { ShieldAuxEvidence.traceCurrent(it, owner) }
         return ShieldUiState(checks, Shield.score(checks), FamilyHttpProbe.current(System.currentTimeMillis()),
             ShieldAuditHistory.entries.toList(), AppState.shieldBusy,
             RayVpnService.connected && !RayVpnService.busy && !RayVpnService.blocked && !RayVpnService.switching &&
@@ -48,8 +52,9 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
             RayVpnService.connected, RayVpnService.since, AppState.blockV6,
             DnsRoutePolicy.describe(RoutingOptions(rules = AppState.rules.toList(), doh = AppState.dnsDoh,
                 blockV6 = AppState.blockV6, fakeDns = AppState.fakeDns, defaultAction = AppState.defaultAction)),
-            AppState.shieldNet?.ports?.isNotEmpty() == true, AppState.rootOn, AppState.ownersBusy,
-            AppState.portOwners, AppState.traceBusy, AppState.traceResult, AppState.truthBusy, AppState.truthResult)
+            net?.ports?.isNotEmpty() == true, AppState.rootOn, AppState.ownersBusy,
+            AppState.portOwners?.takeIf { AppState.rootOn && it.belongsTo(net) }, AppState.traceBusy, trace,
+            AppState.truthBusy, AppState.truthResult?.takeIf { AppState.rootOn && it.belongsTo(trace) })
     }
     override fun dnsKey() = DnsInspectionKey(
         AppState.activeProfile,

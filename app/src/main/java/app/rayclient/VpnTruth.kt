@@ -3,7 +3,10 @@ package app.rayclient
 /** Строка итога сравнения. word — короткая пометка справа, state задаёт цвет (SEEN — жёлтый, CLEAN — зелёный, UNKNOWN — серый). */
 class TruthNote(val title: String, val detail: String, val state: TraceState, val word: String)
 
-class TruthResult(val notes: List<TruthNote>, val at: Long, val traceAt: Long)
+class TruthResult(val notes: List<TruthNote>, val at: Long, val traceAt: Long, trace: TraceResult? = null) {
+    private val source = trace?.let { java.lang.ref.WeakReference(it) }
+    fun belongsTo(trace: TraceResult?): Boolean = trace != null && source?.get() === trace
+}
 
 /** Правило маршрутизации «uid из диапазона идёт в таблицу VPN». */
 class VpnRule(val from: Int, val to: Int, val table: String)
@@ -74,17 +77,27 @@ object VpnTruth {
     fun run() {
         if (AppState.truthBusy) return
         if (!AppState.rootOn) { AppState.message = "Root-функции выключены. Включите их в «Настройки → Сервис → Root»."; return }
-        val tr = AppState.traceResult
+        val tr = ShieldAuxEvidence.currentTrace()
         if (tr == null) { AppState.message = "Сначала запустите проверку «Что видят другие приложения»."; return }
+        val owner = ShieldProbePolicy.current()
+        fun allowed() = AppState.rootOn && ShieldProbePolicy.active(owner) &&
+            ShieldAuxEvidence.currentTrace() === tr
+        if (!allowed()) return
+        AppState.truthResult = null
         AppState.truthBusy = true
         val uid = android.os.Process.myUid()
         Thread {
             try {
+                if (!allowed()) return@Thread
                 if (!RootShell.available()) { AppState.message = "Нет root-доступа. Выдайте его приложению в менеджере root и повторите."; return@Thread }
-                val lk = RootShell.run("ip -o link show"); val rl = RootShell.run("ip rule show")
+                if (!allowed()) return@Thread
+                val lk = RootShell.run("ip -o link show")
+                if (!allowed()) return@Thread
+                val rl = RootShell.run("ip rule show")
                 val links = if (lk.ok) parseLinks(lk.out) else null
                 val rules = if (rl.ok) parseVpnRules(rl.out, links.orEmpty()) else null
-                AppState.truthResult = TruthResult(evaluate(tr.items, links, rules, uid), System.currentTimeMillis(), tr.at)
+                val result = TruthResult(evaluate(tr.items, links, rules, uid), System.currentTimeMillis(), tr.at, tr)
+                if (allowed()) AppState.truthResult = result
             } finally { AppState.truthBusy = false }
         }.start()
     }
