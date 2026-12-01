@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 
 internal data class ProbeSession(val serverId: String?, val since: Long, val token: Long, val path: String, val ready: Boolean,
     val link: String? = null)
@@ -26,6 +28,11 @@ internal enum class DiagnosticKind { WIZARD, SERVER, PORTS, ALL_PORTS }
 internal object DiagnosticRequestPolicy {
     fun sameSession(original: ProbeSession, current: ProbeSession): Boolean =
         original.ready && current.ready && original == current
+    /** Hot-path guard: avoid catalog lookup on every bounded socket read. Full identity is checked before and after the operation. */
+    fun continueSpeed(original: ProbeSession, current: ProbeSession, active: Boolean, frozen: Boolean, demo: Boolean): Boolean =
+        active && !frozen && !demo && original.ready && current.ready && original.since > 0L &&
+            original.serverId == current.serverId && original.since == current.since &&
+            original.token == current.token && original.path == current.path
     fun allow(kind: DiagnosticKind, directConsent: Boolean): Boolean =
         kind != DiagnosticKind.PORTS && kind != DiagnosticKind.ALL_PORTS || directConsent
 }
@@ -47,14 +54,16 @@ internal interface DiagnosticRepository {
 
 internal class LegacyDiagnosticRepository(context: Context) : DiagnosticRepository {
     private val app = context.applicationContext
-    private fun session(): ProbeSession {
+    private fun transport(): ProbeSession {
         val selected = AppState.selectedId
         return ProbeSession(selected, RayVpnService.since,
             ConnectionEvidence.token, Pinger.probePath, RayVpnService.connected && !RayVpnService.busy &&
-                !RayVpnService.blocked && !RayVpnService.switching && Pinger.probePath.isNotBlank(),
-            AppState.servers.firstOrNull { it.id == selected }?.link)
+                !RayVpnService.blocked && !RayVpnService.switching && RayVpnService.since > 0L && Pinger.probePath.isNotBlank())
     }
-    override val snapshots = snapshotFlow { current() }
+    private fun session(): ProbeSession = transport().let { transport ->
+        transport.copy(link = AppState.servers.firstOrNull { it.id == transport.serverId }?.link)
+    }
+    override val snapshots = ConnectionEvidence.observe { snapshotFlow { current() } }
     @Volatile private var speedSession: ProbeSession? = null
     private var reportOwner by androidx.compose.runtime.mutableStateOf<DiagnosticOwner?>(null)
     override fun current(): DiagnosticUiState {
@@ -68,9 +77,11 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
         current, RayVpnService.logTail)
     }
     override suspend fun run(kind: DiagnosticKind, server: Server?): String = withContext(Dispatchers.IO) {
+        coroutineContext.ensureActive()
         when (kind) {
             DiagnosticKind.WIZARD -> {
                 val w = ConnWizard.run(app, server)
+                coroutineContext.ensureActive()
                 if (server != null && !ConnWizard.hasCause(w)) w + "\n\n— Подробная проверка сервера —\n" + Diagnostics.run(server) else w
             }
             DiagnosticKind.SERVER -> server?.let { Diagnostics.run(it) }.orEmpty()
@@ -79,7 +90,15 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
         }
     }
     override suspend fun speed(session: ProbeSession, url: String) = withContext(Dispatchers.IO) {
-        SpeedTest.measure(Pinger.connector(session.path), url.ifBlank { SpeedTest.DEFAULT_URL })
+        val owner = coroutineContext
+        if (!DiagnosticRequestPolicy.sameSession(session, this@LegacyDiagnosticRepository.session()))
+            return@withContext SpeedResult(0, 0, 0, "Отменено")
+        val result = SpeedTest.measure(Pinger.connector(session.path), url.ifBlank { SpeedTest.DEFAULT_URL }, allowed = {
+            DiagnosticRequestPolicy.continueSpeed(session, transport(), owner.isActive, AppState.frozen, Demo.active)
+        })
+        owner.ensureActive()
+        if (DiagnosticRequestPolicy.sameSession(session, this@LegacyDiagnosticRepository.session()) && !AppState.frozen && !Demo.active)
+            result else SpeedResult(0, 0, 0, "Отменено")
     }
     override suspend fun traffic(period: AppTraffic.Period) = withContext(Dispatchers.IO) { AppTraffic.query(app, period) }
     override fun setDiagnosticBusy(busy: Boolean) { AppState.diagBusy = busy }
