@@ -32,3 +32,7 @@ Home derives a local explanation from the existing manual HTTP proof and Smart F
 ### I6 — Smart Recommendations
 
 Home presents at most one contextual recommendation inside Connection Intelligence. Current HTTP and watcher evidence determine the action: inspect device network for an unavailable network; open the existing journal for unavailable internal probe; manually recheck HTTP failures or mixed evidence; compare servers after degradation only when another distinct catalog entry exists, otherwise recheck. Unknown, healthy, collecting or checking states produce no recommendation. Demo/frozen modes suppress recommendations. The action is revalidated against current session/server/token and evidence timestamps before execution. Navigation never selects or switches a server; only an explicit recheck uses the existing manual probe. No automatic checks, new endpoints, cloud services, storage or changes to Kill Switch or routing. RU/EN copy and 48 dp minimum button height; eight JVM regression cases authored. CI, accessible rendering and physical acceptance remain separate gates.
+
+### Integrated 2.1.9 candidate
+
+All six stages merged. Exact-head JUnit report 46514637759 contains 40 passing Intelligence cases, no skips within these suites. Candidate introduces one-shot visible gaming expiry and consolidated Home evidence panel with a single manual probe button; adds integration tests. See [2.1.9 candidate](releases/v2.1.9.md) for gates and residual limitations. No new signed artifact or hardware acceptance yet.

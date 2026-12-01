@@ -187,3 +187,5 @@ Pull requests are reviewed by the maintainer before merge. Passing CI does not r
 Vitrum is distributed under the [GNU General Public License v3.0](LICENSE). Third-party components are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 [2.1.8 release scope and acceptance](docs/releases/v2.1.8.md). Signed testing release published; full physical matrix remains open.
+
+[2.1.9 Intelligence candidate](docs/releases/v2.1.9.md) — unreleased; all six features integrated, candidate checks and physical acceptance pending.

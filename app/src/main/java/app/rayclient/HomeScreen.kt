@@ -305,8 +305,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
 
         // Manual HTTP evidence only; never imply device-wide leak protection.
         if (connected && !busy && !blocked && !switching) {
-            HomeEvidencePanel(screen, model::checkAccess)
-            HomeConnectionIntelligence(screen) { model.applyRecommendation(it, openServers) }
+            HomeEvidencePanel(screen, model::checkAccess) { model.applyRecommendation(it, openServers) }
         }
         if (connected && !switching && !busy && !blocked) {
             HomeTrafficPanel(screen)
@@ -370,7 +369,8 @@ private fun HomeElapsed(screen: State<HomeUiState>) {
 }
 
 @Composable
-private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: () -> Unit) {
+private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: () -> Unit,
+    onRecommendation: (SmartRecommendation) -> Unit) {
     val evidence by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.evidence } }
     val proof = evidence.proof
     val fresh = evidence.fresh
@@ -408,6 +408,7 @@ private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            HomeConnectionIntelligence(screen, onRecommendation)
             FilledTonalButton(
                 onClick = onCheck,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
@@ -424,7 +425,8 @@ private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>, 
     val analysis by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.connectionAnalysis } }
     val observation by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.failoverAdvisory } }
     val recommendation by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.recommendation } }
-    if (analysis.finding == ConnectionFinding.UNKNOWN) return
+    if (analysis.finding == ConnectionFinding.UNKNOWN ||
+        (analysis.finding == ConnectionFinding.HTTP_RESPONSE && analysis.manual && !analysis.monitor)) return
     val description = when (analysis.finding) {
         ConnectionFinding.UNKNOWN -> "Доступ не проверен"
         ConnectionFinding.OBSERVING -> "Накопление наблюдений"
@@ -443,8 +445,8 @@ private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>, 
         analysis.manual -> "Ручная проверка"
         else -> "Smart Failover"
     }
-    Panel(Modifier.padding(bottom = 10.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Tone.divider)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Connection Intelligence", style = MaterialTheme.typography.titleSmall)
             Text(I18n.tr(description), style = MaterialTheme.typography.bodyMedium)
             Text(I18n.tr(evidenceSource), style = MaterialTheme.typography.bodySmall,
@@ -458,7 +460,6 @@ private fun MainActivity.HomeConnectionIntelligence(screen: State<HomeUiState>, 
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Tone.divider)
                 SmartRecommendationContent(current) { onRecommendation(current) }
             }
-        }
     }
 }
 
@@ -475,7 +476,7 @@ private fun SmartRecommendationContent(recommendation: SmartRecommendation, onAc
     val action = when (recommendation.action) {
         RecommendationAction.NONE -> null
         RecommendationAction.OPEN_JOURNAL -> "Открыть журнал"
-        RecommendationAction.RECHECK -> "Проверить снова"
+        RecommendationAction.RECHECK -> null // Existing manual check button below serves this action.
         RecommendationAction.OPEN_SERVERS -> "Открыть список серверов"
     }
     Text("Smart Recommendations", style = MaterialTheme.typography.titleSmall)

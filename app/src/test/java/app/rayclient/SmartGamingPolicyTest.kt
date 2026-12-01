@@ -45,6 +45,17 @@ class SmartGamingPolicyTest {
         assertFalse(batch.isCurrent("example.org", 1, 2, 999))
     }
 
+    @Test fun visibleRecommendationExpiresWithoutDiscardingHistoricalResults() {
+        val best = row("best", List(12) { 40 })
+        val expiry = SmartGamingPolicy.expiresAt(1000)
+        val state = GameUiState(false, "example.org", null, listOf(best), false, true,
+            "best", false, emptyList(), 0, best, expiry)
+        assertSame(best, state.withoutExpiredRecommendation(expiry - 1).recommendation)
+        assertNull(state.withoutExpiredRecommendation(expiry).recommendation)
+        assertEquals(listOf(best), state.withoutExpiredRecommendation(expiry).results)
+        assertFalse(SmartGamingPolicy.fresh(1000, expiry))
+    }
+
     @Test fun recommendationRequiresOriginalLinkAndAutoPlanIdentity() {
         val server = Server("s", "Synthetic", "vitrum-auto://sub/one", "sub")
         val plan = AutoPlan("Synthetic", emptyList(), emptyList(), null)

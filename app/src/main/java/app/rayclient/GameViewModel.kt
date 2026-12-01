@@ -2,11 +2,22 @@ package app.rayclient
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 
-internal class GameViewModel(private val repository: GameRepository) : ViewModel() {
-    val state = repository.snapshots.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current())
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal class GameViewModel(private val repository: GameRepository,
+    private val now: () -> Long = android.os.SystemClock::elapsedRealtime) : ViewModel() {
+    // Snapshot changes cancel the previous expiry. No polling, probes or timer without a recommendation.
+    val state = repository.snapshots.transformLatest { snapshot ->
+        emit(snapshot.withoutExpiredRecommendation(now()))
+        val expiresAt = snapshot.recommendationExpiresAt ?: return@transformLatest
+        val remaining = expiresAt - now()
+        if (remaining > 0) delay(remaining)
+        emit(snapshot.withoutExpiredRecommendation(expiresAt))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), repository.current().withoutExpiredRecommendation(now()))
     fun setMode(enabled: Boolean) = repository.setMode(enabled)
     fun setTarget(target: String) = repository.setTarget(target)
     val probeTasks = Pinger.taskState

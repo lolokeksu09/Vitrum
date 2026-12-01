@@ -5,7 +5,12 @@ import kotlinx.coroutines.flow.Flow
 
 internal data class GameUiState(val mode: Boolean, val target: String, val live: GameLive?,
     val results: List<GameRow>, val busy: Boolean, val hasServers: Boolean, val selectedId: String?,
-    val connected: Boolean, val apps: List<String>, val appMode: Int, val recommendation: GameRow? = null)
+    val connected: Boolean, val apps: List<String>, val appMode: Int, val recommendation: GameRow? = null,
+    val recommendationExpiresAt: Long? = null) {
+    fun withoutExpiredRecommendation(now: Long): GameUiState =
+        if (recommendationExpiresAt?.let { now >= it } == true)
+            copy(recommendation = null, recommendationExpiresAt = null) else this
+}
 internal interface GameRepository {
     val snapshots: Flow<GameUiState>
     fun current(): GameUiState
@@ -23,9 +28,12 @@ internal object GameAppSelection {
 
 internal object LegacyGameRepository : GameRepository {
     override val snapshots = snapshotFlow { current() }
-    override fun current() = GameUiState(AppState.gameMode, AppState.gameTarget, AppState.gameLive,
-        AppState.gameResults.toList(), AppState.gameBusy, AppState.servers.isNotEmpty(), AppState.selectedId,
-        RayVpnService.connected, AppState.apps.toList(), AppState.appMode, Pinger.gamingRecommendation())
+    override fun current(): GameUiState {
+        val recommendation = Pinger.gamingRecommendationSnapshot()
+        return GameUiState(AppState.gameMode, AppState.gameTarget, AppState.gameLive,
+            AppState.gameResults.toList(), AppState.gameBusy, AppState.servers.isNotEmpty(), AppState.selectedId,
+            RayVpnService.connected, AppState.apps.toList(), AppState.appMode, recommendation?.row, recommendation?.expiresAt)
+    }
     private fun edit(block: SettingsEdit.() -> Unit): Boolean = synchronized(AppState) {
         try {
             SettingsMutation.apply(AppState.frozen, Demo.active, block) { AppState.trySave() }
