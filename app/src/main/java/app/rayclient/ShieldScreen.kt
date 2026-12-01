@@ -5,6 +5,9 @@ package app.rayclient
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -81,7 +84,7 @@ internal fun MainActivity.ShieldDialog() {
                                         ShieldCategory.DNS -> if (dns != null) "Настройки изучены · утечки не проверены" else "Утечки не проверены"
                                         else -> ShieldPresentation.statusLabel(ShieldPresentation.status(rows))
                                     }
-                                    ShieldCategoryCard(category.title, status,
+                                    key(category) { ShieldCategoryCard(category.title, status,
                                         if (category == ShieldCategory.DNS) St.UNKNOWN else ShieldPresentation.status(rows),
                                         expanded, { expandedCategory = if (expanded) null else category.name }) {
                                         rows.forEach { ch -> ShieldCheckRow(ch, apply, batterySettings) }
@@ -96,6 +99,7 @@ internal fun MainActivity.ShieldDialog() {
                                                 }
                                                 Text(I18n.tr("Ответы через VPN"), style = MaterialTheme.typography.titleSmall)
                                                 ShieldHint("Проверяет ответ внешнего узла, а не отсутствие утечек.")
+                                                ShieldHint("Внешняя служба увидит IP выхода VPN.")
                         val ready = ui.ready
                         FilledTonalButton({ model.family() }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             enabled = ready && !ui.busy && familyProof?.running != true) {
@@ -131,7 +135,7 @@ internal fun MainActivity.ShieldDialog() {
                             model.inspectDns()
                         }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !dnsBusy) {
                             if (dnsBusy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                            Text(I18n.tr(if (dnsBusy) "Проверяю…" else "Проверить DNS 53/853 и Private DNS"))
+                            Text(I18n.tr(if (dnsBusy) "Проверяю…" else "Проверить настройки DNS"))
                         }
                                                 if (dns != null) ShieldHint("Результат относится к текущим настройкам.")
                                                 ShieldDetails {
@@ -227,7 +231,7 @@ internal fun MainActivity.ShieldDialog() {
                                                 }
                                             }
                                         }
-                                    }
+                                    } }
                                 }
                             }
                             else -> ShieldHistory(ui.history, onRun = { section = 1 },
@@ -361,7 +365,9 @@ private fun ShieldCategoryCard(title: String, status: String, state: St, expande
                                content: @Composable ColumnScope.() -> Unit) {
     Panel {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = toggle),
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
+                .clickable(role = Role.Button, onClick = toggle),
                 verticalAlignment = Alignment.CenterVertically) {
                 ShieldMark(state)
                 Spacer(Modifier.width(12.dp))
@@ -411,7 +417,7 @@ private fun ShieldOverview(ui: ShieldUiState, onRun: () -> Unit, onOpen: (Shield
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ShieldMark(state, Modifier.padding(end = 4.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(I18n.tr(ShieldPresentation.statusLabel(state)), style = MaterialTheme.typography.headlineSmall, color = shieldColor(state))
+                Text(I18n.tr(if (state == St.OK) "Проверенные пункты в порядке" else ShieldPresentation.statusLabel(state)), style = MaterialTheme.typography.headlineSmall, color = shieldColor(state))
             }
             ShieldHint("Состояние настроек и локальных проверок. Отсутствие утечек не подтверждено.")
             listOf(St.WARN to warnings.size, St.UNKNOWN to checks.count { it.st == St.UNKNOWN }, St.OK to checks.count { it.st == St.OK }).forEach { (kind, count) ->
@@ -423,6 +429,7 @@ private fun ShieldOverview(ui: ShieldUiState, onRun: () -> Unit, onOpen: (Shield
                 }
             }
             ShieldRunButton(ui, onRun)
+            ShieldHint("Прямой IP без отдельного согласия не запрашивается.")
             ShieldDetails {
                 Text(I18n.tr("Оценка настроек и проверок"), style = MaterialTheme.typography.titleSmall)
                 Text(I18n.tr("{0} / 10".replace("{0}", ui.score.value.toString())), style = MaterialTheme.typography.titleLarge)
@@ -454,9 +461,9 @@ private fun ShieldOverview(ui: ShieldUiState, onRun: () -> Unit, onOpen: (Shield
 
 @Composable
 private fun ShieldHistory(history: List<ShieldAuditEntry>, onRun: () -> Unit, onCopy: () -> Unit, onClear: () -> Unit) {
-    ShieldHint("Последние 12 проверок за текущий запуск приложения. Без IP и ссылок серверов.")
+    ShieldHint("Последние 12 результатов за текущий запуск приложения. Без IP и ссылок серверов.")
     if (history.isEmpty()) {
-        RayEmptyState("История диагностик", "Запустите проверку, чтобы увидеть первый результат.",
+        RayEmptyState("История диагностик", "Запустите проверку, чтобы увидеть первый результат.", Modifier,
             actionLabel = "Проверки", onAction = onRun)
         return
     }
