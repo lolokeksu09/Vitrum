@@ -14,7 +14,7 @@
 
 **Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
 
-**Latest signed testing pre-release:** [Vitrum 2.1.12 (author-signed APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.12/Vitrum-2.1.12.apk) · [release and SHA-256](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.12). Shield maintenance; physical acceptance pending. **2.1.1 remains stable.** Back up before updating; do not uninstall or clear app data.
+**Testing pre-release 2.1.13.** The main app now runs without privileged diagnostics or background tuning. Ordinary server reachability checks remain available. Back up your data and install the author-signed APK over the existing app. [Download the APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) · [Changes, SHA-256 and verification](docs/releases/v2.1.13.md).
 
 ## Quick start
 
@@ -72,7 +72,7 @@
 - Encrypted .vitrumbak backups, app lock and widget.
 - Russian and English interface; large-font and TalkBack support.
 
-See the [2.1.2 pre-release notes](docs/releases/v2.1.2.md), [stable 2.1.1 notes](docs/releases/v2.1.1.md) and [changelog](CHANGELOG.md) for the latest changes; [2.0.0 notes](docs/releases/v2.0.0.md) describe the previous feature release.
+See the [2.1.13 testing notes](docs/releases/v2.1.13.md), [2.1.1 stable notes](docs/releases/v2.1.1.md) and [full changelog](CHANGELOG.md).
 
 ## Downloads
 
@@ -81,12 +81,14 @@ Get APKs only from [GitHub Releases](https://github.com/lolokeksu09/Vitrum/relea
 | Release | Package ID | Android | Architecture |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — Stable](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.1.2 — Pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.2) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.1.13 — Testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.13) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |
 
 Vitrum Lite is a separate reduced build. It does not replace or update the main application.
+
+Previous testing releases — [2.1.8](docs/releases/v2.1.8.md) · [2.1.9](docs/releases/v2.1.9.md) · [2.1.10](docs/releases/v2.1.10.md) · [2.1.11](docs/releases/v2.1.11.md) · [2.1.12](docs/releases/v2.1.12.md).
 
 ## Compatibility
 
@@ -185,13 +187,3 @@ Pull requests are reviewed by the maintainer before merge. Passing CI does not r
 ## License
 
 Vitrum is distributed under the [GNU General Public License v3.0](LICENSE). Third-party components are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
-
-[2.1.8 release scope and acceptance](docs/releases/v2.1.8.md). Signed testing release published; full physical matrix remains open.
-
-[2.1.9 Intelligence release](docs/releases/v2.1.9.md) — signed testing pre-release; physical acceptance pending.
-
-[2.1.10 diagnostic lifecycle release](docs/releases/v2.1.10.md) — signed testing pre-release; physical acceptance pending.
-
-[2.1.11 Privacy Shield release](docs/releases/v2.1.11.md) — signed testing pre-release; physical acceptance pending.
-
-[2.1.12 Shield maintenance release](docs/releases/v2.1.12.md) — signed testing pre-release; physical acceptance pending.
