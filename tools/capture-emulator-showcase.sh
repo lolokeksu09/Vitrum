@@ -103,7 +103,8 @@ assert_label() {
 }
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
-assert_label settings-service "Root features"
+assert_label settings-service "Updates"
+python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "Root features" | tee -a emulator-showcase/navigation.txt
 capture settings-traffic settings:traffic light en
 assert_label settings-traffic "Traffic statistics"
 adb shell settings put system font_scale 2.0

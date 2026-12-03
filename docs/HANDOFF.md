@@ -209,3 +209,13 @@ After #255 merged with identical tested tree (`e60a9dbb4e1336b2e3df7d6be5cb1d9b1
 ## 2.1.12 integrated release candidate
 
 #253–255 merged with identical tested trees. #256 exact head `6e88cbf1ad5683a172eb282561c1fccb9c887ae9` JUnit artifact 15486487621 digest verified: 695 total / 690 passed / 5 skipped / 0 failures/errors; all 42 Shield tests passed. Remaining #256 CI pending at preparation. Version 297 and [acceptance](releases/v2.1.12.md) stacked on #256. Merge only after dependency and all four candidate gates. Signed 2.1.11 and stable 2.1.1 unchanged; hardware acceptance remains open.
+
+## Published 2.1.12; remove privileged features
+
+Published 2026-12-01 at 13:21:02 UTC. [Official author-signed APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.12/Vitrum-2.1.12.apk), source `965c7b05c272d8be557fb3ad47ccc49a3491f21a`, [release CI 46654207902](https://github.com/lolokeksu09/Vitrum/actions/runs/46654207902) PASS. APK size 22726180 bytes, SHA-256 `aa1ce346e640136b1d98de3fcfbb04597bd826d6ca381db2be56df3b27b897ef` matches published asset metadata. Author certificate verified in CI. Stable remains 2.1.1.
+
+Maintainer requested complete removal of privileged features from main Vitrum after signed 2.1.12 publication. Remove RootShell, BgRoot, PortOwners, VpnTruth, their settings/actions and ICMP elevation fallback. Keep ordinary app ping and reachability fallback, local port inventory, Android VPN visibility and system battery settings links. Old `rootOn` is not read, is deleted on normal preference save and remains excluded from backup import/export. Previously changed OS settings or external root-manager grants are not automatically reverted. Preserve package, signature, user data, VPN/routing, native runtime and TV/Lite. Remove obsolete tests only, retain nonprivileged regressions and add legacy backup/search coverage, source policy guard and updated showcase positive/negative checks. Source changes prepared; exact-head CI and device acceptance pending.
+
+## 2.1.13 release candidate
+
+#258 initial CI identified a stale privilege reference in ProblemReport, removed in 361ebfdfa3ba6411871c1cb3e6f2a001181f2109. On that revision startup and showcase passed, source privilege guard passed; the full JVM suite failed the new search test because the substring `рут` appears in `маршрутизация`. Verify absence using explicit privilege queries and preserve the positive routing substring case. Bump version to 298/2.1.13 in the same PR; require all exact-head release checks before merge. Physical acceptance pending.

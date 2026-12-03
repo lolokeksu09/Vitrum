@@ -39,7 +39,7 @@ object AppTraffic {
     fun labelFor(uid: Int, names: List<String>): String = when {
         uid == -4 -> "Удалённые приложения"
         uid == -5 -> "Раздача интернета (точка доступа)"
-        uid == 0 -> "Система (root)"
+        uid == 0 -> "Система (UID 0)"
         uid == 1000 -> "Система Android"
         names.isEmpty() -> "Неизвестное приложение (uid $uid)"
         names.size == 1 -> names[0]

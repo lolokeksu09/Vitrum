@@ -20,8 +20,7 @@ internal data class ShieldUiState(
     val checks: List<Check>, val score: ShieldScore, val family: FamilyHttpSnapshot?,
     val history: List<ShieldAuditEntry>, val busy: Boolean, val ready: Boolean, val connected: Boolean,
     val since: Long, val blockV6: Boolean, val routeDescription: String,
-    val ports: Boolean, val rootOn: Boolean, val ownersBusy: Boolean, val owners: PortOwnersResult?,
-    val traceBusy: Boolean, val trace: TraceResult?, val truthBusy: Boolean, val truth: TruthResult?
+    val traceBusy: Boolean, val trace: TraceResult?
 )
 internal interface ShieldRepository {
     fun current(): ShieldUiState
@@ -32,9 +31,7 @@ internal interface ShieldRepository {
     fun compareDirect()
     fun compareDirect(owner: ProbeSession) { if (ShieldProbePolicy.active(owner)) compareDirect() }
     fun clearHistory()
-    fun owners()
     fun traces()
-    fun truth()
     fun strengthen(acts: List<Act>)
 }
 internal class LegacyShieldRepository(context: Context) : ShieldRepository {
@@ -42,8 +39,6 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
     override fun current(): ShieldUiState {
         val checks = Shield.evaluate(app)
         val owner = ShieldProbePolicy.current()
-        val now = System.currentTimeMillis()
-        val net = AppState.shieldNet.takeIf { ShieldAuxEvidence.portsCurrent(it, owner, now) }
         val trace = AppState.traceResult.takeIf { ShieldAuxEvidence.traceCurrent(it, owner) }
         return ShieldUiState(checks, Shield.score(checks), FamilyHttpProbe.current(System.currentTimeMillis()),
             ShieldAuditHistory.entries.toList(), AppState.shieldBusy,
@@ -52,9 +47,7 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
             RayVpnService.connected, RayVpnService.since, AppState.blockV6,
             DnsRoutePolicy.describe(RoutingOptions(rules = AppState.rules.toList(), doh = AppState.dnsDoh,
                 blockV6 = AppState.blockV6, fakeDns = AppState.fakeDns, defaultAction = AppState.defaultAction)),
-            net?.ports?.isNotEmpty() == true, AppState.rootOn, AppState.ownersBusy,
-            AppState.portOwners?.takeIf { AppState.rootOn && it.belongsTo(net) }, AppState.traceBusy, trace,
-            AppState.truthBusy, AppState.truthResult?.takeIf { AppState.rootOn && it.belongsTo(trace) })
+            AppState.traceBusy, trace)
     }
     override fun dnsKey() = DnsInspectionKey(
         AppState.activeProfile,
@@ -79,9 +72,7 @@ internal class LegacyShieldRepository(context: Context) : ShieldRepository {
     override fun compareDirect() { if (!AppState.frozen && !Demo.active) Shield.runNet(compareDirectIp = true) }
     override fun compareDirect(owner: ProbeSession) = Shield.runNetOwned(owner, compareDirectIp = true)
     override fun clearHistory() = ShieldAuditHistory.clear()
-    override fun owners() { if (!AppState.frozen && !Demo.active && AppState.rootOn && !AppState.ownersBusy) PortOwners.run(app) }
     override fun traces() { if (!AppState.frozen && !Demo.active && !AppState.traceBusy) VpnTraces.run(app) }
-    override fun truth() { if (!AppState.frozen && !Demo.active && AppState.rootOn && !AppState.truthBusy) VpnTruth.run() }
     override fun strengthen(acts: List<Act>) {
         synchronized(AppState) {
             try {

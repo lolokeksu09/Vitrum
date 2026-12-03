@@ -1,12 +1,17 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.12 — Shield maintenance testing candidate
+## Vitrum 2.1.13 — unprivileged testing candidate
+
+- Remove privileged settings, background tuning, root port ownership/reference diagnostics and the ICMP elevation fallback. Ordinary Android functionality remains.
+- Ignore and retire the legacy privilege preference while preserving user data; verify the main source tree and service page with CI guards.
+
+## Vitrum 2.1.12 — Shield maintenance signed testing pre-release
 
 - Align DNS warnings in overview and checks; keep incomplete analysis unknown.
 - Bind existing diagnostic stages and direct-IP consent to the captured connection; stop obsolete work cooperatively.
 - Reject stale port-owner and VPN visibility observations and obsolete root comparisons.
 - Prevent already-running checks from repopulating cleared history; preserve live results and process-only retention.
-- 13 new regression cases across #253–256. [Candidate scope and acceptance](docs/releases/v2.1.12.md); final CI and physical acceptance pending.
+- 13 new regression cases across #253–256. [Candidate scope and acceptance](docs/releases/v2.1.12.md); signed release CI 46654207902 passed; physical acceptance pending.
 
 ## Vitrum 2.1.11 — signed Privacy Shield testing pre-release
 

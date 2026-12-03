@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("xml")
-parser.add_argument("mode", choices=["assert", "tap"])
+parser.add_argument("mode", choices=["assert", "tap", "absent"])
 parser.add_argument("label")
 args = parser.parse_args()
 root = ET.parse(args.xml).getroot()
@@ -20,6 +20,11 @@ for node in root.iter("node"):
     x1, y1, x2, y2 = map(int, bounds.groups())
     if x2 > x1 and y2 > y1:
         matches.append((x1, y1, x2, y2))
+if args.mode == "absent":
+    if matches:
+        raise SystemExit(f"Unexpected visible UI label: {args.label}")
+    print(f"PASS: absent {args.label}")
+    raise SystemExit(0)
 if not matches:
     raise SystemExit(f"Visible UI label missing: {args.label}")
 if args.mode == "tap":

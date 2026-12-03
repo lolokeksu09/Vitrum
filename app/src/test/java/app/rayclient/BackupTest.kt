@@ -47,6 +47,15 @@ class BackupTest {
         assertEquals(0 to 0, Backup.counts(emptyMap()))
     }
 
+    @Test fun legacyPrivilegeToggleIsNeverRestored() {
+        val legacy = mapOf<String, Any>("rootOn" to true, "servers" to "[]", "subs" to "[]", "theme" to 2)
+        val restored = Backup.normalizeRestore(legacy)
+        assertFalse(restored.containsKey("rootOn"))
+        assertEquals(2, restored["theme"])
+        assertEquals("[]", restored["servers"])
+        assertEquals("[]", restored["subs"])
+    }
+
     @Test fun legacyEnvelopeRemainsReadable() {
         val old = Backup.sealVersion(values, "correct horse", 100_000, 1)
         assertEquals(values["servers"], Backup.open(old, "correct horse")!!["servers"])

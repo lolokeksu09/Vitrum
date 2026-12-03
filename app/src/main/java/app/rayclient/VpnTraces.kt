@@ -35,7 +35,7 @@ class TraceSnapshot(
 )
 
 /**
- * «Что видят другие приложения»: проверки, которые делает обычное приложение без root (ConnectivityManager, список интерфейсов, файлы /proc и /sys).
+ * «Что видят другие приложения»: проверки, которые делает обычное приложение (ConnectivityManager, список интерфейсов, файлы /proc и /sys).
  * Измеряется из процесса Vitrum. Он сам идёт мимо туннеля, поэтому это вид приложения вне VPN (например банка, исключённого из туннеля).
  * Результат у конкретного приложения может отличаться (SELinux, прошивка). В оценку «Щита» не входит.
  */
@@ -146,7 +146,6 @@ object VpnTraces {
         if (!owner.ready || !ShieldProbePolicy.active(owner)) return
         val historyTicket = ShieldAuditHistory.begin()
         AppState.traceResult = null
-        AppState.truthResult = null
         AppState.traceBusy = true
         val app = ctx.applicationContext
         Thread {

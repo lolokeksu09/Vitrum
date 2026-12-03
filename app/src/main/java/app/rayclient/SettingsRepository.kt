@@ -26,7 +26,6 @@ internal data class SettingsUiState(
     val fakeDns: Boolean,
     val haptics: Boolean,
     val notifSpeed: Boolean,
-    val rootOn: Boolean,
     val updAutoDefault: Boolean,
     val trafficLimitMobileOnly: Boolean,
     val hyRestartMin: Int,
@@ -55,10 +54,6 @@ internal data class SettingsUiState(
     val blockV6: Boolean,
     val dnsIps: List<String>,
     val connected: Boolean,
-    val rootInfo: Boolean?,
-    val rootChecking: Boolean,
-    val bgRootBusy: Boolean,
-    val bgRootInfo: String?,
     val historyCount: Int,
     val trustedSsids: List<String>,
     val scen: List<Scen>,
@@ -101,7 +96,6 @@ internal interface SettingsRepository {
     fun setFakeDns(value: Boolean)
     fun setHaptics(value: Boolean)
     fun setNotifSpeed(value: Boolean)
-    fun setRootOn(value: Boolean)
     fun setUpdAutoDefault(value: Boolean)
     fun setTrafficLimitMobileOnly(value: Boolean)
     fun setHyRestartMin(value: Int)
@@ -132,7 +126,6 @@ internal interface SettingsRepository {
     fun clearHealth()
     fun showShield()
     fun showJournal()
-    fun checkRoot()
     fun checkUpdate()
     fun setScenarioVpn(index: Int, value: Int)
     fun setScenarioProfile(index: Int, id: String)
@@ -172,7 +165,6 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         fakeDns = AppState.fakeDns,
         haptics = AppState.haptics,
         notifSpeed = AppState.notifSpeed,
-        rootOn = AppState.rootOn,
         updAutoDefault = AppState.updAutoDefault,
         trafficLimitMobileOnly = AppState.trafficLimitMobileOnly,
         hyRestartMin = AppState.hyRestartMin,
@@ -201,10 +193,6 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         blockV6 = AppState.blockV6,
         dnsIps = AppState.dnsIps(),
         connected = RayVpnService.connected,
-        rootInfo = AppState.rootInfo,
-        rootChecking = AppState.rootChecking,
-        bgRootBusy = AppState.bgRootBusy,
-        bgRootInfo = AppState.bgRootInfo,
         historyCount = HealthUi.version.let { Health.count() },
         trustedSsids = AppState.trustedSsids.toList(),
         scen = AppState.scen.toList(),
@@ -328,15 +316,6 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         val next = value
         changeValue(AppState::notifSpeed, next, SettingsEffect.SAVE)
     }
-    override fun setRootOn(value: Boolean) {
-        val next = value
-        change(SettingsEffect.SAVE) {
-            if (AppState.rootOn != next) {
-                set(AppState::rootOn, next)
-                if (!next) set(AppState::rootInfo, null)
-            }
-        }
-    }
     override fun setUpdAutoDefault(value: Boolean) {
         val next = value
         changeValue(AppState::updAutoDefault, next, SettingsEffect.SAVE)
@@ -451,7 +430,6 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
     }
     override fun showShield() { AppState.showShield = true }
     override fun showJournal() { AppState.showJournal = true }
-    override fun checkRoot() { if (!AppState.frozen && AppState.rootOn && !AppState.rootChecking && !Demo.active) RootShell.checkAsync() }
     override fun checkUpdate() { if (!AppState.frozen && !Demo.active) AppState.checkUpdate(false) }
 
     private fun scenario(index: Int, transform: (Scen) -> Scen) {

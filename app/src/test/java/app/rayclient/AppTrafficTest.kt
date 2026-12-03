@@ -32,7 +32,7 @@ class AppTrafficTest {
 
     @Test fun labelsForSpecialUidsAndSharedUids() {
         assertEquals("Удалённые приложения", AppTraffic.labelFor(-4, emptyList())); assertEquals("Раздача интернета (точка доступа)", AppTraffic.labelFor(-5, emptyList()))
-        assertEquals("Система Android", AppTraffic.labelFor(1000, listOf("x"))); assertEquals("Система (root)", AppTraffic.labelFor(0, emptyList()))
+        assertEquals("Система Android", AppTraffic.labelFor(1000, listOf("x"))); assertEquals("Система (UID 0)", AppTraffic.labelFor(0, emptyList()))
         assertEquals("Неизвестное приложение (uid 10234)", AppTraffic.labelFor(10234, emptyList()))
         assertEquals("Telegram", AppTraffic.labelFor(10100, listOf("Telegram"))); assertEquals("Telegram +2", AppTraffic.labelFor(10100, listOf("Telegram", "A", "B")))
     }

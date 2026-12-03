@@ -23,7 +23,7 @@ Target: Android 14, 15, and 16; ARM64; record the verified APK hash and source c
 | Empty server results | Add only a test server, search for nonsense, activate favorites | Clear empty-state explanation and reset; selection/favorites unchanged |
 | Routing bypass warning | Enable selected-only/excluded apps and/or an explicit direct rule | UI warns about possible bypass; no unexpected route changes |
 | Unknown Shield evidence | Run with and without network self-check | Unknown is labeled; never presented as verified protection |
-| Settings search | Search DNS, Protection, Root, and nonexistent words | Accurate filtering, useful empty state, reset, and Back navigation |
+| Settings search | Search DNS, Protection, and nonexistent words (including the removed Root setting) | Accurate filtering, useful empty state, reset, and Back navigation |
 | Diagnostics privacy | Run diagnostics, navigate away, reopen result | Result remains visible and warns before copy |
 | Two-app isolation | Install official and Clone on one phone | Both icons available, distinct settings, at most one active VPN |
 | Clone replacement | Install new ephemeral-signed Clone over older Clone | Android rejects update if signature differs; back up Clone before uninstall |

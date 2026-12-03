@@ -247,3 +247,7 @@ After #255 merged with identical tested tree (`e60a9dbb4e1336b2e3df7d6be5cb1d9b1
 ## 2.1.12 release gate
 
 See [integration scope and acceptance](releases/v2.1.12.md). Require #256 complete CI and integrated candidate gates before merge; verify official author-signed APK and physical upgrade. No stable promotion.
+
+## Main Vitrum privilege removal
+
+Maintainer requested complete removal of privileged features from main Vitrum after signed 2.1.12 publication. Remove RootShell, BgRoot, PortOwners, VpnTruth, their settings/actions and ICMP elevation fallback. Keep ordinary app ping and reachability fallback, local port inventory, Android VPN visibility and system battery settings links. Old `rootOn` is not read, is deleted on normal preference save and remains excluded from backup import/export. Previously changed OS settings or external root-manager grants are not automatically reverted. Preserve package, signature, user data, VPN/routing, native runtime and TV/Lite. Remove obsolete tests only, retain nonprivileged regressions and add legacy backup/search coverage, source policy guard and updated showcase positive/negative checks. Source changes prepared; exact-head CI and device acceptance pending.

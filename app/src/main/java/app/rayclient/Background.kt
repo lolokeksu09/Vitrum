@@ -3,7 +3,7 @@ package app.rayclient
 import android.content.Context
 import android.os.PowerManager
 
-/** Работа VPN в фоне без root: состояние экономии заряда и подсказка по автозапуску для оболочки производителя. */
+/** Работа VPN в фоне: состояние экономии заряда и подсказка по автозапуску для оболочки производителя. */
 object Background {
     /** Исключено ли приложение из экономии заряда (узнать можно без разрешений). */
     fun ignoringBatteryOptimizations(ctx: Context): Boolean =

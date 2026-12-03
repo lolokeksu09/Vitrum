@@ -113,7 +113,7 @@ internal fun MainActivity.SettingsNetwork() {
                 if (ui.pingMode in 0..1) Text(I18n.tr("Если в списке есть авто-серверы, для сопоставимости используется HEAD для всего списка."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ui.pingMode >= 2) OutlinedTextField(ui.pingUrl, { model.setPingUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес проверки (только http://)")) })
-                if (ui.pingMode == 1) Text(I18n.tr("Время берётся из системной команды ping. Если прошивка не даёт приложению её запустить, она выполнится через root (нужны «Root-функции»); иначе останется проверка попроще."),
+                if (ui.pingMode == 1) Text(I18n.tr("Время берётся из системной команды ping. Если она недоступна, используется проверка доступности адреса; это не гарантирует настоящий ICMP-ответ."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ui.pingMode != 3) {
                     val steps = listOf(0, 1, 4, 8, 16)

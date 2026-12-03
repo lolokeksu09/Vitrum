@@ -803,10 +803,10 @@ S	Не виден	Not seen
 S	Не удалось измерить	Could not measure
 S	Признак VPN виден в {0} из {1} измеренных проверок.	A VPN sign is visible in {0} of {1} measured checks.
 S	Проверить, что видят другие приложения	Check what other apps can see
-S	Проверка без root: что о VPN может узнать любое приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.	A check without root: what any app can learn about the VPN. It is measured from the {0} process, which itself goes around the tunnel, so this is the view of an app outside the VPN, for example a bank excluded from the tunnel. A specific app may get a different result. It does not affect the shield score.
+S	Проверка средствами Android: что о VPN может узнать обычное приложение. Измеряется из процесса {0}, который сам идёт мимо туннеля, поэтому это вид приложения вне VPN, например банка, исключённого из туннеля. У конкретного приложения результат может отличаться. В оценку щита не входит.	A check using Android APIs: what an ordinary app can learn about the VPN. It is measured from the {0} process, which itself goes around the tunnel, so this is the view of an app outside the VPN, for example a bank excluded from the tunnel. A specific app may get a different result. It does not affect the shield score.
 S	Результат относится к прошлому подключению. Проверьте снова.	This result is from a previous connection. Check again.
 S	Что видят другие приложения	What other apps can see
-S	Это не ошибка: система показывает приложениям, что VPN есть. {0} эти признаки не скрывает. Скрывают их внешние модули на телефоне с root. Исключение приложения из туннеля (например банка) направляет его трафик мимо VPN, но признаки VPN остаются.	This is not an error: the system shows apps that a VPN is present. {0} does not hide these signs. External modules on a rooted phone hide them. Excluding an app from the tunnel (a bank, for example) sends its traffic around the VPN, but the signs of a VPN remain.
+S	Это не ошибка: система показывает приложениям, что VPN есть. {0} эти признаки не скрывает. Исключение приложения из туннеля (например банка) направляет его трафик мимо VPN, но признаки VPN остаются.	This is not an error: the system shows apps that a VPN is present. {0} does not hide these signs. Excluding an app from the tunnel (a bank, for example) sends its traffic around the VPN, but the signs of a VPN remain.
 S	Активная сеть не помечена как VPN.	The active network is not marked as a VPN.
 S	Активная сеть помечена как VPN.	The active network is marked as a VPN.
 S	В данных сети есть VpnTransportInfo.	The network data contains VpnTransportInfo.
@@ -836,35 +836,7 @@ S	Список сетевых интерфейсов	List of network interfaces
 S	Устаревший тип сети VPN	Legacy VPN network type
 S	Файл закрыт системой: приложение его прочитать не может. Это не значит, что VPN скрыт.	The file is closed by the system: an app cannot read it. This does not mean the VPN is hidden.
 S	Признаки VPN на самом телефоне (интерфейс tun, сеть VPN в списке сетей) могут остаться видны этим приложениям. «Щит → Что видят другие приложения» покажет, что именно видно.	Signs of a VPN on the phone itself (a tun interface, a VPN network in the network list) may remain visible to these apps. "Shield → What other apps can see" shows what exactly is visible.
-S	Не удалось прочитать список сокетов.	Could not read the list of sockets.
-S	Нет root-доступа. Выдайте его приложению в менеджере root и повторите.	No root access. Grant it to the app in your root manager and try again.
-S	Нет открытых портов в последней проверке сети.	There are no open ports in the last network check.
-S	владелец не найден: порт мог закрыться	owner not found: the port may have closed
-S	неизвестное приложение (uid {0})	unknown app (uid {0})
-S	системная служба (uid {0})	system service (uid {0})
-S	su недоступен	su is unavailable
-S	команда не прошла проверку	the command did not pass the check
-S	Нужен root: без него Android не даёт приложению узнать, кому принадлежит порт. Кнопка один раз запросит root-доступ, прочитает список сокетов и пакетов и ничего не изменит. Порты берутся из последней проверки сети.	Root is required: without it Android does not let an app learn who owns a port. The button asks for root access once, reads the list of sockets and packages, and changes nothing. The ports come from the last network check.
 S	Порт {0}	Port {0}
-S	Узнать, чьи порты (root)	Find out who owns the ports (root)
-S	Чьи это порты	Whose ports are these
-S	Это порт самого {0}: так быть не должно, сообщите об этом.	This is a port of {0} itself: it should not happen, please report it.
-S	Root-функции выключены. Включите их в «Настройки → Сервис → Root».	Root features are off. Turn them on in "Settings → Service → Root".
-S	Root доступен.	Root is available.
-S	Root не выдан или su не найден. Выдайте доступ приложению в менеджере root.	Root was not granted or su was not found. Grant access to the app in your root manager.
-S	Root не проверялся.	Root has not been checked.
-S	Root-функции	Root features
-S	Необязательные функции, которым нужен root-доступ. Они помечены словом root. Пока переключатель выключен, приложение вообще не обращается к su. Сам переключатель root не запрашивает: запрос покажет менеджер root при первом нажатии на кнопку такой функции или на «Проверить root». Сейчас такая функция одна: «Щит → Чьи это порты». Переключатель не переносится через резервную копию: после восстановления он выключен.	Optional features that need root access. They are marked with the word root. While the switch is off the app never calls su. The switch itself does not ask for root: your root manager shows the prompt the first time you tap the button of such a feature or "Check root". There is one such feature now: "Shield → Whose ports are these". The switch is not carried over by a backup: after a restore it is off.
-S	Показывать и разрешать функции, которым нужен root.	Show and allow features that need root.
-S	Проверить root	Check root
-S	Нужен root. Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root».	Root is required. The feature is off: turn on "Root features" in "Settings → Service → Root".
-S	Чьи это порты (root)	Whose ports are these (root)
-S	Root покажет, что в системе на самом деле: какие VPN-интерфейсы есть, и входит ли {0} в правила VPN. Так видно разницу между «признака нет» и «признак есть, но приложению закрыт». Только чтение.	Root shows what the system really has: which VPN interfaces exist and whether {0} is inside the VPN rules. This tells "no sign" apart from "the sign exists but is closed to the app". Read-only.
-S	Сравнение относится к прошлой проверке. Запустите его снова.	This comparison belongs to a previous check. Run it again.
-S	Сравнение с эталоном (root)	Comparison with the reference (root)
-S	Сравнить с эталоном (root)	Compare with the reference (root)
-S	Root не отдал список интерфейсов.	Root did not return the list of interfaces.
-S	Root не отдал таблицу правил.	Root did not return the rules table.
 S	В системе есть: {0}.	The system has: {0}.
 S	В системе интерфейс есть, а приложение его не видит: это закрыто системой или скрыто.	The interface exists in the system, but the app does not see it: it is closed by the system or hidden.
 S	В системе нет VPN-интерфейса. Подключитесь к серверу и проверьте снова.	There is no VPN interface in the system. Connect to a server and check again.
@@ -873,36 +845,21 @@ S	Вне VPN	Outside the VPN
 S	Внутри VPN	Inside the VPN
 S	Есть	Present
 S	Закрыто	Closed
-S	Интерфейсы в системе (по данным root)	Interfaces in the system (per root)
 S	Нет данных	No data
 S	Нечего сравнивать	Nothing to compare
-S	Номер приложения (uid {0}) входит в правило VPN {1}–{2}: проверки выше показывают вид приложения внутри VPN.	The app number (uid {0}) is inside the VPN rule {1}–{2}: the checks above show the view of an app inside the VPN.
-S	Номер приложения (uid {0}) не входит в правила VPN: проверки выше показывают вид приложения вне туннеля, как у банка, исключённого из VPN.	The app number (uid {0}) is not inside the VPN rules: the checks above show the view of an app outside the tunnel, like a bank excluded from the VPN.
 S	Подтверждено	Confirmed
-S	Правил с uidrange для VPN не нашёл: формат вывода на этом телефоне мог отличаться.	No uidrange rules for the VPN were found: the output format on this phone may differ.
-S	Правила маршрутизации (по данным root)	Routing rules (per root)
 S	Приложению доступ закрыт, а в системе интерфейс есть.	Access is closed to the app, while the interface exists in the system.
 S	Скрыто или закрыто	Hidden or closed
-S	Сначала запустите проверку «Что видят другие приложения».	Run the "What other apps can see" check first.
 S	Запуск в фоне: не разрешён (режим {0}).	Running in the background: not allowed (mode {0}).
 S	Запуск в фоне: не удалось определить.	Running in the background: could not be determined.
 S	Запуск в фоне: разрешён.	Running in the background: allowed.
-S	Команд не принято: {0}. Прошивка могла отказать.	Commands not accepted: {0}. The firmware may have refused.
 S	Экономия заряда для приложения: включена.	Battery saving for the app: on.
 S	Экономия заряда для приложения: отключена.	Battery saving for the app: off.
 S	Выполнить	Run
-S	Нужен root. Вместо ручной настройки команды root исключают приложение из экономии заряда и разрешают работу в фоне. Меняется только это приложение, после подтверждения. «Сбросить к умолчанию» возвращает системные значения, в том числе убирает исключение из экономии заряда, даже если вы включили его вручную раньше. Команды взяты по памяти и на вашей прошивке не проверялись. Автозапуск оболочек производителей так не включается.	Root is required. Instead of manual setup, root commands exclude the app from battery saving and allow it to run in the background. Only this app is changed, after confirmation. "Reset to default" returns the system values, including removing the battery-saving exclusion even if you turned it on manually earlier. The commands are written from memory and have not been tested on your firmware. The autostart of manufacturer shells is not enabled this way.
-S	Применить (root)	Apply (root)
-S	Проверить (root)	Check (root)
-S	Работа в фоне (root)	Background work (root)
 S	Работаю…	Working…
 S	Разрешить работу в фоне?	Allow background work?
-S	Сбросить к умолчанию (root)	Reset to default (root)
 S	Сбросить к умолчанию?	Reset to default?
-S	Функция выключена: включите «Root-функции» в «Настройки → Сервис → Root».	The feature is off: turn on "Root features" in "Settings → Service → Root".
-S	Через root будут выполнены три команды только для {0}: исключение из экономии заряда (dumpsys deviceidle whitelist) и разрешение работы в фоне (cmd appops RUN_IN_BACKGROUND и RUN_ANY_IN_BACKGROUND). Менеджер root может спросить разрешение.	Three commands will be run through root for {0} only: excluding it from battery saving (dumpsys deviceidle whitelist) and allowing background work (cmd appops RUN_IN_BACKGROUND and RUN_ANY_IN_BACKGROUND). Your root manager may ask for permission.
-S	Через root будут выполнены три команды только для {0}: приложение уберут из исключений экономии заряда, а разрешения работы в фоне вернут к значениям по умолчанию.	Three commands will be run through root for {0} only: the app will be removed from the battery-saving exclusions and the background-work permissions will go back to their defaults.
-S	Время берётся из системной команды ping. Если прошивка не даёт приложению её запустить, она выполнится через root (нужны «Root-функции»); иначе останется проверка попроще.	The time comes from the system ping command. If the firmware does not let the app run it, it runs through root (needs "Root features"); otherwise a simpler check is used.
+S	Время берётся из системной команды ping. Если она недоступна, используется проверка доступности адреса; это не гарантирует настоящий ICMP-ответ.	Latency is taken from the system ping command. If unavailable, address reachability is checked instead; this does not guarantee a genuine ICMP response.
 S	Сколько серверов проверять одновременно	How many servers to check at once
 S	Один поток самый щадящий: провайдер с «белыми списками» может заметить пачку одновременных соединений. Авто: как прежде (16 потоков для TCP и ICMP, 6 для HEAD).	One thread is gentle: a provider with whitelists may notice many connections at once. Auto: as before (16 for TCP and ICMP, 6 for HEAD).
 S	Перезапускать Xray для Hysteria2	Restart Xray for Hysteria2
@@ -981,7 +938,6 @@ S	Показаны 15 самых больших из {0}.	Showing the 15 biggest
 S	Неизвестное приложение (uid {0})	Unknown app (uid {0})
 S	Удалённые приложения	Removed apps
 S	Раздача интернета (точка доступа)	Internet sharing (hotspot)
-S	Система (root)	System (root)
 S	Система Android	Android system
 S	ключи конфига неоднозначны	config keys are ambiguous
 S	ответ слишком глубоко вложен	the response is nested too deeply
@@ -1256,7 +1212,6 @@ S	Подходящие приложения не найдены.	No matching app
 S	Показаны первые 80. Уточните поиск.	Showing the first 80. Refine your search.
 S	Приложение: {0}	App: {0}
 S	Предполагаемый маршрут: {0}	Predicted route: {0}
-S	Через root будут выполнены три команды только для {0}: исключение из экономии заряда (dumpsys deviceidle whitelist) и разрешение работы в фоне (cmd appops RUN_IN_BACKGROUND и RUN_ANY_BACKGROUND). Менеджер root может спросить разрешение.	Three commands will be run as root for {0} only: exclude it from battery optimizations (dumpsys deviceidle whitelist) and allow background execution (cmd appops RUN_IN_BACKGROUND and RUN_ANY_BACKGROUND). The root manager may ask for permission.
 S	Добавить сервер	Add server
 S	Проверяем новый сервер. При сбое попробуем восстановить прежнее соединение.	Checking the new server. If it fails, we will try to restore the previous connection.
 S	Соединение недоступно, трафик заблокирован	Connection is unavailable; traffic is blocked
@@ -1329,7 +1284,7 @@ S	История HTTP-замеров	HTTP measurement history
 S	Некорректный адрес или порт.	Invalid address or port.
 S	Будет удалена локальная история трафика. Настройки VPN не изменятся.	Local traffic history will be deleted. VPN settings will not change.
 S	Будет удалён текущий журнал Xray. Новые записи могут появиться снова.	The current Xray log will be deleted. New entries may appear again.
-S	Обновления, root и память Xray	Updates, root and Xray memory
+S	Обновления и память Xray	Updates and Xray memory
 S	Расход данных, приложения и лимиты	Data usage, apps and limits
 S	Тест скорости, проверка сервера, журнал Xray	Speed test, server checks, Xray log
 S	Очистить историю замеров?	Clear measurement history?
@@ -1486,3 +1441,6 @@ S	Не доказывает отсутствие DNS, IPv4/IPv6 или друг�
 S	{0} | порты: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN	{0} | ports: {1} | IPv4: {2} | IPv6: {3} | DNS: UNKNOWN
 S	Проверить подключение и порты	Check connection and ports
 S	История будет очищена. Уже запущенные проверки не вернут удалённые записи. Настройки защиты и VPN не изменятся.	History will be cleared. Checks already running will not restore deleted entries. Protection and VPN settings will not change.
+S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.{2}	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.{2}
+S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.
+S	Система (UID 0)	System (UID 0)
