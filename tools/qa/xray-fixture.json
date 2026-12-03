@@ -1,0 +1,59 @@
+{
+  "log": {
+    "loglevel": "warning",
+    "access": "signed-qa/xray-access.txt",
+    "error": "signed-qa/xray-error.txt"
+  },
+  "inbounds": [
+    {
+      "listen": "127.0.0.1",
+      "port": 19091,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "11111111-2222-4333-8444-555555555555"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "none"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "block",
+      "protocol": "blackhole"
+    },
+    {
+      "tag": "fixture",
+      "protocol": "freedom",
+      "settings": {
+        "redirect": "127.0.0.1:19092"
+      }
+    }
+  ],
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "ip": [
+          "203.0.113.77/32"
+        ],
+        "port": "19092",
+        "outboundTag": "fixture"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "full:cp.cloudflare.com"
+        ],
+        "port": "80",
+        "outboundTag": "fixture"
+      }
+    ]
+  }
+}
