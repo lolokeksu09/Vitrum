@@ -14,7 +14,7 @@
 
 **Текущий стабильный релиз:** `v2.1.1` (`versionCode 286`). Исправляет падение WorkManager при запуске проблемной предварительной версии `v2.1.0`. Устанавливайте официальный APK поверх предыдущей версии, не очищая данные. [Причина ошибки и проверки](docs/releases/v2.1.1.md).
 
-**Последняя подписанная тестовая версия:** [Vitrum 2.1.12 (официальный APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.12/Vitrum-2.1.12.apk) · [релиз и SHA-256](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.12). Исправлена работа Щита приватности; физическая приёмка впереди. **Стабильной остаётся 2.1.1.** Создайте резервную копию перед обновлением; не удаляйте приложение и не очищайте данные.
+**Тестовая версия 2.1.13.** В основном приложении удалены функции, требовавшие root. Обычная проверка доступности сервера сохранена. Перед обновлением сделайте резервную копию и установите подписанный APK поверх приложения. [Скачать APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) · [Изменения, SHA-256 и проверки](docs/releases/v2.1.13.md).
 
 ## Быстрый старт
 
@@ -72,7 +72,7 @@
 - Зашифрованные резервные копии .vitrumbak, блокировка приложения и виджет.
 - Русский и английский интерфейс, поддержка увеличенного шрифта и TalkBack.
 
-Актуальные изменения: [предварительный релиз 2.1.2](docs/releases/v2.1.2.md), [стабильный релиз 2.1.1](docs/releases/v2.1.1.md) и [CHANGELOG.md](CHANGELOG.md). Предыдущий крупный выпуск: [Vitrum 2.0.0](docs/releases/v2.0.0.md).
+[Тестовый выпуск 2.1.13](docs/releases/v2.1.13.md) · [Стабильный выпуск 2.1.1](docs/releases/v2.1.1.md) · [История изменений](CHANGELOG.md).
 
 ## Загрузка
 
@@ -81,12 +81,14 @@
 | Выпуск | Application ID | Android | Архитектура |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — стабильный](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.1.2 — Pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.2) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.1.13 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.13) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |
 
 Vitrum Lite — отдельная упрощённая сборка. Она не заменяет и не обновляет основное приложение.
+
+История тестовых выпусков — [2.1.8](docs/releases/v2.1.8.md) · [2.1.9](docs/releases/v2.1.9.md) · [2.1.10](docs/releases/v2.1.10.md) · [2.1.11](docs/releases/v2.1.11.md) · [2.1.12](docs/releases/v2.1.12.md).
 
 ## Совместимость
 
@@ -183,13 +185,3 @@ tools/build.sh tests
 ## Лицензия
 
 Vitrum распространяется по лицензии [GNU General Public License v3.0](LICENSE). Сторонние компоненты перечислены в [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
-
-[Изменения и приёмка 2.1.8](docs/releases/v2.1.8.md). Подписанная тестовая версия опубликована; полная физическая матрица остаётся открытой.
-
-[Релиз 2.1.9 Intelligence](docs/releases/v2.1.9.md) — подписанная тестовая версия опубликована; физическая приёмка впереди.
-
-[Релиз 2.1.10: управление диагностикой](docs/releases/v2.1.10.md) — подписанная тестовая версия опубликована.
-
-[Релиз 2.1.11: новый Щит приватности](docs/releases/v2.1.11.md) — подписанная тестовая версия опубликована.
-
-[Релиз 2.1.12: исправления Щита](docs/releases/v2.1.12.md) — подписанная тестовая версия опубликована.

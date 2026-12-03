@@ -1,12 +1,13 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-01.  
+Last synchronized: 2026-12-03.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Current stable public release: **Vitrum 2.1.1** (versionCode 286). A separate official, author-signed **Vitrum 2.1.2 pre-release** (versionCode 287) was published on 2026-11-12 from source commit `729f27e26dc0773e358969cc53a219aee1a0a8d8`. It includes subscription error redaction merged after 2.1.1. The certificate matched the existing maintainer certificate in CI; full physical-device VPN, network/leak and data-preservation acceptance is not verified for 2.1.2.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.13](releases/v2.1.13.md). Physical upgrade and network acceptance for 2.1.13 remain open.
 
 ## Public releases
 
-- Latest signed testing pre-release: [Vitrum 2.1.9](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.9), versionCode 294, source `cfb7f21ea562b060315319d7641f9bd10c02ec86`, release CI 46586283143 PASS, SHA-256 `b92529b2ac5e8a9f3a0962f6fe76fa6512c42828df43d0d0816710ef71979ffa`. Physical acceptance pending.
+- [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.
+- Earlier signed testing pre-release: [Vitrum 2.1.9](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.9), versionCode 294, source `cfb7f21ea562b060315319d7641f9bd10c02ec86`, release CI 46586283143 PASS, SHA-256 `b92529b2ac5e8a9f3a0962f6fe76fa6512c42828df43d0d0816710ef71979ffa`. Physical acceptance pending.
 - Previous signed testing pre-release: [Vitrum 2.1.8](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.8), versionCode 293, source `8416dc541c8b42351a867694849afc41a449dc1c`, release run [46502467977](https://github.com/lolokeksu09/Vitrum/actions/runs/46502467977) PASS, APK SHA-256 `d0556f6161923f8a4a00a1b53c7346f4f2a03b1a3d9a2abfb304d4954c83f2a5`. Maintainer reports successful physical-device operation on 2026-11-30; detailed scenario evidence pending.
 - Previous signed testing pre-release: [Vitrum 2.1.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.7), versionCode 292. Stable stays 2.1.1.
 
@@ -216,6 +217,6 @@ Published 2026-12-01 at 13:21:02 UTC. [Official author-signed APK](https://githu
 
 Maintainer requested complete removal of privileged features from main Vitrum after signed 2.1.12 publication. Remove RootShell, BgRoot, PortOwners, VpnTruth, their settings/actions and ICMP elevation fallback. Keep ordinary app ping and reachability fallback, local port inventory, Android VPN visibility and system battery settings links. Old `rootOn` is not read, is deleted on normal preference save and remains excluded from backup import/export. Previously changed OS settings or external root-manager grants are not automatically reverted. Preserve package, signature, user data, VPN/routing, native runtime and TV/Lite. Remove obsolete tests only, retain nonprivileged regressions and add legacy backup/search coverage, source policy guard and updated showcase positive/negative checks. Source changes prepared; exact-head CI and device acceptance pending.
 
-## 2.1.13 release candidate
+## 2.1.13 pre-publication test history
 
-#258 initial CI identified a stale privilege reference in ProblemReport, removed in 361ebfdfa3ba6411871c1cb3e6f2a001181f2109. On that revision startup and showcase passed, source privilege guard passed; the full JVM suite failed the new search test because the substring `рут` appears in `маршрутизация`. Verify absence using explicit privilege queries and preserve the positive routing substring case. Bump version to 298/2.1.13 in the same PR; require all exact-head release checks before merge. Physical acceptance pending.
+#258 initial CI identified a stale privilege reference in ProblemReport, removed in 361ebfdfa3ba6411871c1cb3e6f2a001181f2109. On that revision startup and showcase passed, source privilege guard passed; the full JVM suite failed the new search test because the substring `рут` appears in `маршрутизация`. The final revision distinguished explicit privilege queries from routing search. The signed build and outstanding device checks are recorded in the [2.1.13 release notes](releases/v2.1.13.md).
