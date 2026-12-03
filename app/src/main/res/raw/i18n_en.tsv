@@ -1443,3 +1443,4 @@ S	Проверить подключение и порты	Check connection and p
 S	История будет очищена. Уже запущенные проверки не вернут удалённые записи. Настройки защиты и VPN не изменятся.	History will be cleared. Checks already running will not restore deleted entries. Protection and VPN settings will not change.
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.{2}	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.{2}
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.
+S	Система (UID 0)	System (UID 0)
