@@ -23,8 +23,14 @@ class SettingsSearchTest {
         listOf("protect", "routes", "connect", "auto", "network", "look", "service",
             "traffic", "diagnostics", "help", "about").forEach { page ->
             assertFalse(SettingsSearch.matches("root", "", SettingsSearchKeywords.forPage(page)))
-            assertFalse(SettingsSearch.matches("рут", "", SettingsSearchKeywords.forPage(page)))
+            assertFalse(page, SettingsSearch.matches("рут-доступ", "", SettingsSearchKeywords.forPage(page)))
+            assertFalse(page, SettingsSearch.matches("рут функции", "", SettingsSearchKeywords.forPage(page)))
         }
+    }
+
+    @Test fun partialRoutingSearchStillWorks() {
+        assertTrue(SettingsSearch.matches("рут", "", SettingsSearchKeywords.forPage("routes")))
+        assertTrue(SettingsSearch.matches("маршрут", "", SettingsSearchKeywords.forPage("routes")))
     }
 
     @Test fun unrelatedTermsDoNotMatch() {

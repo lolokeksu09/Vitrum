@@ -1,6 +1,6 @@
 # Vitrum Changelog
 
-## Unreleased — remove privileged features
+## Vitrum 2.1.13 — unprivileged testing candidate
 
 - Remove privileged settings, background tuning, root port ownership/reference diagnostics and the ICMP elevation fallback. Ordinary Android functionality remains.
 - Ignore and retire the legacy privilege preference while preserving user data; verify the main source tree and service page with CI guards.
