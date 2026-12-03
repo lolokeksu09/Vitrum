@@ -1,5 +1,7 @@
 # AI Agent Instructions (Claude Code, Codex, and Others)
 
+Start with [REPO_MAP.md](REPO_MAP.md) to locate the relevant implementation and tests.
+
 Project status: `docs/HANDOFF.md`. Public release history: `CHANGELOG.md`. Read both before making changes.
 Architecture, verification limits, and release procedure: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, and `docs/RELEASING.md`. Documentation index: `docs/README.md`. Do not treat historical plans in `docs/` as the current backlog without checking `HANDOFF.md`.
 
