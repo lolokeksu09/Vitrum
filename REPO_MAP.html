@@ -1,0 +1,416 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Карта репозиториев</title><style>
+
+/* ============ theme (validated palette — see dataviz references) ============ */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --surface-2: #f2f1ed;
+  --ink-1: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #898781;
+  --hairline: #e1e0d9;
+  --baseline: #c3c2b7;
+  --ring: rgba(11,11,11,0.10);
+  --grid-dot: #dddcd4;
+  --slot-1: #2a78d6; --slot-2: #1baf7a; --slot-3: #eda100; --slot-4: #008300;
+  --slot-5: #4a3aa7; --slot-6: #e34948; --slot-7: #e87ba4; --slot-8: #eb6834;
+  --c-other: #a5a39b;
+  --hatch: rgba(11,11,11,0.20);
+  --font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface-1: #1a1a19;
+    --surface-2: #232322;
+    --ink-1: #ffffff;
+    --ink-2: #c3c2b7;
+    --ink-3: #898781;
+    --hairline: #2c2c2a;
+    --baseline: #383835;
+    --ring: rgba(255,255,255,0.10);
+    --grid-dot: #262624;
+    --slot-1: #3987e5; --slot-2: #199e70; --slot-3: #c98500; --slot-4: #008300;
+    --slot-5: #9085e9; --slot-6: #e66767; --slot-7: #d55181; --slot-8: #d95926;
+    --c-other: #6b6a64;
+    --hatch: rgba(255,255,255,0.22);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface-1: #1a1a19;
+  --surface-2: #232322;
+  --ink-1: #ffffff;
+  --ink-2: #c3c2b7;
+  --ink-3: #898781;
+  --hairline: #2c2c2a;
+  --baseline: #383835;
+  --ring: rgba(255,255,255,0.10);
+  --grid-dot: #262624;
+  --slot-1: #3987e5; --slot-2: #199e70; --slot-3: #c98500; --slot-4: #008300;
+  --slot-5: #9085e9; --slot-6: #e66767; --slot-7: #d55181; --slot-8: #d95926;
+  --c-other: #6b6a64;
+  --hatch: rgba(255,255,255,0.22);
+}
+
+/* ============ base ============ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--page);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1480px; margin: 0 auto; padding: 0 28px; }
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+
+/* ============ header ============ */
+header.site { border-bottom: 1px solid var(--hairline); background: var(--surface-1); position: relative; }
+header.site::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: .5;
+  pointer-events: none;
+}
+.masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 30px 0 22px; position: relative; z-index: 1; flex-wrap: wrap; }
+.masthead h1 { font-family: var(--font-mono); font-size: clamp(24px, 3.4vw, 38px); font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; margin-top: 8px; }
+.masthead h1 .dim { color: var(--ink-3); font-weight: 450; }
+.meta-right { text-align: right; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.meta-right .snapshot { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); }
+.theme-btn { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--hairline); border-radius: 999px; padding: 4px 12px; color: var(--ink-2); background: var(--surface-1); }
+.theme-btn:hover { border-color: var(--baseline); color: var(--ink-1); }
+
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); position: relative; z-index: 1; border-top: 1px solid var(--hairline); }
+.stat { padding: 14px 18px 16px 18px; border-left: 1px solid var(--hairline); }
+.stat:first-child { border-left: none; padding-left: 0; }
+.stat .v { font-family: var(--font-mono); font-size: 26px; font-weight: 620; letter-spacing: -0.02em; line-height: 1.15; }
+.stat .l { font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+.stat .s { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); margin-top: 1px; }
+@media (max-width: 980px) { .stats { grid-template-columns: repeat(3, 1fr); } .stat:nth-child(4) { border-left: none; padding-left: 0; } }
+
+nav.tabs { display: flex; gap: 2px; position: relative; z-index: 1; overflow-x: auto; }
+nav.tabs button { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 12px 16px 10px; border-bottom: 2px solid transparent; white-space: nowrap; }
+nav.tabs button:hover { color: var(--ink-1); }
+nav.tabs button[aria-selected="true"] { color: var(--ink-1); border-bottom-color: var(--ink-1); }
+
+/* ============ views ============ */
+main { padding: 26px 0 60px; }
+section.view { display: none; }
+section.view.active { display: block; animation: viewin .25s ease; }
+@keyframes viewin { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.view-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.view-head h2 { font-family: var(--font-mono); font-size: 15px; font-weight: 600; }
+.view-head .sub { font-size: 12.5px; color: var(--ink-2); }
+
+/* ============ architecture ============ */
+.arch-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .arch-layout { grid-template-columns: 1fr; } }
+.graph-card { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; overflow-x: auto; }
+#graph { position: relative; min-width: 860px; background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px); background-size: 22px 22px; }
+#graph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#graph svg path { fill: none; stroke: var(--baseline); stroke-width: 1; opacity: .28; transition: opacity .15s, stroke .15s; }
+#graph.focused svg path { opacity: .05; }
+#graph.focused svg path.is-imports { stroke: var(--slot-1); stroke-width: 1.6; opacity: .95; }
+#graph.focused svg path.is-imported { stroke: var(--slot-8); stroke-width: 1.6; opacity: .95; }
+.gnode { position: absolute; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 7px; box-shadow: 0 1px 2px var(--ring); padding: 6px 10px 6px 13px; cursor: pointer; transition: opacity .15s, border-color .15s, transform .1s; user-select: none; }
+.gnode::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 7px 0 0 7px; background: var(--kc, var(--c-other)); }
+.gnode.testpkg { border-style: dashed; }
+.gnode.testpkg::before { background: var(--c-other); }
+.gnode:hover { border-color: var(--baseline); transform: translateY(-1px); }
+.gnode.selected { border-color: var(--ink-1); box-shadow: 0 0 0 1px var(--ink-1), 0 2px 8px var(--ring); }
+#graph.focused .gnode.dimmed { opacity: .3; }
+.gnode .gname { display: block; font-family: var(--font-mono); font-size: 12.5px; font-weight: 620; line-height: 1.3; }
+.gnode .gmeta { display: block; font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3); line-height: 1.4; }
+.row-label { position: absolute; left: 10px; font-family: var(--font-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); opacity: .8; user-select: none; }
+.graph-legend { display: flex; gap: 18px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--hairline); font-size: 11px; color: var(--ink-2); position: sticky; left: 0; }
+.graph-legend .li { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
+.sw.line { height: 2px; border-radius: 1px; }
+.sw.dashed { border: 1px dashed var(--ink-3); background: transparent; height: 10px; }
+.tooling-strip { margin-top: 14px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tooling-strip .chip { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); border: 1px solid var(--hairline); border-radius: 999px; padding: 2px 10px; background: var(--surface-1); cursor: default; }
+.tooling-strip .chip:hover { border-color: var(--baseline); color: var(--ink-1); }
+
+.panel { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; padding: 18px 18px 20px; position: sticky; top: 16px; max-height: calc(100vh - 40px); overflow-y: auto; }
+.panel h3 { font-family: var(--font-mono); font-size: 17px; font-weight: 650; margin: 3px 0 2px; overflow-wrap: anywhere; }
+.panel .badges { display: flex; gap: 6px; margin: 6px 0 10px; flex-wrap: wrap; }
+.badge { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--hairline); color: var(--ink-2); }
+.badge.kind { border-color: var(--kc); color: var(--kc); }
+.panel p.purpose { font-size: 13px; color: var(--ink-1); }
+.panel .runtime { font-size: 12px; color: var(--ink-2); margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--hairline); }
+.panel .pstats { display: flex; margin: 12px 0; border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; }
+.panel .pstats div { flex: 1; padding: 8px 10px; border-left: 1px solid var(--hairline); }
+.panel .pstats div:first-child { border-left: none; }
+.panel .pstats .v { font-family: var(--font-mono); font-size: 15px; font-weight: 620; }
+.panel .pstats .l { font-size: 9.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; }
+.panel h4 { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 6px; }
+.panel ul.areas { list-style: none; }
+.panel ul.areas li { font-size: 12px; color: var(--ink-2); padding: 5px 0 5px 14px; border-left: 2px solid var(--hairline); margin-bottom: 4px; }
+.panel ul.areas li b { font-family: var(--font-mono); font-weight: 620; color: var(--ink-1); font-size: 11.5px; }
+.dep-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.dep-chips button { font-family: var(--font-mono); font-size: 11px; padding: 2px 9px; border: 1px solid var(--hairline); border-radius: 999px; color: var(--ink-2); background: var(--surface-1); }
+.dep-chips button:hover { border-color: var(--slot-1); color: var(--slot-1); }
+.dep-chips.rev button:hover { border-color: var(--slot-8); color: var(--slot-8); }
+.explore-btn { margin-top: 16px; width: 100%; font-family: var(--font-mono); font-size: 12px; font-weight: 600; padding: 9px 12px; border-radius: 8px; background: var(--ink-1); color: var(--page); transition: transform .1s; }
+.explore-btn:hover { transform: translateY(-1px); }
+.flow-steps { list-style: none; counter-reset: fs; }
+.flow-steps li { counter-increment: fs; position: relative; padding: 6px 0 6px 34px; font-size: 12.5px; color: var(--ink-2); }
+.flow-steps li b { color: var(--ink-1); font-family: var(--font-mono); font-size: 12px; }
+.flow-steps li::before { content: counter(fs, decimal-leading-zero); position: absolute; left: 0; top: 8px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); border: 1px solid var(--hairline); border-radius: 4px; padding: 0 4px; }
+details.story { margin-top: 14px; }
+details.story summary { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); cursor: pointer; text-transform: uppercase; letter-spacing: .1em; }
+details.story p { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+
+/* ============ files / treemap ============ */
+.files-toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.files-toolbar select { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-1); color: var(--ink-1); border: 1px solid var(--hairline); border-radius: 7px; padding: 6px 10px; max-width: 320px; }
+.crumbs { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 12px; }
+.crumbs button { color: var(--slot-1); padding: 2px 4px; border-radius: 4px; }
+.crumbs button:hover { background: var(--surface-2); }
+.crumbs .sep { color: var(--ink-3); }
+.crumbs .here { color: var(--ink-1); font-weight: 620; padding: 2px 4px; }
+.type-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-left: auto; font-size: 11px; color: var(--ink-2); }
+.type-legend .li { display: inline-flex; align-items: center; gap: 5px; cursor: default; }
+.type-legend .li:hover { color: var(--ink-1); }
+.files-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .files-layout { grid-template-columns: 1fr; } }
+#treemap { position: relative; height: clamp(480px, calc(100vh - 320px), 860px); background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; overflow: hidden; }
+.tm-cell { position: absolute; border-radius: 3px; overflow: hidden; }
+.tm-file.hatched { background-image: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 7px); }
+.tm-file .lbl, .tm-dircell .lbl {
+  position: absolute; top: 2px; left: 3px; right: 3px;
+  font-family: var(--font-mono); font-size: 10px; line-height: 1.35;
+  color: var(--ink-1);
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  border-radius: 3px; padding: 0 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  width: fit-content; max-width: calc(100% - 6px);
+  pointer-events: none;
+}
+.tm-dircell { background: var(--surface-2); border: 1px solid var(--baseline); cursor: pointer; }
+.tm-dircell:hover { border-color: var(--ink-2); }
+.tm-group { position: absolute; border: 1px solid var(--baseline); border-radius: 4px; background: var(--surface-1); }
+.tm-group > .hd { position: absolute; top: 0; left: 0; right: 0; height: 17px; font-family: var(--font-mono); font-size: 10px; font-weight: 620; line-height: 17px; padding: 0 5px; color: var(--ink-2); background: var(--surface-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tm-group > .hd:hover { color: var(--ink-1); background: color-mix(in srgb, var(--surface-2) 60%, var(--surface-1)); }
+.tm-group > .body { position: absolute; top: 17px; left: 0; right: 0; bottom: 0; }
+#treemap.type-focus .tm-file:not(.type-hit) { opacity: .18; }
+.tm-hint { position: absolute; inset: auto 8px 6px auto; font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3); pointer-events: none; }
+.side-card { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; padding: 16px 16px 18px; }
+.side-card + .side-card { margin-top: 14px; }
+.side-card h4 { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
+.side-card .bigpath { font-family: var(--font-mono); font-size: 12.5px; font-weight: 620; overflow-wrap: anywhere; margin-bottom: 8px; }
+.kv { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); padding: 3px 0; }
+.kv b { font-family: var(--font-mono); color: var(--ink-1); font-weight: 620; }
+.typebar { display: flex; height: 12px; gap: 2px; border-radius: 3px; overflow: hidden; margin: 8px 0; }
+.typebar div { border-radius: 2px; min-width: 2px; }
+.typerow { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-2); padding: 2px 0; }
+.typerow .sw { width: 10px; height: 10px; border-radius: 2px; }
+.typerow b { font-family: var(--font-mono); color: var(--ink-1); margin-left: auto; font-weight: 600; }
+.topfiles { list-style: none; }
+.topfiles li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-top: 1px dashed var(--hairline); cursor: pointer; }
+.topfiles li:first-child { border-top: none; }
+.topfiles li:hover .fp { color: var(--slot-1); }
+.topfiles .fp { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); overflow-wrap: anywhere; }
+.topfiles .fl { font-family: var(--font-mono); font-size: 11px; color: var(--ink-1); font-weight: 620; margin-left: auto; white-space: nowrap; }
+
+/* ============ facets ============ */
+.facet-grid { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+.facet-grid.cols-2 { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+@media (max-width: 1000px) { .facet-grid.cols-2 { grid-template-columns: 1fr; } }
+.facet-card { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; padding: 16px 18px 18px; }
+.facet-card > h3 { font-family: var(--font-mono); font-size: 13px; font-weight: 650; margin-bottom: 2px; }
+.facet-card > .sub { font-size: 12px; color: var(--ink-2); margin-bottom: 12px; }
+.tiles-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 900px; }
+@media (max-width: 800px) { .tiles-row { grid-template-columns: repeat(2, 1fr); } }
+.tile { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; padding: 14px 16px; }
+.tile .v { font-family: var(--font-mono); font-size: 28px; font-weight: 640; letter-spacing: -0.02em; }
+.tile .l { font-size: 11.5px; color: var(--ink-2); }
+.tile .s { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
+.chart-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-2); margin: 0 0 12px; }
+.chart-legend .li { display: inline-flex; align-items: center; gap: 5px; }
+.sortbar { display: flex; gap: 4px; margin-bottom: 10px; }
+.sortbar button { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--hairline); color: var(--ink-3); }
+.sortbar button.on { border-color: var(--ink-1); color: var(--ink-1); }
+.rbar-list { padding: 2px 0; }
+.rbar { display: grid; grid-template-columns: 180px minmax(0,1fr) minmax(90px,auto); align-items: center; gap: 12px; padding: 5px 0; border-top: 1px dashed var(--hairline); }
+.rbar:first-child { border-top: none; }
+.rbar:hover { background: color-mix(in srgb, var(--surface-2) 50%, transparent); }
+.rbar .rn { font-family: var(--font-mono); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbar .track { display: flex; gap: 2px; height: 13px; }
+.rbar .track div { border-radius: 3px; min-width: 3px; }
+.rbar .vals { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.rbar .vals b { color: var(--ink-1); font-weight: 620; }
+.group-cols { columns: 3 300px; column-gap: 14px; }
+.db-group { break-inside: avoid; background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 10px; padding: 13px 15px 14px; margin-bottom: 14px; }
+.db-group.accent { border-left: 3px solid var(--slot-1); }
+.db-group h4 { font-family: var(--font-mono); font-size: 11px; font-weight: 650; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.db-group h4 .cnt { color: var(--ink-3); font-weight: 400; font-size: 10px; }
+.tchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.tchips span { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); background: var(--surface-2); border-radius: 5px; padding: 2px 7px; }
+.rt-tree details { margin-left: 14px; }
+.rt-tree > details { margin-left: 0; }
+.rt-tree summary { font-family: var(--font-mono); font-size: 12px; cursor: pointer; padding: 2px 0; color: var(--ink-1); list-style: none; display: flex; align-items: center; gap: 6px; }
+.rt-tree summary::before { content: "▸"; font-size: 9px; color: var(--ink-3); transition: transform .12s; }
+.rt-tree details[open] > summary::before { transform: rotate(90deg); }
+.rt-leaf { display: flex; align-items: center; gap: 7px; padding: 2px 0 2px 15px; margin-left: 14px; }
+.rt-tree > .rt-leaf { margin-left: 0; padding-left: 0; }
+.rt-badge { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .08em; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--bc, var(--ink-3)); color: var(--bc, var(--ink-3)); text-transform: uppercase; }
+.rt-leaf .p { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.job-list { list-style: none; }
+.job-list li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px dashed var(--hairline); }
+.job-list li:first-child { border-top: none; }
+.job-list .jn { font-family: var(--font-mono); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.job-list .jm { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+.job-list .jbar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.job-list .jbar div { height: 100%; background: var(--slot-5); border-radius: 2px; }
+.job-list li.muted .jn { color: var(--ink-3); font-weight: 450; }
+.job-list li.muted .jbar div { background: var(--c-other); }
+h5.subhead { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 6px; }
+
+#tip { position: fixed; z-index: 50; display: none; max-width: 380px; background: var(--ink-1); color: var(--page); font-family: var(--font-mono); font-size: 11px; line-height: 1.5; padding: 7px 10px; border-radius: 7px; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,.25); overflow-wrap: anywhere; }
+#tip .t2 { opacity: .65; }
+footer.site { border-top: 1px solid var(--hairline); padding: 18px 0 30px; margin-top: 20px; }
+footer.site p { font-size: 11px; color: var(--ink-3); max-width: 900px; }
+
+main{padding-bottom:32px}.wrap{max-width:1280px}h1{overflow-wrap:anywhere}select,input{font:inherit;color:var(--ink-1);background:var(--surface-1);border:1px solid var(--hairline);border-radius:7px;padding:8px;max-width:100%}button,a{touch-action:manipulation}.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}.tools label{display:flex;align-items:center;gap:6px;max-width:100%;font-size:13px}.tools label:first-child{min-width:0}.tools label select{min-width:0}.sub,.quiet{color:var(--ink-2);font-size:13px}.section-title{margin:24px 0 4px;font-size:22px}#connections{padding:10px 12px;display:grid;grid-template-columns:minmax(74px,1fr) 24px minmax(0,2fr);align-items:center;overflow:hidden}.origin,.dest{font:600 12px var(--font-mono);background:var(--surface-2);border:1px solid var(--hairline);border-left:3px solid var(--slot-1);border-radius:6px;padding:8px;overflow-wrap:anywhere;text-align:left;width:100%;color:var(--ink-1)}.dest{border-left-color:var(--slot-2);cursor:pointer}.dest small{display:block;font-weight:400;color:var(--ink-2)}.edges{display:grid;gap:5px}.edges>div{position:relative}.edges>div:before{content:"";position:absolute;width:12px;left:-12px;top:50%;border-top:1px solid var(--baseline)}.edges>div:after{content:"";position:absolute;left:-12px;top:-3px;bottom:-3px;border-left:1px solid var(--baseline)}.edges>div:first-child:after{top:50%}.edges>div:last-child:after{bottom:50%}.bridge{border-top:1px solid var(--baseline);margin-right:12px}.crumbs{margin:12px 0}.crumbs button{min-height:32px}.tm-group>.hd{height:24px;line-height:24px;width:100%;text-align:left}.tm-group>.body{top:24px}.tm-cell{cursor:pointer}.inventory{display:grid;gap:2px;max-height:380px;overflow:auto}.inventory button{text-align:left;padding:7px 4px;border-bottom:1px solid var(--hairline);overflow-wrap:anywhere;font:12px var(--font-mono)}.files-layout{grid-template-columns:minmax(0,1fr) 280px}.side-card{margin-bottom:10px}#status{overflow-wrap:anywhere}#repoStats{font:12px var(--font-mono)}#treemap{height:clamp(340px,56vh,660px)}.tm-group>.hd,.tm-file{border-radius:3px}.tm-dircell{border-left:3px solid var(--slot-2)}.mode-link{color:var(--slot-1);text-decoration:underline}details summary{cursor:pointer}footer{font-size:12px}pre{white-space:pre-wrap}a{color:var(--slot-1)}.wrap{width:min(calc(100% - 32px),1250px);padding-left:0;padding-right:0}#next{padding:8px}#selected{font-size:14px;overflow-wrap:anywhere}button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--slot-1)}@media(max-width:800px){.files-layout{grid-template-columns:1fr}.meta-right{display:block}.masthead{gap:6px;flex-wrap:wrap}.tools{gap:7px}.tools label{font-size:12px}.wrap{width:calc(100% - 24px)}}
+</style></head><body><header class="site"><div class="wrap"><div class="masthead"><div><div class="kicker">lolokeksu09 / GitHub</div><h1 id="title"></h1></div><button id="theme" class="theme-btn">Тема ◐</button></div><div class="tools"><label>Репозиторий <select id="repo"></select></label><span id="repoStats" class="quiet"></span></div></div></header>
+<main class="wrap"><h2 class="section-title" id="graphTitle"></h2><div class="tools"><label>Граф <select id="mode"></select></label><label>Узел <select id="origin"></select></label></div><div class="graph-card" id="connections"></div><button id="next" class="mode-link" hidden></button>
+<h2 class="section-title" id="filesHeading">Дерево файлов</h2><p class="sub">Нажми на папку, чтобы раскрыть её. Цвет показывает тип файла.</p><div class="tools"><label>Площадь <select id="size"><option value="files">По числу файлов</option><option value="bytes">По размеру в байтах</option></select></label><label>Найти файл <input id="query" type="search" placeholder="Имя или путь" autocomplete="off"></label></div><div class="crumbs" id="crumbs"></div><div class="files-layout"><div id="treemap"></div><aside><div class="side-card"><h4>Выбрано</h4><div id="selected"></div></div><div class="side-card"><h4 id="listTitle">Содержимое папки</h4><div id="listing" class="inventory"></div></div></aside></div><p id="key" class="quiet" style="margin-top:8px"></p></main>
+<footer class="site"><div class="wrap"><p id="status"></p><details><summary>Об этой карте</summary><p>Данные взяты из дерева Git. Для связей сборки учтены явные локальные объявления в проверенных манифестах Gradle, Cargo и npm. Нажатие на связь открывает соответствующую папку. Для просмотра исходника ссылка ведёт на сохранённый коммит.</p><a href="https://github.com/fadhlirahim/codebase-map">fadhlirahim/codebase-map</a><pre>MIT License
+
+Copyright (c) 2026 Fadhli Rahim
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre></details></div></footer>
+<script type="application/json" id="dataset">[{"name":"Vitrum","branch":"main","sha":"fbf80e0cfa28836d2800c9c164535b90f59baa9b","rows":[[".github/CODEOWNERS",140],[".github/ISSUE_TEMPLATE/bug_report.yml",1573],[".github/ISSUE_TEMPLATE/feature_request.yml",859],[".github/PULL_REQUEST_TEMPLATE.md",741],[".github/dependabot.yml",493],[".github/workflows/build.yml",11428],[".github/workflows/lite-ui-emulator.yml",1683],[".github/workflows/lite.yml",1928],[".github/workflows/main-app-startup-emulator.yml",1772],[".github/workflows/pr-check.yml",3931],[".github/workflows/release-artifact-smoke.yml",1078],[".github/workflows/rust-native-candidate.yml",5641],[".github/workflows/showcase-emulator.yml",1882],[".gitignore",200],["AGENTS.md",6176],["CHANGELOG.md",13348],["CLAUDE.md",1020],["CODE_OF_CONDUCT.md",1817],["CONTRIBUTING.md",3867],["GOVERNANCE.md",3011],["LICENSE",35149],["README.md",11378],["README.ru.md",16757],["REPO_MAP.md",2940],["SECURITY.md",1199],["SUPPORT.md",2633],["THIRD-PARTY-NOTICES.txt",2700],["app/build.gradle.kts",5740],["app/proguard-rules.pro",1055],["app/src/androidTest/java/app/rayclient/RustNativeCandidateTest.kt",7214],["app/src/androidTest/java/app/rayclient/XrayRuntimeProbeTest.kt",3092],["app/src/clone/res/values/strings.xml",114],["app/src/clone/res/xml/shortcuts.xml",666],["app/src/main/AndroidManifest.xml",5497],["app/src/main/assets/whitelist.txt",15648],["app/src/main/cpp/spawn.c",2030],["app/src/main/java/app/rayclient/AboutScreen.kt",10940],["app/src/main/java/app/rayclient/Access.kt",1766],["app/src/main/java/app/rayclient/AdaptiveActions.kt",1835],["app/src/main/java/app/rayclient/AdaptiveMonitor.kt",1977],["app/src/main/java/app/rayclient/AndroidConn.kt",789],["app/src/main/java/app/rayclient/AndroidPrivateDnsObservation.kt",1294],["app/src/main/java/app/rayclient/AndroidPrivateDnsPolicy.kt",1226],["app/src/main/java/app/rayclient/AppLock.kt",3886],["app/src/main/java/app/rayclient/AppRoutePreview.kt",851],["app/src/main/java/app/rayclient/AppState.kt",29076],["app/src/main/java/app/rayclient/AppStatePersistence.kt",5074],["app/src/main/java/app/rayclient/AppTraffic.kt",5806],["app/src/main/java/app/rayclient/AsnCacheRefresh.kt",1545],["app/src/main/java/app/rayclient/AsnPrefixes.kt",5753],["app/src/main/java/app/rayclient/Aurora.kt",366],["app/src/main/java/app/rayclient/AutoCatalogSnapshot.kt",2987],["app/src/main/java/app/rayclient/AutoStore.kt",4637],["app/src/main/java/app/rayclient/AutoSub.kt",20388],["app/src/main/java/app/rayclient/Background.kt",2600],["app/src/main/java/app/rayclient/Backup.kt",13251],["app/src/main/java/app/rayclient/BackupRestoreTransaction.kt",1836],["app/src/main/java/app/rayclient/BackupUi.kt",10723],["app/src/main/java/app/rayclient/BankApps.kt",2736],["app/src/main/java/app/rayclient/BootReceiver.kt",1322],["app/src/main/java/app/rayclient/BoundedNetworkInput.kt",3262],["app/src/main/java/app/rayclient/BoundedPortScan.kt",1359],["app/src/main/java/app/rayclient/Brand.kt",735],["app/src/main/java/app/rayclient/CatalogActionQueue.kt",938],["app/src/main/java/app/rayclient/CatalogActions.kt",1895],["app/src/main/java/app/rayclient/CatalogDetails.kt",1803],["app/src/main/java/app/rayclient/ConfigBuilder.kt",24183],["app/src/main/java/app/rayclient/ConnLog.kt",8306],["app/src/main/java/app/rayclient/ConnWizard.kt",10430],["app/src/main/java/app/rayclient/ConnectionEvidence.kt",4227],["app/src/main/java/app/rayclient/ConnectionIntelligence.kt",3380],["app/src/main/java/app/rayclient/Countries.kt",1967],["app/src/main/java/app/rayclient/DataWipe.kt",1232],["app/src/main/java/app/rayclient/Demo.kt",9270],["app/src/main/java/app/rayclient/DiagnosticPresentation.kt",525],["app/src/main/java/app/rayclient/DiagnosticRepository.kt",8799],["app/src/main/java/app/rayclient/DiagnosticViewModel.kt",5014],["app/src/main/java/app/rayclient/Diagnostics.kt",5626],["app/src/main/java/app/rayclient/DialogUi.kt",4199],["app/src/main/java/app/rayclient/Dns.kt",541],["app/src/main/java/app/rayclient/DnsAddressPolicy.kt",1607],["app/src/main/java/app/rayclient/DnsRouteAudit.kt",2405],["app/src/main/java/app/rayclient/DnsRoutePolicy.kt",2306],["app/src/main/java/app/rayclient/EncryptedDnsRouteAudit.kt",1807],["app/src/main/java/app/rayclient/EvidenceGeneration.kt",866],["app/src/main/java/app/rayclient/Failover.kt",2085],["app/src/main/java/app/rayclient/FailoverEpoch.kt",359],["app/src/main/java/app/rayclient/FailoverRecovery.kt",1149],["app/src/main/java/app/rayclient/FamilyHttpProbe.kt",5803],["app/src/main/java/app/rayclient/Game.kt",6329],["app/src/main/java/app/rayclient/GameRepository.kt",4112],["app/src/main/java/app/rayclient/GameScreen.kt",16680],["app/src/main/java/app/rayclient/GameViewModel.kt",1522],["app/src/main/java/app/rayclient/GeoData.kt",10497],["app/src/main/java/app/rayclient/GeoSanity.kt",9887],["app/src/main/java/app/rayclient/GeoTags.kt",7417],["app/src/main/java/app/rayclient/Glossary.kt",5117],["app/src/main/java/app/rayclient/HappRouting.kt",3071],["app/src/main/java/app/rayclient/HeadProbe.kt",5948],["app/src/main/java/app/rayclient/Health.kt",9235],["app/src/main/java/app/rayclient/HomeRepository.kt",8473],["app/src/main/java/app/rayclient/HomeScreen.kt",30118],["app/src/main/java/app/rayclient/HomeStatusUi.kt",1631],["app/src/main/java/app/rayclient/HomeViewModel.kt",8488],["app/src/main/java/app/rayclient/HyRestart.kt",1467],["app/src/main/java/app/rayclient/I18n.kt",6598],["app/src/main/java/app/rayclient/IcmpPing.kt",2365],["app/src/main/java/app/rayclient/IdleServerSelection.kt",1382],["app/src/main/java/app/rayclient/Integrity.kt",2225],["app/src/main/java/app/rayclient/IsolatedProbeProcess.kt",1722],["app/src/main/java/app/rayclient/JournalRepository.kt",2489],["app/src/main/java/app/rayclient/JournalScreen.kt",15300],["app/src/main/java/app/rayclient/JournalViewModel.kt",2604],["app/src/main/java/app/rayclient/Kit.kt",10441],["app/src/main/java/app/rayclient/LeakCheck.kt",8175],["app/src/main/java/app/rayclient/Licenses.kt",9059],["app/src/main/java/app/rayclient/Links.kt",10688],["app/src/main/java/app/rayclient/MainActivity.kt",25574],["app/src/main/java/app/rayclient/ManualProofOwnership.kt",675],["app/src/main/java/app/rayclient/ManualSwitchEpoch.kt",609],["app/src/main/java/app/rayclient/Native.kt",1469],["app/src/main/java/app/rayclient/NetworkEvidencePolicy.kt",1513],["app/src/main/java/app/rayclient/NetworkServerPolicy.kt",6193],["app/src/main/java/app/rayclient/Onboarding.kt",29521],["app/src/main/java/app/rayclient/OnboardingReadiness.kt",776],["app/src/main/java/app/rayclient/Pinger.kt",21647],["app/src/main/java/app/rayclient/ProbeDns.kt",2971],["app/src/main/java/app/rayclient/ProbeTaskUi.kt",2538],["app/src/main/java/app/rayclient/ProbeTasks.kt",3061],["app/src/main/java/app/rayclient/ProbeWorkers.kt",2515],["app/src/main/java/app/rayclient/ProblemReport.kt",7095],["app/src/main/java/app/rayclient/ProcessOwnership.kt",1777],["app/src/main/java/app/rayclient/Profiles.kt",3470],["app/src/main/java/app/rayclient/Qr.kt",2922],["app/src/main/java/app/rayclient/RayIcons.kt",4103],["app/src/main/java/app/rayclient/RayUiPrimitives.kt",4650],["app/src/main/java/app/rayclient/RayVpnService.kt",50400],["app/src/main/java/app/rayclient/RootViewModel.kt",1241],["app/src/main/java/app/rayclient/RouteExplain.kt",10175],["app/src/main/java/app/rayclient/RoutingAppsDraft.kt",1326],["app/src/main/java/app/rayclient/RoutingConfigSnapshot.kt",3822],["app/src/main/java/app/rayclient/RoutingProfileCatalog.kt",2089],["app/src/main/java/app/rayclient/RoutingProfileDraft.kt",850],["app/src/main/java/app/rayclient/RoutingRepository.kt",10958],["app/src/main/java/app/rayclient/RoutingScreen.kt",50015],["app/src/main/java/app/rayclient/RoutingViewModel.kt",5251],["app/src/main/java/app/rayclient/RuleCheck.kt",6887],["app/src/main/java/app/rayclient/RuleConflictAudit.kt",3884],["app/src/main/java/app/rayclient/RuleOrder.kt",712],["app/src/main/java/app/rayclient/RustNativeCandidate.kt",461],["app/src/main/java/app/rayclient/SafeFileReplace.kt",1369],["app/src/main/java/app/rayclient/Scenarios.kt",21990],["app/src/main/java/app/rayclient/ServerCatalogRepository.kt",5883],["app/src/main/java/app/rayclient/ServerCatalogViewModel.kt",9260],["app/src/main/java/app/rayclient/ServerChoicePolicy.kt",2497],["app/src/main/java/app/rayclient/ServerChoiceUi.kt",2257],["app/src/main/java/app/rayclient/ServerProbeEngine.kt",5428],["app/src/main/java/app/rayclient/ServersScreen.kt",34802],["app/src/main/java/app/rayclient/SettingsAppearanceScreen.kt",2752],["app/src/main/java/app/rayclient/SettingsAutomationScreen.kt",14515],["app/src/main/java/app/rayclient/SettingsConnectionScreen.kt",7398],["app/src/main/java/app/rayclient/SettingsDiagnosticsScreen.kt",12966],["app/src/main/java/app/rayclient/SettingsMutation.kt",1279],["app/src/main/java/app/rayclient/SettingsNetworkScreen.kt",17981],["app/src/main/java/app/rayclient/SettingsProtectionScreen.kt",9512],["app/src/main/java/app/rayclient/SettingsRepository.kt",20413],["app/src/main/java/app/rayclient/SettingsScreen.kt",13835],["app/src/main/java/app/rayclient/SettingsSearch.kt",602],["app/src/main/java/app/rayclient/SettingsSearchKeywords.kt",3237],["app/src/main/java/app/rayclient/SettingsServiceScreen.kt",3752],["app/src/main/java/app/rayclient/SettingsTrafficScreen.kt",9801],["app/src/main/java/app/rayclient/SettingsViewModel.kt",433],["app/src/main/java/app/rayclient/Sheet.kt",5098],["app/src/main/java/app/rayclient/Shield.kt",25931],["app/src/main/java/app/rayclient/ShieldAuditHistory.kt",7245],["app/src/main/java/app/rayclient/ShieldAuxEvidence.kt",332],["app/src/main/java/app/rayclient/ShieldEvidencePolicy.kt",645],["app/src/main/java/app/rayclient/ShieldPresentation.kt",3282],["app/src/main/java/app/rayclient/ShieldProbePolicy.kt",1458],["app/src/main/java/app/rayclient/ShieldRepository.kt",4978],["app/src/main/java/app/rayclient/ShieldScreen.kt",35588],["app/src/main/java/app/rayclient/ShieldViewModel.kt",3689],["app/src/main/java/app/rayclient/SmartConnectPolicy.kt",2092],["app/src/main/java/app/rayclient/SmartFailoverAdvisory.kt",2179],["app/src/main/java/app/rayclient/SmartGamingPolicy.kt",1904],["app/src/main/java/app/rayclient/SmartRecommendations.kt",2422],["app/src/main/java/app/rayclient/Speed.kt",1048],["app/src/main/java/app/rayclient/SpeedTest.kt",5697],["app/src/main/java/app/rayclient/SubMeta.kt",4541],["app/src/main/java/app/rayclient/SubscriptionErrorText.kt",1949],["app/src/main/java/app/rayclient/SubscriptionImport.kt",1492],["app/src/main/java/app/rayclient/SubscriptionRefreshOwner.kt",1032],["app/src/main/java/app/rayclient/Subscriptions.kt",22519],["app/src/main/java/app/rayclient/Texts.kt",2838],["app/src/main/java/app/rayclient/TrafficLog.kt",10578],["app/src/main/java/app/rayclient/Ui.kt",18161],["app/src/main/java/app/rayclient/UiUtil.kt",1859],["app/src/main/java/app/rayclient/UiValuePolicy.kt",147],["app/src/main/java/app/rayclient/Updater.kt",5785],["app/src/main/java/app/rayclient/Updates.kt",805],["app/src/main/java/app/rayclient/Vault.kt",4996],["app/src/main/java/app/rayclient/VitrumDesignSystem.kt",1996],["app/src/main/java/app/rayclient/VpnConfigPreparation.kt",1751],["app/src/main/java/app/rayclient/VpnEventHistory.kt",3994],["app/src/main/java/app/rayclient/VpnForegroundUi.kt",2553],["app/src/main/java/app/rayclient/VpnPermissionGate.kt",986],["app/src/main/java/app/rayclient/VpnSchedule.kt",3949],["app/src/main/java/app/rayclient/VpnSessionGate.kt",1099],["app/src/main/java/app/rayclient/VpnStartEpoch.kt",323],["app/src/main/java/app/rayclient/VpnTileService.kt",2016],["app/src/main/java/app/rayclient/VpnTraces.kt",12856],["app/src/main/java/app/rayclient/VpnTrafficSample.kt",924],["app/src/main/java/app/rayclient/VpnWidget.kt",3430],["app/src/main/java/app/rayclient/WatchProcessEpoch.kt",1219],["app/src/main/java/app/rayclient/Whitelist.kt",1192],["app/src/main/java/app/rayclient/XrayCoreManager.kt",17215],["app/src/main/java/app/rayclient/XrayOrphans.kt",3333],["app/src/main/jniLibs/arm64-v8a/libspawn.so",7464],["app/src/main/res/drawable/ic_gamepad.xml",603],["app/src/main/res/drawable/ic_launcher_background.xml",1072],["app/src/main/res/drawable/ic_launcher_foreground.xml",1580],["app/src/main/res/drawable/ic_launcher_monochrome.xml",401],["app/src/main/res/drawable/ic_logo.xml",1576],["app/src/main/res/drawable/ic_shield.xml",531],["app/src/main/res/drawable/ic_tile.xml",275],["app/src/main/res/drawable/widget_bg.xml",219],["app/src/main/res/font/manrope.ttf",164700],["app/src/main/res/layout/widget_vpn.xml",1469],["app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",305],["app/src/main/res/raw/i18n_en.tsv",189646],["app/src/main/res/raw/license_texts.txt",97987],["app/src/main/res/values-en/strings.xml",249],["app/src/main/res/values-v31/themes.xml",251],["app/src/main/res/values/colors.xml",59],["app/src/main/res/values/strings.xml",371],["app/src/main/res/values/themes.xml",178],["app/src/main/res/xml/data_extraction_rules.xml",440],["app/src/main/res/xml/network_security.xml",349],["app/src/main/res/xml/shortcuts.xml",861],["app/src/main/res/xml/widget_info.xml",660],["app/src/test/fixtures/AS32590.json",9394],["app/src/test/fixtures/AS57976.json",20824],["app/src/test/fixtures/AS6507.json",4741],["app/src/test/fixtures/access-sample.log",727],["app/src/test/java/app/rayclient/AccessTest.kt",398],["app/src/test/java/app/rayclient/AccessibilityPolicyTest.kt",787],["app/src/test/java/app/rayclient/AdaptiveMonitorTest.kt",2320],["app/src/test/java/app/rayclient/AndroidPrivateDnsPolicyTest.kt",1312],["app/src/test/java/app/rayclient/AppLockTest.kt",608],["app/src/test/java/app/rayclient/AppRoutePreviewTest.kt",1418],["app/src/test/java/app/rayclient/AppTrafficTest.kt",2438],["app/src/test/java/app/rayclient/AsnCacheRefreshTest.kt",1878],["app/src/test/java/app/rayclient/AuditFixesTest.kt",3702],["app/src/test/java/app/rayclient/AutoPlanSummaryTest.kt",1034],["app/src/test/java/app/rayclient/AutoStoreStateTest.kt",8322],["app/src/test/java/app/rayclient/AutoSubHostileTest.kt",5975],["app/src/test/java/app/rayclient/AutoSubLocalTest.kt",2998],["app/src/test/java/app/rayclient/AutoSubTest.kt",22165],["app/src/test/java/app/rayclient/BackgroundTest.kt",747],["app/src/test/java/app/rayclient/BackupReadTest.kt",987],["app/src/test/java/app/rayclient/BackupRestoreTransactionTest.kt",3137],["app/src/test/java/app/rayclient/BackupTest.kt",5853],["app/src/test/java/app/rayclient/BankAppsTest.kt",2059],["app/src/test/java/app/rayclient/BoundedNetworkTest.kt",3297],["app/src/test/java/app/rayclient/CatalogActionQueueTest.kt",2069],["app/src/test/java/app/rayclient/CatalogGroupPolicyTest.kt",1032],["app/src/test/java/app/rayclient/ConnLogTest.kt",3056],["app/src/test/java/app/rayclient/ConnWizardTest.kt",3221],["app/src/test/java/app/rayclient/ConnectionEvidenceTest.kt",1668],["app/src/test/java/app/rayclient/ConnectionIntelligenceTest.kt",4656],["app/src/test/java/app/rayclient/CountriesTest.kt",1904],["app/src/test/java/app/rayclient/DemoIsolationTest.kt",648],["app/src/test/java/app/rayclient/DiagnosticCancellationTest.kt",2566],["app/src/test/java/app/rayclient/DiagnosticMvvmPolicyTest.kt",4889],["app/src/test/java/app/rayclient/DiagnosticPresentationTest.kt",853],["app/src/test/java/app/rayclient/DnsAddressPolicyTest.kt",1908],["app/src/test/java/app/rayclient/DnsRouteAuditTest.kt",2767],["app/src/test/java/app/rayclient/DnsRouteGuardTest.kt",4737],["app/src/test/java/app/rayclient/EncryptedDnsGuardTest.kt",4285],["app/src/test/java/app/rayclient/EvidenceGenerationTest.kt",2643],["app/src/test/java/app/rayclient/FailoverEpochTest.kt",672],["app/src/test/java/app/rayclient/FailoverRecoveryTest.kt",2565],["app/src/test/java/app/rayclient/FailoverRecoveryTransactionTest.kt",2819],["app/src/test/java/app/rayclient/FamilyHttpProbeTest.kt",3909],["app/src/test/java/app/rayclient/FragmentParamsTest.kt",3527],["app/src/test/java/app/rayclient/FragmentTest.kt",2997],["app/src/test/java/app/rayclient/GameTest.kt",3732],["app/src/test/java/app/rayclient/GamesRussiaTest.kt",6246],["app/src/test/java/app/rayclient/GenConfigsTest.kt",2312],["app/src/test/java/app/rayclient/GeoSanityTest.kt",5218],["app/src/test/java/app/rayclient/GeoTagIndexTest.kt",4496],["app/src/test/java/app/rayclient/HeadProbeTest.kt",4160],["app/src/test/java/app/rayclient/HealthTest.kt",6836],["app/src/test/java/app/rayclient/HomeMvvmPolicyTest.kt",6570],["app/src/test/java/app/rayclient/HomeStatusUiTest.kt",2799],["app/src/test/java/app/rayclient/HyRestartTest.kt",1518],["app/src/test/java/app/rayclient/I18nTest.kt",4908],["app/src/test/java/app/rayclient/IcmpPingTest.kt",1738],["app/src/test/java/app/rayclient/IntegrityTest.kt",1335],["app/src/test/java/app/rayclient/IntelligenceIntegrationTest.kt",2584],["app/src/test/java/app/rayclient/IsolatedProbeProcessTest.kt",2960],["app/src/test/java/app/rayclient/JournalMvvmTest.kt",4365],["app/src/test/java/app/rayclient/LicensesTest.kt",2955],["app/src/test/java/app/rayclient/LinksUserInfoTest.kt",1522],["app/src/test/java/app/rayclient/LogicTest.kt",5278],["app/src/test/java/app/rayclient/ManualProofOwnershipTest.kt",3769],["app/src/test/java/app/rayclient/ManualSwitchEpochTest.kt",1356],["app/src/test/java/app/rayclient/NetworkEvidencePolicyTest.kt",2777],["app/src/test/java/app/rayclient/NetworkServerPolicyTest.kt",3895],["app/src/test/java/app/rayclient/OnboardingReadinessTest.kt",926],["app/src/test/java/app/rayclient/OpenWifiTest.kt",2557],["app/src/test/java/app/rayclient/OwnedDnsObservationTest.kt",1972],["app/src/test/java/app/rayclient/PersistenceTransactionTest.kt",6252],["app/src/test/java/app/rayclient/PingerNativeCleanupTest.kt",687],["app/src/test/java/app/rayclient/PrivacyTextsTest.kt",959],["app/src/test/java/app/rayclient/ProbeDnsCancellationTest.kt",2268],["app/src/test/java/app/rayclient/ProbeSchedulingTest.kt",3088],["app/src/test/java/app/rayclient/ProbeTasksTest.kt",2396],["app/src/test/java/app/rayclient/ProbeTest.kt",923],["app/src/test/java/app/rayclient/ProblemReportTest.kt",2184],["app/src/test/java/app/rayclient/ProcessOwnershipTest.kt",2043],["app/src/test/java/app/rayclient/ProfilesTest.kt",2145],["app/src/test/java/app/rayclient/QrTest.kt",1552],["app/src/test/java/app/rayclient/RealJsonSubTest.kt",2808],["app/src/test/java/app/rayclient/RealSubTest.kt",959],["app/src/test/java/app/rayclient/RouteExplainTest.kt",11944],["app/src/test/java/app/rayclient/RoutingAppsDraftTest.kt",2496],["app/src/test/java/app/rayclient/RoutingFiltersTest.kt",6326],["app/src/test/java/app/rayclient/RoutingMvvmPolicyTest.kt",1684],["app/src/test/java/app/rayclient/RoutingProfileCatalogTest.kt",2665],["app/src/test/java/app/rayclient/RoutingRulesTest.kt",6413],["app/src/test/java/app/rayclient/RoutingSnapshotTest.kt",3626],["app/src/test/java/app/rayclient/RuleCheckTest.kt",4833],["app/src/test/java/app/rayclient/RuleConflictAuditTest.kt",1713],["app/src/test/java/app/rayclient/RuleOrderTest.kt",1320],["app/src/test/java/app/rayclient/SafeFileReplaceTest.kt",2669],["app/src/test/java/app/rayclient/SecurityTest.kt",2535],["app/src/test/java/app/rayclient/ServerCatalogProjectionTest.kt",8061],["app/src/test/java/app/rayclient/ServerChoicePolicyTest.kt",7136],["app/src/test/java/app/rayclient/SettingsMvvmPolicyTest.kt",3668],["app/src/test/java/app/rayclient/SettingsSearchTest.kt",2193],["app/src/test/java/app/rayclient/ShieldAuditHistoryTest.kt",2438],["app/src/test/java/app/rayclient/ShieldAuxEvidenceTest.kt",739],["app/src/test/java/app/rayclient/ShieldEvidenceV24Test.kt",2667],["app/src/test/java/app/rayclient/ShieldHistoryClearTest.kt",1842],["app/src/test/java/app/rayclient/ShieldPresentationTest.kt",5689],["app/src/test/java/app/rayclient/ShieldProbeOwnershipTest.kt",2485],["app/src/test/java/app/rayclient/ShieldTest.kt",10288],["app/src/test/java/app/rayclient/SmartConnectPolicyTest.kt",2836],["app/src/test/java/app/rayclient/SmartFailoverWatchTest.kt",2398],["app/src/test/java/app/rayclient/SmartGamingPolicyTest.kt",3710],["app/src/test/java/app/rayclient/SmartRecommendationsTest.kt",3623],["app/src/test/java/app/rayclient/SpeedAllTest.kt",1008],["app/src/test/java/app/rayclient/SpeedTestTest.kt",4145],["app/src/test/java/app/rayclient/SpeedWindowTest.kt",1229],["app/src/test/java/app/rayclient/StartupMaintenanceTest.kt",814],["app/src/test/java/app/rayclient/SubMetaTest.kt",6013],["app/src/test/java/app/rayclient/SubscriptionErrorTextTest.kt",3140],["app/src/test/java/app/rayclient/SubscriptionImportTest.kt",2434],["app/src/test/java/app/rayclient/SubscriptionRefreshLeasesTest.kt",2305],["app/src/test/java/app/rayclient/TrafficLogTest.kt",4489],["app/src/test/java/app/rayclient/TrafficMobileTest.kt",2222],["app/src/test/java/app/rayclient/UpdaterPickTest.kt",3254],["app/src/test/java/app/rayclient/VitrumDesignSystemTest.kt",3284],["app/src/test/java/app/rayclient/VpnEventHistoryTest.kt",2798],["app/src/test/java/app/rayclient/VpnScheduleTest.kt",4117],["app/src/test/java/app/rayclient/VpnSessionGateTest.kt",3220],["app/src/test/java/app/rayclient/VpnStartEpochTest.kt",971],["app/src/test/java/app/rayclient/VpnTracesTest.kt",4918],["app/src/test/java/app/rayclient/VpnTrafficSampleTest.kt",1160],["app/src/test/java/app/rayclient/WatchProcessEpochTest.kt",2545],["app/src/test/java/app/rayclient/WhitelistTest.kt",1564],["app/src/test/java/app/rayclient/WidgetAndWifiTest.kt",2098],["app/src/test/java/app/rayclient/XrayCoreManagerTest.kt",752],["app/src/test/java/app/rayclient/XrayOrphansTest.kt",1925],["assets/screenshots/game-android13-demo.png",200506],["assets/screenshots/home-android13-demo.png",143541],["assets/screenshots/routing-android13-demo.png",164763],["assets/screenshots/servers-android13-demo.png",215336],["assets/screenshots/settings-android13-demo.png",192039],["assets/screenshots/shield-android13-demo.png",248340],["assets/vitrum-banner.svg",3731],["build.gradle.kts",217],["docs/ANDROID_RUNTIME_CHECKS.md",8031],["docs/ARCHITECTURE.md",7040],["docs/DATA-RESTORE.md",1999],["docs/DESIGN.md",5957],["docs/DNS_IPV6_PROTECTION_PLAN.md",5006],["docs/HANDOFF.md",33477],["docs/MVVM.md",13428],["docs/NETWORK-BOUNDS.md",1373],["docs/PERSISTENCE.md",5366],["docs/PROBE-SCHEDULING.md",4654],["docs/README.md",1085],["docs/RELEASING.md",6390],["docs/ROADMAP.md",43766],["docs/RUST-DEVICE-EVIDENCE.md",2433],["docs/RUST-RUNTIME.md",11393],["docs/STORAGE-BOUNDS.md",1658],["docs/TESTING.md",4079],["docs/UI-REFACTOR.md",1138],["docs/UI_DESIGN_V2_8.md",4154],["docs/UX-ADAPTIVE-ACCEPTANCE.md",1824],["docs/VITRUM-INTELLIGENCE.md",9007],["docs/VITRUM_1_1_PLAN.md",2831],["docs/VITRUM_2_6_DNS_ROUTE_AUDIT.md",4854],["docs/VITRUM_2_7_ENCRYPTED_DNS.md",4302],["docs/VITRUM_DUORAY_TECHNICAL_ROADMAP.md",3955],["docs/VITRUM_LITE_ARM32.md",11994],["docs/VITRUM_UI_BASELINE_STAGE0.md",1819],["docs/VITRUM_UI_OVERHAUL_PLAN.md",3889],["docs/VPN-LIFECYCLE.md",1918],["docs/VPN-RETIREMENT.md",1276],["docs/releases/README.md",2190],["docs/releases/lite-v1.0.0.proof.txt",200],["docs/releases/rust-promotion.json",351],["docs/releases/v0.24.1.md",1563],["docs/releases/v1.0.0.md",2049],["docs/releases/v2.0.0.md",6422],["docs/releases/v2.1.0-legacy.md",1667],["docs/releases/v2.1.0.md",2975],["docs/releases/v2.1.1.md",2782],["docs/releases/v2.1.10.md",3287],["docs/releases/v2.1.11.md",3228],["docs/releases/v2.1.12.md",3407],["docs/releases/v2.1.13.md",1915],["docs/releases/v2.1.2.md",3186],["docs/releases/v2.1.3.md",2432],["docs/releases/v2.1.4.md",1233],["docs/releases/v2.1.5.md",2502],["docs/releases/v2.1.6.md",1665],["docs/releases/v2.1.7.md",1092],["docs/releases/v2.1.8.md",6771],["docs/releases/v2.1.9.md",3775],["docs/releases/v2.2.0.md",1384],["docs/releases/v2.3.0.md",1309],["docs/releases/v2.4.0.md",2222],["docs/releases/v2.5.0.md",2476],["docs/releases/v2.6.0.md",3184],["docs/releases/v2.7.0.md",2976],["docs/releases/v2.8.0.md",2216],["docs/releases/v2.8.1.md",792],["docs/releases/v2.8.2.md",2115],["docs/releases/v2.8.3.md",2201],["gradle.properties",349],["gradle/wrapper/gradle-wrapper.jar",43453],["gradle/wrapper/gradle-wrapper.properties",252],["gradlew",8692],["gradlew.bat",2918],["lite/build.gradle.kts",812],["lite/proguard-rules.pro",119],["lite/src/main/AndroidManifest.xml",1033],["lite/src/main/cpp/spawn.c",2856],["lite/src/main/java/app/rayclient/lite/LegacyTls.java",5354],["lite/src/main/java/app/rayclient/lite/LiteActivity.java",36414],["lite/src/main/java/app/rayclient/lite/LiteConnectionRules.java",476],["lite/src/main/java/app/rayclient/lite/LiteGeneration.java",413],["lite/src/main/java/app/rayclient/lite/LiteProfileStore.java",6272],["lite/src/main/java/app/rayclient/lite/LiteServerLabel.java",695],["lite/src/main/java/app/rayclient/lite/LiteServerProbe.java",1467],["lite/src/main/java/app/rayclient/lite/LiteSplitPolicy.java",1322],["lite/src/main/java/app/rayclient/lite/LiteSplitStore.java",3567],["lite/src/main/java/app/rayclient/lite/LiteVpnService.java",9587],["lite/src/main/java/app/rayclient/lite/Native.java",299],["lite/src/main/java/app/rayclient/lite/SubscriptionFailure.java",3494],["lite/src/main/java/app/rayclient/lite/SubscriptionFetcher.java",3206],["lite/src/main/java/app/rayclient/lite/SubscriptionParser.java",3181],["lite/src/main/java/app/rayclient/lite/XrayConfig.java",13338],["lite/src/main/res/drawable/ic_lite.xml",563],["lite/src/main/res/raw/isrgrootx1.pem",1939],["lite/src/main/res/values/strings.xml",70],["lite/src/test/java/app/rayclient/lite/LegacyTlsTest.java",1464],["lite/src/test/java/app/rayclient/lite/LiteConnectionRulesTest.java",915],["lite/src/test/java/app/rayclient/lite/LiteGenerationTest.java",837],["lite/src/test/java/app/rayclient/lite/LiteProfileStoreTest.java",1232],["lite/src/test/java/app/rayclient/lite/LiteServerLabelTest.java",744],["lite/src/test/java/app/rayclient/lite/LiteServerProbeTest.java",1115],["lite/src/test/java/app/rayclient/lite/LiteSplitPolicyTest.java",1721],["lite/src/test/java/app/rayclient/lite/SubscriptionFailureTest.java",1946],["lite/src/test/java/app/rayclient/lite/SubscriptionFetcherTest.java",1042],["lite/src/test/java/app/rayclient/lite/SubscriptionParserTest.java",2423],["native/vitrum-process/Cargo.lock",158],["native/vitrum-process/Cargo.toml",190],["native/vitrum-process/jni/bridge.c",1526],["native/vitrum-process/src/lib.rs",13188],["native/vitrum-process/tests/fd_probe.c",1176],["settings.gradle.kts",218],["tools/FETCH_BINARIES.sh",3994],["tools/SETUP_ENV.sh",1161],["tools/assert-new-release.sh",432],["tools/binaries.sha256",411],["tools/build-lite-arm32.sh",1599],["tools/build-rust-candidate.sh",2308],["tools/build.sh",1420],["tools/capture-emulator-showcase.sh",7118],["tools/check-kotlin-plugins.py",1140],["tools/check-unprivileged-app.py",2395],["tools/check-workdatabase-r8.py",3845],["tools/clone-android16-ui-quick.sh",9295],["tools/clone-android16-ui.sh",29732],["tools/i18n/dict_cov.py",1272],["tools/i18n/extract.py",3815],["tools/i18n/missing-baseline.txt",9168],["tools/lite-emulator-smoke.sh",3174],["tools/main-app-emulator-run.sh",828],["tools/main-app-startup-smoke.sh",2716],["tools/release-artifacts.sh",854],["tools/rust-device-evidence.py",7459],["tools/setup-rust-android.sh",822],["tools/showcase-ui-assert.py",1292],["tools/test-release-guards.sh",1935],["tools/verify-clone-apk.sh",1001],["tools/verify-clone-shortcuts.py",3324],["tools/verify-lite-apk.sh",864],["tools/verify-release.sh",651],["tools/verify-rust-apk.py",1788],["tools/verify-rust-promotion.py",4593]],"edges":[["","app","включает","settings.gradle.kts"],["","lite","включает","settings.gradle.kts"]]}]</script>
+<script>
+'use strict';
+const repos=JSON.parse(document.getElementById('dataset').textContent);
+const $=id=>document.getElementById(id);
+const make=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+const opt=(s,v,l)=>s.add(new Option(l,v));
+const format=n=>n.toLocaleString('ru-RU');
+const bytes=n=>n>=1048576?(n/1048576).toFixed(1)+' МиБ':n>=1024?Math.round(n/1024)+' КиБ':n+' Б';
+const colorTypes=[['Код','kt kts java rs py go ts js mjs cjs cpp cc c h hpp swift sh rb ex exs proto',1],['Интерфейс','tsx jsx html vue svelte xml css scss',2],['Настройки','json yml yaml toml gradle properties ini lock',3],['Документы','md rst txt mdx',4],['Медиа','png jpg jpeg webp svg gif mp4 ico',5],['Другое','',8]];
+const color=n=>{const dot=n.n.lastIndexOf('.');const ext=dot<0?'':n.n.slice(dot+1).toLowerCase();return colorTypes.find(x=>ext&&x[1].split(' ').includes(ext))||colorTypes.at(-1)};
+for(const c of colorTypes){const s=make('span',c[0]+'  ');s.style.borderLeft='5px solid var(--slot-'+c[2]+')';s.style.padding='0 8px 0 4px';$('key').append(s)}
+let repo,paths,root,folder,chosen,links,graphItems=[],graphLimit=6;
+const link=(p,dir=false)=>'https://github.com/lolokeksu09/'+encodeURIComponent(repo.name)+'/'+(dir?'tree':'blob')+'/'+repo.sha+'/'+p.split('/').map(encodeURIComponent).join('/');
+function dir(n,p){return {n,p,c:new Map(),bytes:0,f:0}}
+function loadRepo(){
+ repo=repos[+$('repo').value];paths=new Map();root=dir(repo.name,'');paths.set('',root);
+ for(const [path,size] of repo.rows){
+  const parts=path.split('/');let d=root;for(let i=0;i<parts.length;i++){
+   d.bytes+=size;d.f++;const n=parts[i],p=d.p?d.p+'/'+n:n;
+   if(i===parts.length-1){const f={n,p,bytes:size,f:1};d.c.set(n,f);paths.set(p,f)}
+   else{if(!d.c.has(n)){const child=dir(n,p);d.c.set(n,child);paths.set(p,child)}d=d.c.get(n)}
+  }
+ }
+ links=new Map();for(const [a,b,t,f] of repo.edges){if(!links.has(a))links.set(a,[]);links.get(a).push([b,t,f])}
+ $('mode').replaceChildren();if(links.size)opt($('mode'),'modules','Сборка');opt($('mode'),'dirs','Папки');$('title').textContent=repo.name;
+ $('repoStats').textContent=format(root.f)+' файлов · '+bytes(root.bytes)+' · '+repo.branch+' @ '+repo.sha.slice(0,7);
+ $('status').textContent='Снимок '+repo.name+' · '+repo.sha;
+ $('query').value='';folder=root;chosen=root;setOrigins();drawGraph();render();
+}
+function setOrigins(){const s=$('origin');s.replaceChildren();let keys=$('mode').value==='modules'?[...links.keys()]:[...paths].filter(([p,n])=>n.c&&[...n.c.values()].some(e=>e.c)).map(([p])=>p);
+ if(!keys.length)keys=[''];keys.sort();for(const p of keys)opt(s,p,p||repo.name+'/');graphLimit=6}
+function drawGraph(){
+ const p=$('origin').value||'',isBuild=$('mode').value==='modules',branch=paths.get(p);
+ $('graphTitle').textContent=isBuild?'Граф модулей сборки':'Граф папок';
+ graphItems=isBuild?(links.get(p)||[]):[...branch.c.values()].filter(e=>e.c).map(e=>[e.p,'папка','']);
+ const host=$('connections');host.replaceChildren();
+ const a=make('button',p||repo.name,'origin');a.onclick=()=>openPath(p,true);host.append(a,make('span',null,'bridge'));
+ const targets=make('div',null,'edges');for(const [dest,rel,proof] of graphItems.slice(0,graphLimit)){
+  const row=make('div'),b=make('button',dest,'dest');b.append(make('small',proof?rel+' · '+proof:format(paths.get(dest).f)+' файлов'));b.onclick=()=>openPath(dest,true);row.append(b);targets.append(row)}
+ if(!graphItems.length)targets.append(make('small','Файлы находятся в корне.'));host.append(targets);
+ const more=$('next');more.hidden=graphLimit>=graphItems.length;more.textContent='Ещё '+(graphItems.length-graphLimit);more.onclick=()=>{graphLimit+=12;drawGraph()}
+}
+function openPath(p,scroll){const n=paths.get(p);if(!n)return;chosen=n;folder=n.c?n:paths.get(p.split('/').slice(0,-1).join('/'));$('query').value='';render();if(scroll)$('filesHeading').scrollIntoView()}
+function showSelected(){const n=chosen,s=$('selected');s.replaceChildren(make('b',n.p||repo.name),make('p',(n.c?format(n.f)+' файлов · ':'')+bytes(n.bytes),'quiet'));const a=make('a',n.c?'Папка на GitHub ↗':'Открыть файл на GitHub ↗');a.href=link(n.p,!!n.c);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}
+function list(){const q=$('query').value.trim().toLowerCase(),host=$('listing');host.replaceChildren();const entries=q?[...paths.values()].filter(n=>n.p.toLowerCase().includes(q)):[...folder.c.values()];entries.sort((a,b)=>Number(!!b.c)-Number(!!a.c)||a.n.localeCompare(b.n));
+ $('listTitle').textContent=q?'Совпадения · '+format(entries.length):'Содержимое папки · '+format(entries.length);
+ for(const n of entries.slice(0,q?100:entries.length)){const b=make('button',(q?n.p:n.n)+(n.c?'/':''));b.onclick=()=>openPath(n.p,false);host.append(b)}
+ if(!entries.length)host.textContent='Совпадений нет.';if(q&&entries.length>100)host.append(make('small','Показаны первые 100 совпадений.'))}
+function render(){
+ const c=$('crumbs');c.replaceChildren();const parts=folder.p?folder.p.split('/'):[];['',...parts].forEach((part,i)=>{if(i)c.append(make('span',' / '));const b=make('button',part||repo.name);b.onclick=()=>openPath(parts.slice(0,i).join('/'),false);c.append(b)});showSelected();list();tiles()
+}
+function squarify(children, x, y, w, h, out) {
+  const items = children.filter((c) => c.v > 0);
+  const total = items.reduce((s, c) => s + c.v, 0);
+  if (!total || w <= 2 || h <= 2) return out;
+  const scale = (w * h) / total;
+  const areas = items.map((c) => ({ node: c, area: c.v * scale }));
+  let cx = x, cy = y, cw = w, ch = h, row = [];
+  const worst = (r, side) => {
+    const s = r.reduce((a, b) => a + b.area, 0);
+    let mx = 0, mn = Infinity;
+    for (const it of r) { if (it.area > mx) mx = it.area; if (it.area < mn) mn = it.area; }
+    return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
+  };
+  const layoutRow = (r) => {
+    const s = r.reduce((a, b) => a + b.area, 0);
+    if (cw >= ch) {
+      const rw = s / ch; let yy = cy;
+      for (const it of r) { const hh = it.area / rw; out.push({ node: it.node, x: cx, y: yy, w: rw, h: hh }); yy += hh; }
+      cx += rw; cw -= rw;
+    } else {
+      const rh = s / cw; let xx = cx;
+      for (const it of r) { const ww = it.area / rh; out.push({ node: it.node, x: xx, y: cy, w: ww, h: rh }); xx += ww; }
+      cy += rh; ch -= rh;
+    }
+  };
+  let i = 0;
+  while (i < areas.length) {
+    const side = Math.min(cw, ch);
+    if (row.length === 0 || worst([...row, areas[i]], side) <= worst(row, side)) { row.push(areas[i]); i++; }
+    else { layoutRow(row); row = []; }
+  }
+  if (row.length) layoutRow(row);
+  return out;
+}
+
+
+function tiles(){const host=$('treemap');host.replaceChildren();const measure=$('size').value==='bytes'?'bytes':'f';
+ function level(n,parent,w,h,depth){const children=[...n.c.values()].map(child=>({child,v:child[measure]})).sort((a,b)=>b.v-a.v);const pad=depth?1:4;
+  for(const r of squarify(children,pad,pad,w-2*pad,h-2*pad,[])){const child=r.node.child,group=child.c&&r.w>100&&r.h>70&&depth<3;
+   const cell=make(group?'div':'button',null,group?'tm-group':'tm-cell '+(child.c?'tm-dircell':'tm-file'));cell.style.cssText='left:'+(r.x+1)+'px;top:'+(r.y+1)+'px;width:'+Math.max(1,r.w-2)+'px;height:'+Math.max(1,r.h-2)+'px';parent.append(cell);
+   if(group){const b=make('button',child.n+'/','hd');b.title=child.p;b.onclick=()=>openPath(child.p,false);const body=make('div',null,'body');cell.append(b,body);level(child,body,r.w-2,r.h-26,depth+1)}
+   else{cell.title=child.p+' · '+bytes(child.bytes);cell.setAttribute('aria-label',child.p);if(!child.c)cell.style.backgroundColor='var(--slot-'+color(child)[2]+')';if(r.w>40&&r.h>14)cell.append(make('span',child.n+(child.c?'/':''),'lbl'));cell.onclick=()=>{if(child.c)openPath(child.p,false);else{chosen=child;showSelected();$('selected').scrollIntoView({block:'nearest'})}}}
+  }}
+ level(folder,host,host.clientWidth,host.clientHeight,0)
+}
+repos.forEach((r,i)=>opt($('repo'),i,r.name));$('repo').onchange=loadRepo;$('mode').onchange=()=>{setOrigins();drawGraph()};$('origin').onchange=()=>{graphLimit=6;drawGraph()};$('query').oninput=list;$('size').onchange=tiles;
+$('theme').onclick=()=>{const el=document.documentElement;const dark=el.dataset.theme?el.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;el.dataset.theme=dark?'light':'dark'};
+loadRepo();new ResizeObserver(tiles).observe($('treemap'));
+</script></body></html>
