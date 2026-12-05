@@ -1,20 +1,24 @@
 <p align="center"><img src="assets/vitrum-banner.svg" alt="Vitrum — Android VPN client" width="960"></p>
-<p align="center"><a href="README.ru.md">Russian version</a> · <a href="https://github.com/lolokeksu09/Vitrum/releases">Releases</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="SUPPORT.md">Support</a> · <a href="GOVERNANCE.md">Governance</a> · <a href="SECURITY.md">Security</a></p>
-<p align="center"><img src="https://img.shields.io/github/v/release/lolokeksu09/Vitrum?display_name=tag&style=flat-square&color=8F79F6" alt="Latest release"> <img src="https://img.shields.io/github/license/lolokeksu09/Vitrum?style=flat-square&color=48DEC4" alt="License"> <img src="https://img.shields.io/github/actions/workflow/status/lolokeksu09/Vitrum/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></p>
+
+[Русский](README.ru.md) · [All releases](https://github.com/lolokeksu09/Vitrum/releases) · [Support](SUPPORT.md)
 
 **Vitrum** is a free, open-source Android VPN client powered by [Xray-core](https://github.com/XTLS/Xray-core). Import your own connection profiles, switch servers, control which apps use the tunnel, and inspect routing and network diagnostics. No ads, analytics or tracking SDKs.
 
-**[Download Vitrum 2.1.1 (signed APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk)** · [Release notes](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1) · [Russian README](README.ru.md)
+**To install:** Android 8.0 or later on ARM64. Bring your own connection profile or subscription.
 
-| Connect | Control | Diagnose |
+| Release | Signed APK | What changed |
 |---|---|---|
-| VLESS, VMess, Trojan, Shadowsocks, Hysteria2; link, QR and subscription imports | Per-app split tunneling, domain/IP rules, DNS options and server switching | Route previews, IPv4/IPv6 checks, DNS analysis and VPN event history |
+| **Stable · 2.1.1** | [Download APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk) | [Startup crash fix](docs/releases/v2.1.1.md) |
+| Testing · 2.1.13 | [Download testing APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) | [Removed features that required root](docs/releases/v2.1.13.md) |
 
-**Requirements:** Android 8.0+ · ARM64 (`arm64-v8a`) · your own compatible server configuration or subscription.
+Back up your data before installing the testing build. Physical-device upgrade testing for 2.1.13 is still pending.
 
-**Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
-
-**Testing pre-release 2.1.13.** The main app now runs without privileged diagnostics or background tuning. Ordinary server reachability checks remain available. Back up your data and install the author-signed APK over the existing app. [Download the APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) · [Changes, SHA-256 and verification](docs/releases/v2.1.13.md).
+<p align="center">
+  <a href="assets/screenshots/home-android13-demo.png"><img src="assets/screenshots/home-android13-demo.png" width="215" alt="Vitrum — Home (Android emulator demo)" /></a>
+  <a href="assets/screenshots/servers-android13-demo.png"><img src="assets/screenshots/servers-android13-demo.png" width="215" alt="Vitrum — Servers (Android emulator demo)" /></a>
+  <a href="assets/screenshots/routing-android13-demo.png"><img src="assets/screenshots/routing-android13-demo.png" width="215" alt="Vitrum — Routing (Android emulator demo)" /></a>
+</p>
+<p align="center"><sub>Home · Servers · Routing — Android 13 emulator demo</sub></p>
 
 ## Quick start
 
@@ -27,13 +31,6 @@
 ## Screenshots
 
 **Real Android 13 emulator captures.** These images render Vitrum's debug build with synthetic `Demo.kt` data (`example.com` hosts). No VPN tunnel was started. They show the UI, not proof of networking behavior or a test of the signed ARM64 release APK.
-
-<p align="center">
-  <a href="assets/screenshots/home-android13-demo.png"><img src="assets/screenshots/home-android13-demo.png" width="215" alt="Vitrum — Home (Android emulator demo)" /></a>
-  <a href="assets/screenshots/servers-android13-demo.png"><img src="assets/screenshots/servers-android13-demo.png" width="215" alt="Vitrum — Servers (Android emulator demo)" /></a>
-  <a href="assets/screenshots/routing-android13-demo.png"><img src="assets/screenshots/routing-android13-demo.png" width="215" alt="Vitrum — Routing (Android emulator demo)" /></a>
-</p>
-<p align="center"><sub>Home · Servers · Routing</sub></p>
 
 <p align="center">
   <a href="assets/screenshots/shield-android13-demo.png"><img src="assets/screenshots/shield-android13-demo.png" width="215" alt="Vitrum — Privacy Shield (Android emulator demo)" /></a>

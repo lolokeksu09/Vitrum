@@ -1,20 +1,24 @@
 <p align="center"><img src="assets/vitrum-banner.svg" alt="Vitrum — Android VPN-клиент" width="960"></p>
-<p align="center"><a href="README.md">English</a> · <a href="https://github.com/lolokeksu09/Vitrum/releases">Релизы</a> · <a href="CONTRIBUTING.md">Участие в разработке</a> · <a href="SUPPORT.md">Поддержка</a> · <a href="GOVERNANCE.md">Управление проектом</a> · <a href="SECURITY.md">Безопасность</a></p>
-<p align="center"><img src="https://img.shields.io/github/v/release/lolokeksu09/Vitrum?display_name=tag&style=flat-square&color=8F79F6" alt="Последний релиз"> <img src="https://img.shields.io/github/license/lolokeksu09/Vitrum?style=flat-square&color=48DEC4" alt="Лицензия"> <img src="https://img.shields.io/github/actions/workflow/status/lolokeksu09/Vitrum/build.yml?branch=main&style=flat-square&label=build" alt="Статус сборки"></p>
+
+[English](README.md) · [Все релизы](https://github.com/lolokeksu09/Vitrum/releases) · [Поддержка](SUPPORT.md)
 
 **Vitrum** — бесплатный VPN-клиент с открытым исходным кодом для Android на базе [Xray-core](https://github.com/XTLS/Xray-core). Импортируйте собственные конфигурации, переключайте серверы, управляйте маршрутизацией приложений и проверяйте сетевые настройки. Без рекламы, аналитики и трекинговых SDK.
 
-**[Скачать Vitrum 2.1.1 (подписанный APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk)** · [О релизе](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1) · [English README](README.md)
+**Для установки:** Android 8.0 или новее, ARM64. Для подключения нужен свой профиль или подписка.
 
-| Подключение | Управление | Диагностика |
+| Версия | Подписанный APK | Что изменилось |
 |---|---|---|
-| VLESS, VMess, Trojan, Shadowsocks, Hysteria2; импорт ссылок, QR и подписок | Раздельное туннелирование приложений, правила доменов и IP, DNS и переключение серверов | Проверка маршрутов, IPv4/IPv6, DNS и история VPN |
+| **Стабильная · 2.1.1** | [Скачать APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk) | [Исправлено падение при запуске](docs/releases/v2.1.1.md) |
+| Тестовая · 2.1.13 | [Скачать тестовый APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) | [Удалены функции с root-доступом](docs/releases/v2.1.13.md) |
 
-**Совместимость:** Android 8.0+ · ARM64 (`arm64-v8a`) · нужен собственный совместимый сервер, конфигурация или подписка.
+Перед установкой тестовой версии сделайте резервную копию. Проверка обновления на физическом устройстве для 2.1.13 ещё не завершена.
 
-**Текущий стабильный релиз:** `v2.1.1` (`versionCode 286`). Исправляет падение WorkManager при запуске проблемной предварительной версии `v2.1.0`. Устанавливайте официальный APK поверх предыдущей версии, не очищая данные. [Причина ошибки и проверки](docs/releases/v2.1.1.md).
-
-**Тестовая версия 2.1.13.** В основном приложении удалены функции, требовавшие root. Обычная проверка доступности сервера сохранена. Перед обновлением сделайте резервную копию и установите подписанный APK поверх приложения. [Скачать APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) · [Изменения, SHA-256 и проверки](docs/releases/v2.1.13.md).
+<p align="center">
+  <a href="assets/screenshots/home-android13-demo.png"><img src="assets/screenshots/home-android13-demo.png" width="215" alt="Vitrum — Главная (Android emulator demo)" /></a>
+  <a href="assets/screenshots/servers-android13-demo.png"><img src="assets/screenshots/servers-android13-demo.png" width="215" alt="Vitrum — Серверы (Android emulator demo)" /></a>
+  <a href="assets/screenshots/routing-android13-demo.png"><img src="assets/screenshots/routing-android13-demo.png" width="215" alt="Vitrum — Маршрутизация (Android emulator demo)" /></a>
+</p>
+<p align="center"><sub>Главная · Серверы · Маршрутизация — демо на эмуляторе Android 13</sub></p>
 
 ## Быстрый старт
 
@@ -27,13 +31,6 @@
 ## Скриншоты интерфейса
 
 **Реальные снимки экрана эмулятора Android 13.** Использована отладочная сборка Vitrum и синтетические данные `Demo.kt` (домены `example.com`). VPN-туннель не создавался. Снимки демонстрируют интерфейс, но не являются проверкой сетевой работы официального ARM64 APK.
-
-<p align="center">
-  <a href="assets/screenshots/home-android13-demo.png"><img src="assets/screenshots/home-android13-demo.png" width="215" alt="Vitrum — Главная (Android emulator demo)" /></a>
-  <a href="assets/screenshots/servers-android13-demo.png"><img src="assets/screenshots/servers-android13-demo.png" width="215" alt="Vitrum — Серверы (Android emulator demo)" /></a>
-  <a href="assets/screenshots/routing-android13-demo.png"><img src="assets/screenshots/routing-android13-demo.png" width="215" alt="Vitrum — Маршрутизация (Android emulator demo)" /></a>
-</p>
-<p align="center"><sub>Главная · Серверы · Маршрутизация</sub></p>
 
 <p align="center">
   <a href="assets/screenshots/shield-android13-demo.png"><img src="assets/screenshots/shield-android13-demo.png" width="215" alt="Vitrum — Щит приватности (Android emulator demo)" /></a>
