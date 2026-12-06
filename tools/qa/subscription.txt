@@ -1,0 +1,1 @@
+vless://11111111-2222-4333-8444-555555555555@10.0.2.2:19091?encryption=none&security=none&type=tcp#QA-Proxy

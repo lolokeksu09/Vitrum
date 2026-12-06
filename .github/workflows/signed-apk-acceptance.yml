@@ -1,0 +1,64 @@
+name: Signed Vitrum 2.1.3 APK acceptance (emulator)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/signed-apk-acceptance.yml'
+      - 'tools/signed-apk-acceptance.py'
+      - 'tools/qa/**'
+permissions:
+  contents: read
+jobs:
+  signed-apk-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch verified Linux Xray fixture
+        run: tools/FETCH_BINARIES.sh --linux
+      - name: Fetch and verify exact published APK
+        run: |
+          set -euo pipefail
+          mkdir -p signed-qa
+          curl --fail --location --retry 2 --max-time 120 'https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.3/Vitrum-2.1.3.apk' -o signed-qa/Vitrum.apk
+          echo '6f19506bb806b4aa12640c259a05b422ee379304cabd554bb2ce803ab1be7c6e  signed-qa/Vitrum.apk' | sha256sum -c
+          BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BT/apksigner" verify --print-certs signed-qa/Vitrum.apk | tee signed-qa/signature.txt
+          grep -F 'certificate SHA-256 digest: 8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61' signed-qa/signature.txt
+          "$BT/aapt" dump badging signed-qa/Vitrum.apk > signed-qa/package.txt
+          grep -F "package: name='app.rayclient' versionCode='288' versionName='2.1.3'" signed-qa/package.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # API 33 on our runner exposed only x86_64 and no native bridge.
+      # API 35 Google APIs is reported to support ARM translation on Ubuntu:
+      # https://github.com/ReactiveCircus/android-emulator-runner/issues/458
+      # The test still checks the advertised ABI and installs the unchanged APK.
+      - name: Install exact signed APK and exercise real UI
+        env:
+          QA_SUBSCRIPTION_URL: https://raw.githubusercontent.com/lolokeksu09/Vitrum/${{ github.event.pull_request.head.sha || github.sha }}/tools/qa/subscription.txt
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          ram-size: 3072M
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash tools/qa/run-signed-qa.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Vitrum-2.1.3-signed-apk-acceptance
+          path: |
+            signed-qa/*.txt
+            signed-qa/*.png
+            signed-qa/*.xml
+          if-no-files-found: error
