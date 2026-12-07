@@ -1,5 +1,9 @@
 # Vitrum Changelog
 
+## Unreleased — V1 VPN Engine
+
+- V1 VPN Engine: source audit found that only advisory publication checked the HEAD observation owner; obsolete results could still modify health and automatic failover. Bind failure streak, ranking sample, failover admission and game samples/notification to the exact session, PID, connection token, server ID/link and socket. Skip obsolete samples and network-outage health entries; reset game buffers on owner change. Preserve threshold, candidate order, endpoints, TUN, DNS, routing, package, data and native backend. Six JVM cases authored; exact-head CI and physical ARM64 acceptance pending. No APK version change.
+
 ## Vitrum 2.1.13 — signed testing pre-release (2026-12-03)
 
 [Release notes and official APK checksum](docs/releases/v2.1.13.md)

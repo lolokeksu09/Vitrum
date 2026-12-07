@@ -557,6 +557,15 @@ class RayVpnService : VpnService() {
     }
 
     /** Проверка связи через туннель: HEAD через служебный сокет. Ошибки самого сокета не считаются сбоем сервера. */
+    /** Capture and compare under pidLock; never hold the lock during network IO. */
+    private fun probeOwner(g: Int): VpnProbeOwner? {
+        if (g != gen || pfd == null || pid <= 0 || !connected || busy || blocked ||
+            switching || netChanged || reloadRequested || Pinger.probePath.isBlank()) return null
+        val server = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return null
+        return VpnProbeOwner(FailoverObservationOwner(since, server.id, ConnectionEvidence.token, pid),
+            server.link, Pinger.probePath)
+    }
+
     private fun probeOk(timeout: Int): HeadResult = HeadProbe.head(HEALTH_URL, Pinger.connector(Pinger.probePath), timeout, false)
 
     /** Следит за Xray: показывает лог, перезапускает при смене сети и падении процесса, уходит на другой сервер, если текущий замолчал. */
@@ -573,9 +582,11 @@ class RayVpnService : VpnService() {
     private fun watchLoop(g: Int, name0: String) {
         var name = name0
         var restarts = 0; var lastStart = System.currentTimeMillis(); var lastCheck = lastStart
-        val wd = Failover.Watch()
+        val wd = OwnedFailoverWatch()
         val advisory = SmartFailoverWatch()
         while (g == gen && pid > 0) {
+            val owner = synchronized(pidLock) { probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() } }
+            wd.sync(owner)
             if (!AppState.autoSwitch || selectedIsAuto()) {
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
@@ -672,23 +683,29 @@ class RayVpnService : VpnService() {
                 }
                 if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && now - lastStart > 12_000 && now - lastCheck >= 10_000) {
                     lastCheck = now
-                    val observation = FailoverObservationOwner(since, AppState.selectedId, ConnectionEvidence.token, pid)
-                    val r = probeOk(5000)
-                    // A blocking HEAD result must not affect health, failover or UI after STOP/new START.
-                    if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
+                    val observation = synchronized(pidLock) {
+                        probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() }
+                    } ?: continue
+                    val r = HeadProbe.head(HEALTH_URL, Pinger.connector(observation.path), 5000, false)
                     val networkAvailable = hasNetwork()
-                    if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
+                    var verdict: Failover.Verdict? = null
                     if (!sessions.commit(g) {
-                        if (AppState.autoSwitch && connected && !switching && !netChanged && !reloadRequested &&
-                            observation == FailoverObservationOwner(since, AppState.selectedId, ConnectionEvidence.token, pid)) {
-                            failoverAdvisory = advisory.observe(observation, r.ms, r.note, networkAvailable, System.currentTimeMillis())
+                        val current = probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() }
+                        verdict = wd.accept(observation, current, r.ms >= 0, r.note, networkAvailable)
+                        if (verdict != null) {
+                            failoverAdvisory = advisory.observe(observation.route, r.ms, r.note, networkAvailable, System.currentTimeMillis())
+                            if (networkAvailable && r.note != HeadProbe.PROXY_UNAVAILABLE)
+                                Health.add(observation.link, r.ms >= 0, r.ms)
+                            if (verdict == Failover.Verdict.DISABLED)
+                                AppState.message = "Автопереключение отключено: служебный сокет недоступен"
+                        } else {
+                            advisory.reset()
+                            failoverAdvisory = null
                         }
                     }) return
-                    if (r.note != HeadProbe.PROXY_UNAVAILABLE) AppState.servers.firstOrNull { it.id == AppState.selectedId }?.let { Health.add(it.link, r.ms >= 0, r.ms) }
-                    when (wd.onResult(r.ms >= 0, r.note, networkAvailable)) {
-                        Failover.Verdict.DISABLED -> AppState.message = "Автопереключение отключено: служебный сокет недоступен"
+                    when (verdict) {
                         Failover.Verdict.SWITCH -> {
-                            if (!failover(g)) return
+                            if (!failover(g, observation)) return
                             advisory.reset()
                             if (!sessions.commit(g) { failoverAdvisory = null }) return
                             name = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name
@@ -716,28 +733,39 @@ class RayVpnService : VpnService() {
     /** Игровой режим: постоянный туннель через служебный сокет, замер раз в 2 с; пинг, джиттер и потери в приложении и в уведомлении. */
     private fun gameMon(g: Int, name: String) {
         var tun: Tunnel? = null; var tgt = ""; var lastNote = 0L
+        var owner: VpnProbeOwner? = null
         val buf = ArrayDeque<Int>()
         try {
         while (g == gen && pfd != null) {   // не pid: при перезапуске Xray он на время равен 0, и мониторинг выходил насовсем
-            if (!AppState.gameMode || !connected || Pinger.probePath.isEmpty()) {
-                tun?.close(); tun = null; tgt = ""; buf.clear()
+            val captured = synchronized(pidLock) { probeOwner(g)?.takeIf { AppState.gameMode } }
+            if (captured == null) {
+                tun?.close(); tun = null; tgt = ""; owner = null; buf.clear()
                 if (!sessions.commit(g) { if (AppState.gameLive != null) AppState.gameLive = null }) return
                 try { Thread.sleep(1500) } catch (_: InterruptedException) { return }
                 continue
             }
             val target = AppState.gameTarget
-            if (tun == null || tgt != target) {
-                tun?.close(); buf.clear(); tgt = target
+            if (tun == null || tgt != target || owner != captured) {
+                tun?.close(); buf.clear(); tgt = target; owner = captured; lastNote = 0L
+                if (!sessions.commit(g) { AppState.gameLive = null }) return
                 val t = GameStats.parseTarget(target) ?: Target("cp.cloudflare.com", 80, "/generate_204")
-                tun = Tunnel(Pinger.connector(Pinger.probePath), t.host, t.port, t.path, 3000).also { if (it.open() >= 0) it.ping() }   // прогрев не считается
+                tun = Tunnel(Pinger.connector(captured.path), t.host, t.port, t.path, 3000).also { if (it.open() >= 0) it.ping() }   // прогрев не считается
             }
             val r = tun!!.ping()
             if (r < 0 && tun.open() >= 0) tun.ping()
-            buf.addLast(r); while (buf.size > 40) buf.removeFirst()
-            val live = GameStats.live(buf.toList())
-            if (!sessions.commit(g) { if (AppState.gameTarget == target && AppState.gameMode && connected && !switching) AppState.gameLive = live }) return
-            val now = System.currentTimeMillis()
-            if (now - lastNote > 6000 && connected && !switching && AppState.gameTarget == target && AppState.gameMode) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "пинг ${live.avg} мс · джиттер ${live.jitter} мс · потери ${live.loss}%" else "нет ответа") }
+            if (!sessions.commit(g) {
+                if (VpnProbeOwner.accepts(captured, probeOwner(g)) && AppState.gameTarget == target && AppState.gameMode) {
+                    buf.addLast(r); while (buf.size > 40) buf.removeFirst()
+                    val live = GameStats.live(buf.toList())
+                    AppState.gameLive = live
+                    val now = System.currentTimeMillis()
+                    if (now - lastNote > 6000) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "пинг ${live.avg} мс · джиттер ${live.jitter} мс · потери ${live.loss}%" else "нет ответа") }
+                } else {
+                    buf.clear()
+                    owner = null
+                    AppState.gameLive = null
+                }
+            }) return
             try { Thread.sleep(2000) } catch (_: InterruptedException) { return }
         }
         } finally {
@@ -747,24 +775,24 @@ class RayVpnService : VpnService() {
     }
 
     /** Try all candidates, then the previous route. Every failure preserves Android TUN. */
-    private fun failover(g: Int): Boolean {
+    private fun failover(g: Int, observation: VpnProbeOwner): Boolean {
         val current = { FailoverEpoch.canModify(g, gen, pfd != null) }
         if (!current()) return false
-        val cur = AppState.selectedId
+        val cur = observation.route.serverId
         val cands = Failover.candidates(AppState.servers.filter { !it.isAuto }, cur, AppState.favs.toSet(), { Health.rank(it.link, AppState.pings[it.id]?.takeIf { p -> p > 0 }) })
         if (cands.isEmpty()) return true
-        val previous = AppState.servers.firstOrNull { it.id == cur }
-        if (previous == null) {
-            manualSwitchFailClosed(g, "прежний сервер не найден")
-            return false
-        }
-        val previousSession = since
-        // Also routes unexpected watcher exceptions through the TUN-preserving failure path.
-        if (!sessions.commit(g) {
+        // Ranking can take time; admit only a still-current observation. A queued manual
+        // switch/reload or network transition must win before any candidate is launched.
+        val previousSession = observation.route.session
+        val previous = synchronized(pidLock) {
+            if (!current()) return false
+            if (!AppState.autoSwitch || selectedIsAuto() || probeOwner(g) != observation) return true
+            val server = AppState.servers.firstOrNull { it.id == cur && it.link == observation.link } ?: return true
             switching = true
             ConnectionEvidence.invalidate()
             state = "Сервер не отвечает, ищу другой…"; updateNotification(state)
-        }) return false
+            server
+        }
         val result = FailoverRecovery.run(previous, cands, current) { attemptFailoverServer(g, it) }
         if (!current() || result.outcome == RecoveryOutcome.CANCELLED) return false
         val chosen = result.server
