@@ -60,7 +60,7 @@ object Vault {
      */
     internal fun prepareSave(fields: Map<String, String>, stored: Map<String, *>, locked: Set<String>): Map<String, String>? {
         if (locked.isNotEmpty() || fields.keys.any { stored.containsKey(it) && stored[it] !is String }) return null
-        val hasCiphertext = fields.keys.any { (stored[it] as? String)?.startsWith("v1:") == true }
+        val hasCiphertext = AppStatePersistence.requiresExistingKey(fields, stored)
         val secret = key(createIfMissing = !hasCiphertext) ?: return null
         return AppStatePersistence.prepareProtectedSave(fields, stored, locked,
             { Crypt.decrypt(secret, it) }, { runCatching { Crypt.encrypt(secret, it) }.getOrNull() })

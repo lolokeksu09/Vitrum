@@ -4,6 +4,41 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PersistenceTransactionTest {
+    @Test fun partialSaveCannotReplaceMissingKeyWhileAutoPlansExist() {
+        val fields = mapOf("servers" to "[]")
+        assertTrue(AppStatePersistence.requiresExistingKey(fields, mapOf(AutoStore.PREF_KEY to "v1:old:encrypted")))
+        assertTrue(AppStatePersistence.requiresExistingKey(fields, mapOf("subs" to "v1:old:encrypted")))
+        assertFalse(AppStatePersistence.requiresExistingKey(fields, mapOf("servers" to "[]", AutoStore.PREF_KEY to "{}")))
+        assertFalse(AppStatePersistence.requiresExistingKey(fields, emptyMap<String, Any>()))
+    }
+
+    @Test fun backupUsesPersistedPlansInsteadOfCachedPlans() {
+        val stored = mapOf("servers" to "sealed-servers", AutoStore.PREF_KEY to "sealed-empty", "theme" to 2)
+        val snapshot = AppStatePersistence.portableSnapshot(stored, {
+            when (it) {
+                "sealed-servers" -> "[]"
+                "sealed-empty" -> "{}"
+                else -> null
+            }
+        }) { error("authoritative plans must not use legacy fallback") }
+        assertEquals(mapOf("servers" to "[]", AutoStore.PREF_KEY to "{}", "theme" to 2), snapshot)
+    }
+
+    @Test fun corruptedAuthoritativePlansCannotFallBackToOldPlans() {
+        assertNull(AppStatePersistence.portableSnapshot(mapOf(AutoStore.PREF_KEY to "v1:broken"), { null }) {
+            error("unreadable authoritative value must not fall back")
+        })
+        assertNull(AppStatePersistence.portableSnapshot(mapOf(AutoStore.PREF_KEY to 3), { it }) {
+            error("wrong type must not fall back")
+        })
+    }
+
+    @Test fun backupFallsBackOnlyWhenPlanPreferenceIsAbsent() {
+        assertEquals(mapOf("servers" to "[]", AutoStore.PREF_KEY to "{}"),
+            AppStatePersistence.portableSnapshot(mapOf("servers" to "[]"), { it }) { "{}" })
+        assertNull(AppStatePersistence.portableSnapshot(mapOf("servers" to "[]"), { it }) { null })
+    }
+
     @Test fun encryptionFailureCannotProducePartialSnapshot() {
         val values = linkedMapOf("servers" to "a", "subs" to "b", "networkServerPolicy" to "c")
         assertNull(AppState.sealSnapshot(values, emptySet()) { if (it == "b") null else "sealed:$it" })

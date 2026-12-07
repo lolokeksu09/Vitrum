@@ -28,7 +28,7 @@ object Backup {
     private fun aad(version: Int) = "vitrum-backup-v$version".toByteArray(Charsets.UTF_8)
     const val ITER = 210_000
     const val MIN_PASSWORD = 8
-    private val SEALED = setOf("servers", "subs", "favs", "ssids", "networkServerPolicy", AutoStore.PREF_KEY)
+    private val SEALED = AppStatePersistence.protectedKeys
     private val enc = Base64.getEncoder(); private val dec = Base64.getDecoder()
 
     private fun key(pw: String, salt: ByteArray, iter: Int): SecretKeySpec {
@@ -63,13 +63,21 @@ object Backup {
             out[k] = when (e.getString("t")) {
                 "s" -> v as? String ?: throw BackupFormatException("Копия повреждена")
                 "b" -> v as? Boolean ?: throw BackupFormatException("Копия повреждена")
-                "i" -> (v as? Number)?.toInt() ?: throw BackupFormatException("Копия повреждена")
-                "l" -> (v as? Number)?.toLong() ?: throw BackupFormatException("Копия повреждена")
-                "f" -> (v as? Number)?.toFloat() ?: throw BackupFormatException("Копия повреждена")
+                "i" -> exactInt(v) ?: throw BackupFormatException("Копия повреждена")
+                "l" -> exactLong(v) ?: throw BackupFormatException("Копия повреждена")
+                "f" -> (v as? Number)?.toFloat()?.takeIf { it.isFinite() } ?: throw BackupFormatException("Копия повреждена")
                 else -> throw BackupFormatException("Копия повреждена")
             }
         }
         return out
+    }
+
+    private fun exactInt(value: Any): Int? = (value as? Number)?.let {
+        runCatching { java.math.BigDecimal(it.toString()).intValueExact() }.getOrNull()
+    }
+
+    private fun exactLong(value: Any): Long? = (value as? Number)?.let {
+        runCatching { java.math.BigDecimal(it.toString()).longValueExact() }.getOrNull()
     }
 
     /** Файл копии из значений. Медленно (PBKDF2): вызывать не на главном потоке. */
@@ -108,11 +116,20 @@ object Backup {
         val buffer = ByteArray(8192)
         var size = 0
         while (true) {
-            val n = input.read(buffer, 0, minOf(buffer.size, limit - size + 1))
+            val wanted = minOf(buffer.size.toLong(), limit.toLong() - size + 1).toInt()
+            val n = input.read(buffer, 0, wanted)
             if (n < 0) break
-            if (n == 0) continue
+            if (n == 0) {
+                // Some document providers violate the bulk-read contract. Ensure progress.
+                val single = input.read()
+                if (single < 0) break
+                if (size == limit) return null
+                out.write(single)
+                size++
+                continue
+            }
+            if (n > limit - size) return null
             size += n
-            if (size > limit) return null
             out.write(buffer, 0, n)
         }
         return out.toString("UTF-8")
@@ -128,15 +145,11 @@ object Backup {
     /** Snapshot of persisted preferences and matching auto-server plans. */
     fun collect(ctx: Context): Map<String, Any?>? {
         return synchronized(AppState) {
-        val out = LinkedHashMap<String, Any?>()
-        val openProtected = Vault.opener()
-        for ((k, v) in prefs(ctx).all) {
-            if (k == AutoStore.PREF_KEY) continue
-            if (k in SEALED && v !is String) return null
-            out[k] = if (k in SEALED && v is String) openProtected(v) ?: return null else v
-        }
-        out[AutoStore.PREF_KEY] = AutoStore.export(ctx) ?: return null
-        runCatching { normalizeRestore(out.filterValues { it != null }.mapValues { it.value!! }) }.getOrNull()
+        if (AppState.frozen) return null
+        val out = AppStatePersistence.portableSnapshot(prefs(ctx).all, Vault.opener()) {
+            AutoStore.export(ctx)
+        } ?: return null
+        runCatching { normalizeRestore(out) }.getOrNull()
     }
 
     }
@@ -147,6 +160,7 @@ object Backup {
      */
     internal fun normalizeRestore(values: Map<String, Any>, openLegacyPolicy: (String) -> String? = { null }): Map<String, Any> {
         val out = LinkedHashMap(values)
+        AppStatePersistence.validateRestoreCollections(out)
         for (k in SEALED) require(out[k] == null || out[k] is String)
         val legacy = AutoStore.PREF_KEY !in out
         val servers = JSONArray(out["servers"] as? String ?: "[]")
