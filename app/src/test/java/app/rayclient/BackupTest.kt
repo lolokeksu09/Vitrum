@@ -15,6 +15,41 @@ class BackupTest {
         assertFalse("значения неподдерживаемого типа не попадают в копию", back.containsKey("skip"))
     }
 
+    @Test fun integralPreferenceTypesRejectOverflowAndFractionalValues() {
+        for ((type, value) in listOf("i" to "2147483648", "i" to "1.5", "l" to "9223372036854775808", "l" to "-1.5", "f" to "1e100")) {
+            val payload = """{"app":"vitrum","fmt":2,"prefs":{"value":{"t":"$type","v":$value}}}"""
+            try {
+                Backup.fromPayload(payload)
+                fail("invalid numeric preference accepted: $type")
+            } catch (_: BackupFormatException) {}
+        }
+    }
+
+    @Test fun exactIntegralBoundaryValuesAndFiniteFloatsRoundTrip() {
+        val data = mapOf("minI" to Int.MIN_VALUE, "maxI" to Int.MAX_VALUE,
+            "minL" to Long.MIN_VALUE, "maxL" to Long.MAX_VALUE, "float" to 0.125f)
+        assertEquals(data, Backup.fromPayload(Backup.toPayload(data)))
+    }
+
+    @Test fun malformedStartupCollectionsAreRejectedBeforeRestore() {
+        for ((key, value) in listOf("apps" to 7, "presets" to "{}", "rules" to "[{}]",
+            "profiles" to "[{}]", "scen" to "[7]")) {
+            assertTrue(runCatching { Backup.normalizeRestore(mapOf<String, Any>(key to value)) }.isFailure)
+        }
+    }
+
+    @Test fun legacyCollectionsKeepExistingDefaultsAndEncoding() {
+        val data = mapOf<String, Any>(
+            "apps" to """["app.example"]""",
+            "presets" to "[]",
+            "rules" to """[{"k":2,"v":"53","a":0}]""",
+            "profiles" to "[]",
+            "scen" to """[{"v":1}]""")
+        val normalized = Backup.normalizeRestore(data)
+        data.forEach { (key, value) -> assertEquals(value, normalized[key]) }
+        assertEquals(listOf(Scen(vpn = 1)), AppStatePersistence.scenarios(normalized.getValue("scen") as String))
+    }
+
     @Test fun fileDoesNotContainPlainData() {
         val file = Backup.seal(values, "correct horse")
         assertFalse(file.contains("example.com")); assertFalse(file.contains("vless")); assertFalse(file.contains("correct horse"))
