@@ -781,17 +781,17 @@ class RayVpnService : VpnService() {
         val cur = observation.route.serverId
         val cands = Failover.candidates(AppState.servers.filter { !it.isAuto }, cur, AppState.favs.toSet(), { Health.rank(it.link, AppState.pings[it.id]?.takeIf { p -> p > 0 }) })
         if (cands.isEmpty()) return true
-        val previous = AppState.servers.firstOrNull { it.id == cur }
         // Ranking can take time; admit only a still-current observation. A queued manual
         // switch/reload or network transition must win before any candidate is launched.
         val previousSession = observation.route.session
-        synchronized(pidLock) {
+        val previous = synchronized(pidLock) {
             if (!current()) return false
-            if (previous == null || !AppState.autoSwitch || selectedIsAuto() ||
-                probeOwner(g) != observation) return true
+            if (!AppState.autoSwitch || selectedIsAuto() || probeOwner(g) != observation) return true
+            val server = AppState.servers.firstOrNull { it.id == cur && it.link == observation.link } ?: return true
             switching = true
             ConnectionEvidence.invalidate()
             state = "Сервер не отвечает, ищу другой…"; updateNotification(state)
+            server
         }
         val result = FailoverRecovery.run(previous, cands, current) { attemptFailoverServer(g, it) }
         if (!current() || result.outcome == RecoveryOutcome.CANCELLED) return false
