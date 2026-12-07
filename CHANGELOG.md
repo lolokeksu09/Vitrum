@@ -1,5 +1,9 @@
 # Vitrum Changelog
 
+## Unreleased — V6 Traffic MVVM
+
+- V6 MVVM traffic slice: extract device traffic history observation and limit presentation into TrafficRepository/TrafficViewModel with a dedicated lifecycle-collected StateFlow. Keep shared settings mutation/rollback, observe history separately from limit edits, refresh the calendar date while subscribed, and derive UI thresholds from TrafficLimit rather than duplicated arithmetic. Limit input reflects accepted state; clear/save share a guarded boundary and respect frozen/demo state. Existing app-traffic diagnostic owner, preferences schema, routing and UI strings remain unchanged. Six presentation regressions authored; exact-head CI and device acceptance pending. V5 JVM artifact 16090872908 verified: 717 total, 712 passed, five skipped, no failures/errors; all eleven V5 tests passed.
+
 ## Unreleased — V5 Protected Storage
 
 - V5 protected storage and backup: share protected-field schema; prevent key creation during partial saves while any known protected ciphertext exists, including autoPlans. Export from one persisted snapshot, prefer authoritative autoPlans over cached plans, use legacy fallback only for absent preferences, and block export while restore is frozen. Validate startup collection payloads before replacement, reuse scenario decoder, reject numeric truncation/overflow and ensure bounded stream reads progress even when a provider returns zero bytes. Keep existing preferences keys, AES-GCM/PBKDF2 formats, v1/v2 backup compatibility, rollback path and networking unchanged. Eleven regression cases authored; exact-head CI and device restore acceptance pending. V4 #266 merged d69cf62 with identical tested tree; XML artifact 16090882648 digest da1f1aae64c7f91c5fbb0c85d37bfe52ff6995fb34c95a56007fb2bc82c751e3 independently verified: 706 tests, 701 passed, five skipped, no failures/errors; all nine V4 cases passed.

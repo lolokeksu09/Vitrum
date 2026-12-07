@@ -18,16 +18,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun MainActivity.SettingsTraffic() {
     val act = this
-    val model = settingsViewModel
+    val model = trafficViewModel
     val ui by model.state.collectAsStateWithLifecycle()
     val diagnostic = diagnosticViewModel
     val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
     var confirmTrafficClear by remember { mutableStateOf(false) }
     GroupTitle("Статистика трафика", "Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней.")
     Panel {
-        val tick = TrafficLog.tick
-        val day = java.time.LocalDate.now()
-        val overview = remember(tick, day) { TrafficLog.overview(day) }
+        val overview = ui.overview
+        val limit = ui.limit
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Сегодня" to overview.today, "7 дней" to overview.week, "Этот месяц" to overview.month).forEach { (label, v) ->
                 AdaptiveLabelValue(
@@ -41,22 +40,19 @@ internal fun MainActivity.SettingsTraffic() {
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             val rows = overview.rows
-            val peak = (rows.maxOfOrNull { it.second + it.third } ?: 0L).coerceAtLeast(1L)
             rows.forEach { (d, rx, tx) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(d.substring(5), Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    UsageBar((rx + tx).toFloat() / peak, Modifier.weight(1f).padding(horizontal = 8.dp), height = 6.dp)
+                    UsageBar(ui.rowProgress(rx, tx), Modifier.weight(1f).padding(horizontal = 8.dp), height = 6.dp)
                     Text(size(rx + tx), Modifier.widthIn(min = 64.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
                 }
             }
-            var lim by remember { mutableStateOf(if (ui.trafficLimitGb > 0) ui.trafficLimitGb.toString() else "") }
-            OutlinedTextField(lim, { v -> lim = v.filter { it.isDigit() }.take(5); model.setTrafficLimitGb(lim.toIntOrNull() ?: 0) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
+            OutlinedTextField(limit.text, model::setLimit, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                 label = { Text(I18n.tr("Лимит за месяц, ГБ")) }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                 supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })
-            if (ui.trafficLimitGb > 0) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.trafficLimitMobileOnly) { model.setTrafficLimitMobileOnly(it) }
-            if (ui.trafficLimitGb > 0) {
-                val used = TrafficLimit.used(overview.month.total, overview.month.mobile, ui.trafficLimitMobileOnly); val limit = ui.trafficLimitGb.toLong() * 1024 * 1024 * 1024
-                UsageBar(used.toFloat() / limit, Modifier.fillMaxWidth(), color = if (used >= limit) Pal.Red else if (used * 10 >= limit * 8) Pal.Amber else Pal.Green, height = 6.dp)
+            if (limit.enabled) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.settings.mobileOnly) { model.setMobileOnly(it) }
+            if (limit.enabled) {
+                UsageBar(limit.progress, Modifier.fillMaxWidth(), color = when (limit.level) { 100 -> Pal.Red; 80 -> Pal.Amber; else -> Pal.Green }, height = 6.dp)
             }
             TextButton({ confirmTrafficClear = true }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }
         }
@@ -99,5 +95,5 @@ internal fun MainActivity.SettingsTraffic() {
     if (confirmTrafficClear) RayConfirmDialog(
         title = I18n.tr("Сбросить статистику"), message = I18n.tr("Будет удалена локальная история трафика. Настройки VPN не изменятся."),
         confirmLabel = I18n.tr("Очистить"), destructive = true,
-        onConfirm = { confirmTrafficClear = false; diagnostic.clearTraffic() }, onDismiss = { confirmTrafficClear = false })
+        onConfirm = { confirmTrafficClear = false; model.clearHistory() }, onDismiss = { confirmTrafficClear = false })
 }
