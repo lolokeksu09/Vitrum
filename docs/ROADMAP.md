@@ -255,3 +255,7 @@ Maintainer requested complete removal of privileged features from main Vitrum af
 ## V1 VPN Engine — connection observation ownership
 
 V1 VPN Engine: source audit found that only advisory publication checked the HEAD observation owner; obsolete results could still modify health and automatic failover. Bind failure streak, ranking sample, failover admission and game samples/notification to the exact session, PID, connection token, server ID/link and socket. Skip obsolete samples and network-outage health entries; reset game buffers on owner change. Preserve threshold, candidate order, endpoints, TUN, DNS, routing, package, data and native backend. Six JVM cases authored; exact-head CI and physical ARM64 acceptance pending. No APK version change.
+
+## V2 VPN Engine — transition admission
+
+V2 VPN Engine: use atomic coalescing for configuration reload requests; reject obsolete switch admission before any state or notification mutation, keep the watcher alive when a queued target disappears, recheck candidate/recovery process liveness at final commit, and unify the existing network and Hysteria restart path. Preserve endpoints, TUN, DNS, thresholds, native backend and stored formats. Five reload regressions authored; exact-head CI and physical acceptance pending. V1 #263 merged c31d03e with identical tested tree; XML 684 tests / 679 passed / 5 skipped / 0 failures/errors (six V1 cases passed).
