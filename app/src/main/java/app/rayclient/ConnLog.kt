@@ -26,6 +26,8 @@ object ConnLog {
     private const val MAX = 400
     private val entries = LinkedHashMap<String, ConnEntry>()
     private var reader: Thread? = null
+    private var readerFile: File? = null
+    private var clearBoundary: ConnLogBoundary? = null
     private var readerEpoch = 0L
     private var clearEpoch = 0L
     private val published = MutableStateFlow<List<ConnEntry>>(emptyList())
@@ -104,6 +106,13 @@ object ConnLog {
 
     @Synchronized fun clear() {
         clearEpoch++
+        clearBoundary = readerFile?.let { file ->
+            // Capture unread backlog as well as an in-flight batch. If the file cannot
+            // be inspected, the reader will conservatively skip to EOF on recovery.
+            if (!file.exists()) ConnLogBoundary(0, false)
+            else try { RandomAccessFile(file, "r").use { ConnLogReadCursor.end(it) } }
+            catch (_: java.io.IOException) { null }
+        }
         entries.clear()
         publish()
     }
@@ -114,50 +123,58 @@ object ConnLog {
 
     @Synchronized fun startReader(file: File) {
         stopReader()
+        readerFile = file
         val epoch = readerEpoch
+        val initialClear = clearEpoch
         val t = Thread({
-            var pos = 0L
+            val cursor = ConnLogReadCursor()
+            var observedClear = initialClear
             try {
                 while (!Thread.currentThread().isInterrupted) {
-                    val revision = synchronized(this) {
+                    val (revision, boundary) = synchronized(this) {
                         if (epoch != readerEpoch) return@Thread
-                        clearEpoch
+                        clearEpoch to clearBoundary
                     }
-                    if (file.exists()) {
-                        val batch = mutableListOf<ParsedConn>()
-                        RandomAccessFile(file, "r").use { raf ->
-                            val len = raf.length()
-                            if (len < pos) pos = 0
-                            if (len > pos) {
-                                val buf = ByteArray((len - pos).coerceAtMost(1_000_000L).toInt())
-                                raf.seek(pos); raf.readFully(buf)
-                                val text = String(buf, Charsets.ISO_8859_1)
-                                val nl = text.lastIndexOf('\n')
-                                if (nl >= 0) {
-                                    text.substring(0, nl).lineSequence().mapNotNull(::parse).forEach { batch += it }
-                                    pos += nl + 1
+                    try {
+                        if (file.exists()) {
+                            val batch = mutableListOf<ParsedConn>()
+                            RandomAccessFile(file, "r").use { raf ->
+                                if (revision != observedClear) {
+                                    cursor.reset(boundary ?: ConnLogReadCursor.end(raf))
+                                    observedClear = revision
+                                }
+                                cursor.read(raf) { parse(it)?.let { entry -> batch += entry } }
+                            }
+                            synchronized(this) {
+                                if (epoch != readerEpoch) return@Thread
+                                if (mayPublish(epoch, readerEpoch, revision, clearEpoch)) {
+                                    if (batch.isNotEmpty()) {
+                                        val now = System.currentTimeMillis()
+                                        batch.forEach { append(it, now) }
+                                        publish()
+                                    }
+                                    // Preserve the existing 2 MB rotation policy. A failed
+                                    // truncation must not rewind the cursor and replay records.
+                                    if (file.length() > 2_000_000L) {
+                                        val truncated = runCatching {
+                                            RandomAccessFile(file, "rw").use { it.setLength(0) }
+                                        }.isSuccess
+                                        if (truncated) cursor.reset()
+                                    }
                                 }
                             }
+                        } else {
+                            cursor.reset()
+                            observedClear = revision
                         }
-                        synchronized(this) {
-                            if (epoch != readerEpoch) return@Thread
-                            if (mayPublish(epoch, readerEpoch, revision, clearEpoch) && batch.isNotEmpty()) {
-                                val now = System.currentTimeMillis()
-                                batch.forEach { append(it, now) }
-                                publish()
-                            }
-                            if (file.length() > 2_000_000L) {
-                                runCatching { RandomAccessFile(file, "rw").use { it.setLength(0) } }
-                                pos = 0
-                            }
-                        }
+                    } catch (_: java.io.IOException) {
+                        // Transient file replacement/read errors must not terminate the reader.
+                        // Retry on the existing polling cadence, without a busy loop.
                     }
                     Thread.sleep(800)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
-            } catch (_: java.io.IOException) {
-                // File may be replaced during Xray restart; next reader belongs to the new session.
             }
         }, "VitrumConnLog")
         t.isDaemon = true
@@ -169,5 +186,7 @@ object ConnLog {
         readerEpoch++
         reader?.interrupt()
         reader = null
+        readerFile = null
+        clearBoundary = null
     }
 }

@@ -25,6 +25,12 @@ class ConnLogTest {
         assertNull(ConnLog.parse("2026/10/04 from DNS accepted https://1.1.1.1/dns-query [dns-internal -> proxy]"))
         assertNull(ConnLog.parse("[Warning] core: Xray 26.3.27 started"))
     }
+    @Test fun obsoleteReaderOrClearCannotPublish() {
+        assertTrue(ConnLog.mayPublish(7, 7, 4, 4))
+        assertFalse(ConnLog.mayPublish(7, 8, 4, 4))
+        assertFalse(ConnLog.mayPublish(7, 7, 4, 5))
+    }
+
     @Test fun grouping() {
         ConnLog.clear()
         val n = 1_000L
