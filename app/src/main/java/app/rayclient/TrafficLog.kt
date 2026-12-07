@@ -53,9 +53,7 @@ object TrafficLog {
     }
 
     @Synchronized fun mobileMonth(today: LocalDate = LocalDate.now()): Long {
-        val p = "%04d-%02d-".format(today.year, today.monthValue); var m = 0L
-        for ((d, a) in days) if (d.startsWith(p)) m += a[2]
-        return m
+        return monthTotals(today).mobile
     }
 
     fun today(): String = LocalDate.now().toString()
@@ -69,9 +67,17 @@ object TrafficLog {
 
     /** Сумма за календарный месяц даты. */
     @Synchronized fun month(today: LocalDate = LocalDate.now()): Pair<Long, Long> {
-        val p = "%04d-%02d-".format(today.year, today.monthValue); var r = 0L; var t = 0L
-        for ((d, a) in days) if (d.startsWith(p)) { r += a[0]; t += a[1] }
-        return r to t
+        val value = monthTotals(today)
+        return value.rx to value.tx
+    }
+
+    /** Shared monthly snapshot for limits and overview, independent of the UI locale. */
+    @Synchronized internal fun monthTotals(today: LocalDate = LocalDate.now()): TrafficTotals {
+        val prefix = java.time.YearMonth.from(today).toString() + "-"
+        var total = TrafficTotals()
+        for ((day, value) in days) if (day.startsWith(prefix))
+            total += TrafficTotals(value[0], value[1], value[2])
+        return total
     }
 
     /** Последние n дней от новых к старым: (дата, получено, отправлено). */
@@ -81,7 +87,6 @@ object TrafficLog {
     /** One coherent read for the traffic screen, with one traversal of the month. */
     @Synchronized internal fun overview(today: LocalDate = LocalDate.now()): TrafficOverview {
         val todayKey = today.toString()
-        val monthPrefix = "%04d-%02d-".format(today.year, today.monthValue)
         fun totals(a: LongArray?) = if (a == null) TrafficTotals() else TrafficTotals(a[0], a[1], a[2])
         var week = TrafficTotals()
         val rows = (0 until 7).map { offset ->
@@ -90,9 +95,7 @@ object TrafficLog {
             week += value
             Triple(day, value.rx, value.tx)
         }
-        var month = TrafficTotals()
-        for ((day, value) in days) if (day.startsWith(monthPrefix)) month += totals(value)
-        return TrafficOverview(totals(days[todayKey]), week, month, rows)
+        return TrafficOverview(totals(days[todayKey]), week, monthTotals(today), rows)
     }
 
     @Synchronized fun toJson(today: LocalDate = LocalDate.now()): String {
@@ -114,7 +117,7 @@ object TrafficLog {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ray", Context.MODE_PRIVATE)
     fun load(ctx: Context) = fromJson(prefs(ctx).getString(KEY, "{}") ?: "{}")
-    fun save(ctx: Context) { if (!AppState.frozen) prefs(ctx).edit().putString(KEY, toJson()).apply() }
+    @Synchronized fun save(ctx: Context) { if (!AppState.frozen) prefs(ctx).edit().putString(KEY, toJson()).apply() }
 }
 
 /** Предупреждение о месячном лимите трафика: уровни 80 % и 100 % от заданного в ГБ, каждый раз в месяц один раз. */
@@ -125,7 +128,7 @@ object TrafficLimit {
     fun level(usedBytes: Long, limitGb: Int): Int {
         if (limitGb <= 0) return 0
         val limit = limitGb.toLong() * 1024 * 1024 * 1024
-        return when { usedBytes >= limit -> 100; usedBytes * 10 >= limit * 8 -> 80; else -> 0 }
+        return when { usedBytes >= limit -> 100; usedBytes >= limit - limit / 5 -> 80; else -> 0 }
     }
 
     /** Нужно ли сообщить сейчас: уровень выше уже показанного в этом месяце. warned хранится как "2026-10:80". */
@@ -138,20 +141,24 @@ object TrafficLimit {
     /** Что сравнивается с лимитом: весь трафик или только мобильный. */
     fun used(all: Long, mobile: Long, mobileOnly: Boolean) = if (mobileOnly) mobile else all
 
-    fun monthKey(today: LocalDate = LocalDate.now()) = "%04d-%02d".format(today.year, today.monthValue)
+    fun monthKey(today: LocalDate = LocalDate.now()) = java.time.YearMonth.from(today).toString()
 
     /** Вызывается службой раз в минуту. Уведомление без названия сервера. */
-    fun check(ctx: Context) {
-        val level = level(used(TrafficLog.month().let { it.first + it.second }, TrafficLog.mobileMonth(), AppState.trafficLimitMobileOnly), AppState.trafficLimitGb)
+    @Synchronized fun check(ctx: Context) {
+        val today = LocalDate.now()
+        val limitGb = AppState.trafficLimitGb
+        if (limitGb <= 0) return
+        val totals = TrafficLog.monthTotals(today)
+        val used = used(totals.total, totals.mobile, AppState.trafficLimitMobileOnly)
+        val level = level(used, limitGb)
         val prefs = ctx.getSharedPreferences("ray", Context.MODE_PRIVATE)
-        val key = monthKey()
+        val key = monthKey(today)
         if (!shouldWarn(level, key, prefs.getString(WARNED_KEY, null))) return
         prefs.edit().putString(WARNED_KEY, "$key:$level").apply()
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         runCatching {
             if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(android.app.NotificationChannel("traffic", I18n.tr("Лимит трафика"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
-            val used = used(TrafficLog.month().let { it.first + it.second }, TrafficLog.mobileMonth(), AppState.trafficLimitMobileOnly)
-            val text = if (level >= 100) "Месячный лимит трафика достигнут: ${size(used)} из ${AppState.trafficLimitGb} ГБ." else "Использовано 80 % месячного лимита: ${size(used)} из ${AppState.trafficLimitGb} ГБ."
+            val text = if (level >= 100) "Месячный лимит трафика достигнут: ${size(used)} из ${limitGb} ГБ." else "Использовано 80 % месячного лимита: ${size(used)} из ${limitGb} ГБ."
             val open = android.app.PendingIntent.getActivity(ctx, 5, android.content.Intent(ctx, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
             nm.notify(8, android.app.Notification.Builder(ctx, "traffic").setSmallIcon(R.drawable.ic_tile).setContentTitle(BRAND).setContentText(I18n.tr(text)).setContentIntent(open).setAutoCancel(true).build())
         }

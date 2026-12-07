@@ -39,6 +39,20 @@ class TrafficLogTest {
         assertEquals(410L, overview.week.total)
     }
 
+    @Test fun monthlySnapshotAndLimitKeyAreLocaleIndependent() {
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
+            TrafficLog.add("2026-10-07", 100, 50, true)
+            TrafficLog.add("2026-10-01", 20, 5)
+            TrafficLog.add("2026-09-30", 900, 900, true)
+            assertEquals(TrafficTotals(120, 55, 150), TrafficLog.monthTotals(today))
+            assertEquals(120L to 55L, TrafficLog.month(today))
+            assertEquals(150L, TrafficLog.mobileMonth(today))
+            assertEquals("2026-10", TrafficLimit.monthKey(today))
+        } finally { java.util.Locale.setDefault(previous) }
+    }
+
     @Test fun ignoresEmptyAndNegativeAdds() {
         TrafficLog.add("2026-10-07", 0, 0); TrafficLog.add("2026-10-07", -5, -5); TrafficLog.add("2026-10-07", -5, 20)
         assertEquals(0L to 20L, TrafficLog.lastDays(1, today))
@@ -63,6 +77,14 @@ class TrafficLimitTest {
     @Test fun levels() {
         assertEquals(0, TrafficLimit.level(100 * gb, 0)); assertEquals(0, TrafficLimit.level(0, 10)); assertEquals(0, TrafficLimit.level(8 * gb - 1, 10))
         assertEquals(80, TrafficLimit.level(8 * gb, 10)); assertEquals(80, TrafficLimit.level(10 * gb - 1, 10)); assertEquals(100, TrafficLimit.level(10 * gb, 10)); assertEquals(100, TrafficLimit.level(50 * gb, 10))
+    }
+
+    @Test fun largeLimitCannotOverflowThresholdCalculation() {
+        val limit = Int.MAX_VALUE.toLong() * gb
+        val threshold = limit - limit / 5
+        assertEquals(0, TrafficLimit.level(threshold - 1, Int.MAX_VALUE))
+        assertEquals(80, TrafficLimit.level(threshold, Int.MAX_VALUE))
+        assertEquals(100, TrafficLimit.level(limit, Int.MAX_VALUE))
     }
 
     @Test fun warnsOncePerLevelPerMonth() {
