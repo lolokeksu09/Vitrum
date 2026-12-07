@@ -35,7 +35,6 @@ RayVpnService.kt|Сервер уже выбран
 RayVpnService.kt|кандидаты и прежний сервер не ответили
 RayVpnService.kt|не удалось подготовить новый сервер
 RayVpnService.kt|новый сервер не ответил через Xray
-RayVpnService.kt|прежний сервер не найден
 RouteExplain.kt|Android VPN: приложение исключено из TUN. Правила Xray к нему не применяются.
 RouteExplain.kt|«Прочий трафик»: правило Xray №{0}, {1}.
 RouteExplain.kt|Первое совпадение — правило Xray №{0}: {1}.
