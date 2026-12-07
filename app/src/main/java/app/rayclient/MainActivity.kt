@@ -82,10 +82,16 @@ class MainActivity : ComponentActivity() {
             initializer { RoutingViewModel(LegacyRoutingRepository(applicationContext)) }
         })[RoutingViewModel::class.java]
     }
+    private val settingsRepository by lazy(LazyThreadSafetyMode.NONE) { LegacySettingsRepository(applicationContext) }
     internal val settingsViewModel by lazy(LazyThreadSafetyMode.NONE) {
         androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
-            initializer { SettingsViewModel(LegacySettingsRepository(applicationContext)) }
+            initializer { SettingsViewModel(settingsRepository) }
         })[SettingsViewModel::class.java]
+    }
+    internal val trafficViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { TrafficViewModel(LegacyTrafficRepository(applicationContext, settingsRepository)) }
+        })[TrafficViewModel::class.java]
     }
     internal val diagnosticViewModel by lazy(LazyThreadSafetyMode.NONE) {
         androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
