@@ -220,3 +220,7 @@ Maintainer requested complete removal of privileged features from main Vitrum af
 ## 2.1.13 pre-publication test history
 
 #258 initial CI identified a stale privilege reference in ProblemReport, removed in 361ebfdfa3ba6411871c1cb3e6f2a001181f2109. On that revision startup and showcase passed, source privilege guard passed; the full JVM suite failed the new search test because the substring `рут` appears in `маршрутизация`. The final revision distinguished explicit privilege queries from routing search. The signed build and outstanding device checks are recorded in the [2.1.13 release notes](releases/v2.1.13.md).
+
+## V1 VPN Engine — connection observation ownership
+
+V1 VPN Engine: source audit found that only advisory publication checked the HEAD observation owner; obsolete results could still modify health and automatic failover. Bind failure streak, ranking sample, failover admission and game samples/notification to the exact session, PID, connection token, server ID/link and socket. Skip obsolete samples and network-outage health entries; reset game buffers on owner change. Preserve threshold, candidate order, endpoints, TUN, DNS, routing, package, data and native backend. Six JVM cases authored; exact-head CI and physical ARM64 acceptance pending. No APK version change.
