@@ -275,3 +275,9 @@ V5 protected storage and backup: share protected-field schema; prevent key creat
 ## V6 — traffic MVVM slice
 
 V6 MVVM traffic slice: extract device traffic history observation and limit presentation into TrafficRepository/TrafficViewModel with a dedicated lifecycle-collected StateFlow. Keep shared settings mutation/rollback, observe history separately from limit edits, refresh the calendar date while subscribed, and derive UI thresholds from TrafficLimit rather than duplicated arithmetic. Limit input reflects accepted state; clear/save share a guarded boundary and respect frozen/demo state. Existing app-traffic diagnostic owner, preferences schema, routing and UI strings remain unchanged. Six presentation regressions authored; exact-head CI and device acceptance pending. V5 JVM artifact 16090872908 verified: 717 total, 712 passed, five skipped, no failures/errors; all eleven V5 tests passed.
+
+## V1–V6 integration checkpoint (2026-12-07)
+
+V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
+
+Next gate: [2.1.14 testing candidate](releases/v2.1.14.md), exact-head CI, maintainer-approved signed pre-release and device acceptance. Broader modernization stages remain in progress.

@@ -1,26 +1,34 @@
 # Vitrum Changelog
 
-## Unreleased — V6 Traffic MVVM
+## Vitrum 2.1.14 — testing candidate (not published)
+
+[Candidate notes and release gates](docs/releases/v2.1.14.md)
+
+V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
+
+The following stage records describe the changes at their original submission time; the integrated baseline checks above supersede the historical pending CI wording.
+
+### V6 Traffic MVVM
 
 - V6 MVVM traffic slice: extract device traffic history observation and limit presentation into TrafficRepository/TrafficViewModel with a dedicated lifecycle-collected StateFlow. Keep shared settings mutation/rollback, observe history separately from limit edits, refresh the calendar date while subscribed, and derive UI thresholds from TrafficLimit rather than duplicated arithmetic. Limit input reflects accepted state; clear/save share a guarded boundary and respect frozen/demo state. Existing app-traffic diagnostic owner, preferences schema, routing and UI strings remain unchanged. Six presentation regressions authored; exact-head CI and device acceptance pending. V5 JVM artifact 16090872908 verified: 717 total, 712 passed, five skipped, no failures/errors; all eleven V5 tests passed.
 
-## Unreleased — V5 Protected Storage
+### V5 Protected Storage
 
 - V5 protected storage and backup: share protected-field schema; prevent key creation during partial saves while any known protected ciphertext exists, including autoPlans. Export from one persisted snapshot, prefer authoritative autoPlans over cached plans, use legacy fallback only for absent preferences, and block export while restore is frozen. Validate startup collection payloads before replacement, reuse scenario decoder, reject numeric truncation/overflow and ensure bounded stream reads progress even when a provider returns zero bytes. Keep existing preferences keys, AES-GCM/PBKDF2 formats, v1/v2 backup compatibility, rollback path and networking unchanged. Eleven regression cases authored; exact-head CI and device restore acceptance pending. V4 #266 merged d69cf62 with identical tested tree; XML artifact 16090882648 digest da1f1aae64c7f91c5fbb0c85d37bfe52ff6995fb34c95a56007fb2bc82c751e3 independently verified: 706 tests, 701 passed, five skipped, no failures/errors; all nine V4 cases passed.
 
-## Unreleased — V4 VPN Engine
+### V4 VPN Engine
 
 - V4 VPN Engine — connection journal lifecycle: preserve partial log lines across polls without rereading them; use a bounded streaming cursor (1 MB per poll, 16 KiB per line) and discard oversized lines through their newline. Capture the active log EOF on clear so already-buffered and unread old records cannot repopulate the UI; reject obsolete reader/clear epochs before publishing or truncating. Retry transient I/O errors on the existing 800 ms cadence and reset the cursor only after successful rotation or observed file shrink/disappearance. Preserve 400-entry memory retention, 2 MB file rotation, existing parser/encoding, endpoints and runtime. Nine regression cases authored, exact-head CI pending; no device/performance claim. Same-length file replacement between polls is not identified by the cursor. V3 #265 merged 6499abd with identical tested tree; XML artifact 16091040031 SHA-256 a7fb9d04cad6b048083bd3d6f47b9cbfa8e2179302b61eed39803d011caa4393 verified: 697 tests, 692 passed, five skipped, no failures/errors.
 
-## Unreleased — V3 VPN Engine
+### V3 VPN Engine
 
 - V3 VPN Engine — traffic monitoring: unsupported UID counters no longer generate false speed/delta spikes; resume from a fresh baseline and accumulate nondecreasing session totals across counter resets. Use monotonic maintenance cadence and one session-owned publication boundary for speed, accounting and limit checks. Month totals and limit text use one coherent snapshot and ISO month keys; avoid arithmetic overflow in the 80% threshold. Serialize traffic saves. Preserve storage schema, sampling interval, endpoints, routing and native runtime. Eight regression cases authored and one existing test corrected. V2 #264 merged f091c5f; identical tested tree and verified artifact 16087844894: 689 total, 684 passed, five skipped, no failures/errors; all five new tests passed. V3 exact-head CI and physical acceptance pending.
 
-## Unreleased — V2 VPN Engine
+### V2 VPN Engine
 
 - V2 VPN Engine: use atomic coalescing for configuration reload requests; reject obsolete switch admission before any state or notification mutation, keep the watcher alive when a queued target disappears, recheck candidate/recovery process liveness at final commit, and unify the existing network and Hysteria restart path. Preserve endpoints, TUN, DNS, thresholds, native backend and stored formats. Five reload regressions authored; exact-head CI and physical acceptance pending. V1 #263 merged c31d03e with identical tested tree; XML 684 tests / 679 passed / 5 skipped / 0 failures/errors (six V1 cases passed).
 
-## Unreleased — V1 VPN Engine
+### V1 VPN Engine
 
 - V1 VPN Engine: source audit found that only advisory publication checked the HEAD observation owner; obsolete results could still modify health and automatic failover. Bind failure streak, ranking sample, failover admission and game samples/notification to the exact session, PID, connection token, server ID/link and socket. Skip obsolete samples and network-outage health entries; reset game buffers on owner change. Preserve threshold, candidate order, endpoints, TUN, DNS, routing, package, data and native backend. Six JVM cases authored; exact-head CI and physical ARM64 acceptance pending. No APK version change.
 
