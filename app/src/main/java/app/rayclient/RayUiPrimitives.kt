@@ -1,5 +1,7 @@
 package app.rayclient
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,42 +19,52 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * Shared page heading. Trailing actions stay in the same row and keep their own callbacks.
- * The title is exposed as a heading to accessibility services.
+ * Shared page heading. Compact widths and enlarged text move trailing actions below
+ * the title, preserving reading order, touch targets and caller-owned callbacks.
  */
 @Composable
 internal fun RayScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: (@Composable RowScope.() -> Unit)? = null
 ) {
-    Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = I18n.tr(title),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            actions()
-        }
-        if (!subtitle.isNullOrBlank()) {
-            Text(
-                text = I18n.tr(subtitle),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stack = actions != null && UiValuePolicy.stackHeaderActions(maxWidth.value, LocalDensity.current.fontScale)
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = I18n.tr(title),
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!stack) actions?.invoke(this)
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = I18n.tr(subtitle),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (stack && actions != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically) { actions.invoke(this) }
+            }
         }
     }
 }
@@ -111,10 +123,13 @@ internal fun RayEmptyState(
 @Composable
 internal fun RayInlineNotice(
     message: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    announce: Boolean = false
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(
+            if (announce) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+        ),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,

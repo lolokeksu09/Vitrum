@@ -1,4 +1,4 @@
-//! Candidate child-process runtime. The production library is not replaced.
+//! Rust child-process runtime used by Release and the explicitly opted-in Clone.
 //! No external crates; Android and Linux only.
 use std::{
     collections::HashMap,
@@ -36,6 +36,7 @@ impl Registry {
             return Err(io::Error::other("process handle space exhausted"));
         }
         self.reap_retired();
+        self.reap_exited();
         if !self.retired.is_empty() {
             return Err(io::Error::other("previous child has not exited"));
         }
@@ -55,6 +56,12 @@ impl Registry {
             Some(Err(_)) => false,
             None => false,
         }
+    }
+    // Callers normally poll or stop their handles. A short-lived child may
+    // finish before either happens. Collect only confirmed exits on the next
+    // spawn; retain ownership on uncertain wait status and preserve live peers.
+    fn reap_exited(&mut self) {
+        self.children.retain(|_, child| !matches!(child.try_wait(), Ok(Some(_))));
     }
     fn reap_retired(&mut self) {
         self.retired.retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
@@ -318,6 +325,32 @@ mod tests {
         r.stop(a);
         assert!(r.running(b));
         r.stop(b);
+    }
+
+    #[test]
+    fn next_spawn_collects_unpolled_exit_and_preserves_live_peer() {
+        let mut r = Registry::new();
+        let live = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        let ended = r.start(&mut Command::new("true")).unwrap();
+        // Wait using the owned Child, without calling the public polling path.
+        assert!(r.children.get_mut(&ended).unwrap().wait().unwrap().success());
+        let next = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        assert!(!r.children.contains_key(&ended));
+        assert_ne!(ended, next);
+        assert!(r.running(live));
+        r.stop(ended);
+        assert!(r.running(next));
+        r.stop(live);
+        r.stop(next);
+    }
+
+    #[test]
+    fn failed_spawn_also_collects_confirmed_exits() {
+        let mut r = Registry::new();
+        let ended = r.start(&mut Command::new("true")).unwrap();
+        assert!(r.children.get_mut(&ended).unwrap().wait().unwrap().success());
+        assert!(r.start(&mut Command::new("/no-such-vitrum-executable")).is_err());
+        assert!(r.children.is_empty());
     }
 
     #[test]

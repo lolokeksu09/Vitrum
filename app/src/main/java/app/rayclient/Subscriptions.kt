@@ -58,8 +58,7 @@ private fun AppState.reserveRefresh(s: Sub): SubscriptionRefreshLeases.Key? = sy
 }
 
 private fun AppState.releaseRefresh(key: SubscriptionRefreshLeases.Key) = synchronized(AppState) {
-    SubscriptionRefreshOwner.leases.release(key)
-    subBusy--
+    if (SubscriptionRefreshOwner.leases.release(key)) subBusy = (subBusy - 1).coerceAtLeast(0)
 }
 
 internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
@@ -69,7 +68,9 @@ internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
         finally { releaseRefresh(key); onDone() }
     }) {
         releaseRefresh(key)
-        message = "Очередь обновления подписок заполнена. Повторите позже."
+        synchronized(AppState) {
+            if (current(s, key.epoch)) message = "Очередь обновления подписок заполнена. Повторите позже."
+        }
         onDone()
     }
 }
@@ -90,7 +91,7 @@ private val subLock = Any()
 // State mutations use the short AppState monitor; downloads never hold it.
 private val refreshEpoch = SubscriptionEpoch()
 private fun AppState.current(s: Sub, epoch: Long, requireJson: Boolean = false): Boolean =
-    !frozen && refreshEpoch.isCurrent(s.id, epoch) &&
+    !frozen && !Demo.active && refreshEpoch.isCurrent(s.id, epoch) &&
         subs.any { it.id == s.id && it.url == s.url && (!requireJson || it.json) }
 
 /** Общий срок на чтение ответа: таймаут чтения действует на каждый кусок, и медленная отдача по байту держала бы замок почти бесконечно. */
@@ -130,7 +131,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             // метаданные: заголовок ответа, а если его нет, комментарий `#ключ: значение` в теле (тот же https-ответ панели, те же проверки)
             val cm = SubMetaParser.comments(text)
             fun hdr(n: String) = headers(n).ifEmpty { cm[n].orEmpty() }
-            val info = hdr("subscription-userinfo").split(';').mapNotNull { p -> p.trim().split('=').takeIf { it.size == 2 }?.let { it[0].trim() to (it[1].trim().toLongOrNull() ?: 0L) } }.toMap()
+            val usage = SubscriptionUsage.parse(hdr("subscription-userinfo"))
             // адреса поддержки и запасной берём только из заголовков ответа: комментарий в тексте подписки может написать любой автор текста
             val meta = SubMetaParser.parse({ n -> if (n == "fallback-url") headers(n) else hdr(n) }, s.url)
             val title = decB64(hdr("profile-title")); val announce = decB64(hdr("announce")); val support = SubMetaParser.httpsUrl(headers("support-url")) ?: ""; val routingHdr = headers("routing")
@@ -154,7 +155,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             val updated = cur.copy(
                 name = if (title.isNotBlank() && cur.name == runCatching { URL(cur.url).host }.getOrNull()) title else cur.name,
                 updated = System.currentTimeMillis(),
-                used = (info["upload"] ?: 0) + (info["download"] ?: 0), total = info["total"] ?: 0, expire = info["expire"] ?: 0,
+                used = usage.used, total = usage.total, expire = usage.expire,
                 support = support, announce = announce, routing = routingHdr,
                 intervalH = meta.intervalH, refill = meta.refill, page = meta.page, fallback = meta.fallback ?: cur.fallback)
             if (!commitCatalog(before.refreshOrdinary(s.id, fresh, updated))) {
@@ -162,7 +163,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                 catalogSaveError()
                 return
             }
-            meta.newUrl?.let { url -> if (updated.declinedUrl != url) pendingMove = s.id to url }
+            pendingMove = SubscriptionMovePolicy.afterRefresh(pendingMove, s.id, meta.newUrl, updated.declinedUrl)
             if (activeProfile == "sub") subProfile()?.let { loadProfile(it) }
             message = "Подписка обновлена: ${fresh.size}"
             HappRouting.parse(routingHdr)?.dropped?.size?.takeIf { it > 0 }?.let { n -> message = "Подписка обновлена: ${fresh.size}. Пропущено слишком широких правил «напрямую»: $n" }
@@ -182,9 +183,25 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
         } catch (_: CancellationException) {
             return
         } catch (e: Exception) {
-            if (!stillCurrent()) return
-            val fb = s.fallback
-            if (urlOverride == null && fb.startsWith("https://")) { connection?.disconnect(); connection = null; message = "Основной адрес недоступен, пробую запасной"; fetchSub(s, fb, epoch, allowed) } else { status(SubscriptionRefreshPhase.FAILED); message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}" }
+            // Revalidate the live owner and fallback under the same monitor as publication.
+            val fb = synchronized(AppState) {
+                if (!allowed() || !current(s, epoch)) return
+                val fallback = subs.firstOrNull { it.id == s.id }?.fallback.orEmpty()
+                if (urlOverride == null && fallback.startsWith("https://") &&
+                    !SubMetaParser.sameUrl(fallback, s.url)) {
+                    message = "Основной адрес недоступен, пробую запасной"
+                    fallback
+                } else {
+                    status(SubscriptionRefreshPhase.FAILED)
+                    message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
+                    null
+                }
+            }
+            if (fb != null) {
+                connection?.disconnect()
+                connection = null
+                fetchSub(s, fb, epoch, allowed)
+            }
         } finally {
             connection?.disconnect()
             synchronized(AppState) {
@@ -262,6 +279,7 @@ internal fun AppState.deleteSub(s: Sub) {
     }
     refreshEpoch.invalidate(s.id)
     SubscriptionRefreshUi.clear(s.id)
+    pendingMove = SubscriptionMovePolicy.clearMatching(pendingMove, s.id)
     }
 }
 
@@ -272,7 +290,10 @@ internal fun AppState.acceptMove(subId: String, newUrl: String) {
     if (frozen) return
     val before = autoCatalogSnapshot()
     val sub = before.subs.firstOrNull { it.id == subId } ?: return
-    val updated = sub.copy(url = newUrl, declinedUrl = "")
+    if (pendingMove != (subId to newUrl)) return
+    val acceptedUrl = SubMetaParser.httpsUrl(newUrl) ?: return
+    if (SubMetaParser.sameUrl(acceptedUrl, sub.url)) return
+    val updated = sub.copy(url = acceptedUrl, declinedUrl = "")
     if (!commitCatalog(before.copy(subs = before.subs.map { if (it.id == subId) updated else it }))) {
         catalogSaveError(); return
     }
@@ -288,7 +309,7 @@ internal fun AppState.declineMove(subId: String, newUrl: String) {
     synchronized(AppState) {
     if (frozen) return
     val before = autoCatalogSnapshot()
-    if (before.subs.none { it.id == subId }) return
+    if (before.subs.none { it.id == subId } || pendingMove != (subId to newUrl)) return
     if (!commitCatalog(before.copy(subs = before.subs.map { if (it.id == subId) it.copy(declinedUrl = newUrl) else it }))) {
         catalogSaveError(); return
     }
@@ -305,13 +326,18 @@ internal fun AppState.declineMove(subId: String, newUrl: String) {
 internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }): Int? {
     if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
     var connection: HttpURLConnection? = null
-    val url = AutoSub.jsonUrl(baseUrl) ?: run { message = "JSON-режим: нужен адрес https://"; return null }
+    fun publishMessage(text: String) = synchronized(AppState) {
+        if (allowed() && current(s, epoch, requireJson = true)) message = text
+    }
+    val url = AutoSub.jsonUrl(baseUrl) ?: run { publishMessage("JSON-режим: нужен адрес https://"); return null }
     return try {
         val conn = (URL(url).openConnection() as HttpURLConnection).also { connection = it }
         conn.connectTimeout = 15000; conn.readTimeout = 25000
         conn.setRequestProperty("User-Agent", userAgent())
         if (!allowed()) return null
-        if (conn.responseCode != 200) { message = "JSON-режим: сервис ответил ${conn.responseCode}"; return null }
+        val code = conn.responseCode
+        if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
+        if (code != 200) { publishMessage("JSON-режим: сервис ответил $code"); return null }
         val body = conn.inputStream.use {
             readResponse(it, 6_000_000) { allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) } }
         }
@@ -337,7 +363,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         parsed.configs.size
         }
     } catch (_: CancellationException) { null }
-    catch (e: Exception) { if (allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) }) message = "JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"; null }
+    catch (e: Exception) { publishMessage("JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"); null }
     finally { connection?.disconnect() }
 }
 

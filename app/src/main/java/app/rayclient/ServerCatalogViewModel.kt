@@ -70,11 +70,32 @@ internal object CatalogProjection {
             if (!history.containsKey(link)) history[link] = stats(link)
             return history[link]
         }
-        val countries = Countries.available(source.servers.map { it.name })
+        // One cancellable metadata pass: decode each flag once and count groups
+        // without creating intermediate lists of all names/subscription IDs.
+        val flagById = HashMap<String, String?>()
+        val countryCounts = HashMap<String, Int>()
+        val counts = HashMap<String, Int>()
+        val autoCounts = HashMap<String, Int>()
+        var hasAuto = false
+        for (server in source.servers) {
+            checkActive()
+            val flag = Countries.flagCode(server.name)
+            flagById[server.id] = flag
+            if (flag != null) countryCounts[flag] = (countryCounts[flag] ?: 0) + 1
+            val auto = server.isAuto
+            if (auto) hasAuto = true
+            server.subId?.let { id ->
+                counts[id] = (counts[id] ?: 0) + 1
+                if (auto) autoCounts[id] = (autoCounts[id] ?: 0) + 1
+            }
+        }
+        val countries = countryCounts.toList()
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
         val country = filters.country.takeIf { code -> countries.size >= 2 && countries.any { it.first == code } }.orEmpty()
         val matching = source.servers.filter {
+            checkActive()
             (filters.query.isBlank() || it.name.contains(filters.query, ignoreCase = true)) &&
-                (country.isEmpty() || Countries.flagCode(it.name) == country) &&
+                (country.isEmpty() || flagById[it.id] == country) &&
                 (!filters.favoritesOnly || it.link in source.favorites) &&
                 (filters.type == CatalogType.ALL || it.isAuto == (filters.type == CatalogType.AUTO))
         }
@@ -85,7 +106,6 @@ internal object CatalogProjection {
             CatalogSort.RATING -> matching.map { it to rank(health(it.link), source.pings[it.id]) }.sortedByDescending { it.second }.map { it.first }
         }
         val names = source.subscriptions.associate { it.id to it.name }
-        val counts = source.servers.mapNotNull { it.subId }.groupingBy { it }.eachCount()
         fun row(s: Server): CatalogRow {
             val health = health(s.link)
             return CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
@@ -103,7 +123,6 @@ internal object CatalogProjection {
         val rows = sorted.map { rowsById.getValue(it.id) }
         val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }
         val showEmptyGroups = filters.query.isBlank() && country.isEmpty() && filters.type == CatalogType.ALL
-        val autoCounts = source.servers.filter { it.isAuto }.mapNotNull { it.subId }.groupingBy { it }.eachCount()
         val groups = if (filters.favoritesOnly) emptyList() else source.subscriptions.mapNotNull { sub ->
             val matches = grouped[sub.id].orEmpty()
             // Keep a subscription manageable even when it has never returned servers.
@@ -114,7 +133,7 @@ internal object CatalogProjection {
             if (filters.favoritesOnly) emptyList() else rows.filter { it.server.subId == null && !it.favorite },
             groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
             source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
-            source.connected, source.routeBusy, internet, comparisonRows, source.servers.any { it.isAuto })
+            source.connected, source.routeBusy, internet, comparisonRows, hasAuto)
     }
 }
 

@@ -75,3 +75,37 @@ class SubMetaCommentsTest {
         assertNull(m.newUrl); assertEquals("https://ok.example/sub", m.fallback); assertEquals(0, m.intervalH)
     }
 }
+
+class SubscriptionIntegrityTest {
+    @Test fun urlComparisonPreservesCaseSensitiveTokensAndQuery() {
+        assertTrue(SubMetaParser.sameUrl("https://EXAMPLE.com/sub/ABC/", "https://example.com/sub/ABC"))
+        assertFalse(SubMetaParser.sameUrl("https://example.com/sub/ABC", "https://example.com/sub/abc"))
+        assertFalse(SubMetaParser.sameUrl("https://example.com/sub?t=ABC", "https://example.com/sub?t=abc"))
+        assertFalse(SubMetaParser.sameUrl("https://example.com/sub?t=abc/", "https://example.com/sub?t=abc"))
+    }
+
+    @Test fun moveProposalIsReplacedOrClearedOnlyForItsOwner() {
+        val a = "one" to "https://example.com/new/A"
+        val b = "two" to "https://example.com/new/B"
+        assertEquals(a, SubscriptionMovePolicy.afterRefresh(a, "two", null, ""))
+        assertNull(SubscriptionMovePolicy.afterRefresh(a, "one", null, ""))
+        assertEquals(b, SubscriptionMovePolicy.afterRefresh(a, "two", b.second, ""))
+        assertNull(SubscriptionMovePolicy.afterRefresh(a, "one", a.second, a.second + "/"))
+        assertEquals(b, SubscriptionMovePolicy.clearMatching(b, "one", a.second))
+        assertEquals(b, SubscriptionMovePolicy.clearMatching(b, "two", a.second))
+        assertNull(SubscriptionMovePolicy.clearMatching(b, "two", b.second))
+    }
+
+    @Test fun malformedAndNegativeUsageDoesNotBecomeNegative() {
+        assertEquals(SubscriptionUsage(7, 0, 0),
+            SubscriptionUsage.parse("upload=-1;download=7;total=bad;expire=-1"))
+        assertEquals(SubscriptionUsage(0, 0, 0), SubscriptionUsage.parse(""))
+    }
+
+    @Test fun usageAdditionSaturatesInsteadOfWrapping() {
+        assertEquals(Long.MAX_VALUE, SubscriptionUsage.parse(
+            "upload=${Long.MAX_VALUE};download=10").used)
+        assertEquals(SubscriptionUsage(30, 100, 123),
+            SubscriptionUsage.parse("upload=10;download=20;total=100;expire=123"))
+    }
+}

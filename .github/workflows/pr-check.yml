@@ -54,6 +54,7 @@ jobs:
         run: |
           bash tools/test-release-guards.sh
           python3 tools/verify-rust-promotion.py --self-test
+          python3 tools/verify-rust-apk.py --self-test
       - name: Check translation coverage (no new missing entries)
         run: python3 tools/i18n/dict_cov.py --check
       - name: Validate Android 16 UI matrix shell syntax

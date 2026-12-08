@@ -73,6 +73,89 @@ class VpnSessionGateTest {
         assertEquals(listOf("retired", "started"), order)
     }
 
+    @Test fun retirementInvalidatesOldOwnerBeforeCleanup() {
+        val gate = VpnSessionGate()
+        val original = gate.advance()
+        var cleanupGeneration = 0
+        assertTrue(gate.retire(original) { next ->
+            cleanupGeneration = next
+            assertFalse(gate.commit(original) { fail("old owner committed during retirement") })
+            assertTrue(gate.commit(next) {})
+        })
+        assertEquals(original + 1, cleanupGeneration)
+        assertFalse(gate.retire(original) { fail("obsolete owner retired a new session") })
+        assertEquals(cleanupGeneration, gate.generation)
+    }
+
+    @Test fun retirementStillInvalidatesIfCleanupThrows() {
+        val gate = VpnSessionGate()
+        val original = gate.advance()
+        try {
+            gate.retire(original) { throw IllegalStateException("synthetic cleanup failure") }
+            fail("exception should propagate")
+        } catch (_: IllegalStateException) {}
+        assertFalse(gate.commit(original) { fail("obsolete owner committed") })
+        assertEquals(original + 1, gate.generation)
+    }
+
+    @Test fun workerInitiatedRetirementDoesNotInterruptCleanupCaller() {
+        val gate = VpnSessionGate()
+        val group = VpnSessionWorkers()
+        val g = gate.advance()
+        val monitorEntered = CountDownLatch(1)
+        val monitorStopped = CountDownLatch(1)
+        val monitorStale = java.util.concurrent.atomic.AtomicBoolean(false)
+        val retired = CountDownLatch(1)
+        val callerInterrupted = java.util.concurrent.atomic.AtomicBoolean(true)
+        group.start("monitor") {
+            try { monitorEntered.countDown(); Thread.sleep(30000) }
+            catch (_: InterruptedException) {
+                monitorStale.set(!gate.commit(g) {})
+                monitorStopped.countDown()
+            }
+        }
+        try {
+            assertTrue(monitorEntered.await(3, TimeUnit.SECONDS))
+            group.start("watcher") {
+                gate.retire(g) {
+                    group.cancel()
+                    callerInterrupted.set(Thread.currentThread().isInterrupted)
+                }
+                retired.countDown()
+            }
+            assertTrue(retired.await(3, TimeUnit.SECONDS))
+            assertTrue(monitorStopped.await(3, TimeUnit.SECONDS))
+            assertFalse(callerInterrupted.get())
+            assertTrue(monitorStale.get())
+            val next = gate.advance()
+            assertTrue(gate.commit(next) {})
+        } finally { group.cancel() }
+    }
+
+    @Test fun staleRetirementCannotCancelCurrentWorkers() {
+        val gate = VpnSessionGate()
+        val group = VpnSessionWorkers()
+        val old = gate.advance()
+        val next = gate.advance()
+        val entered = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val committed = java.util.concurrent.atomic.AtomicBoolean(false)
+        group.start("new") {
+            try {
+                entered.countDown()
+                if (released.await(3, TimeUnit.SECONDS)) committed.set(gate.commit(next) {})
+            } finally { finished.countDown() }
+        }
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS))
+            assertFalse(gate.retire(old) { group.cancel() })
+            released.countDown()
+            assertTrue(finished.await(3, TimeUnit.SECONDS))
+            assertTrue(committed.get())
+        } finally { released.countDown(); group.cancel() }
+    }
+
     @Test fun sessionWorkersAreInterruptedAndCanStartNewWork() {
         val group = VpnSessionWorkers()
         val entered = CountDownLatch(1)

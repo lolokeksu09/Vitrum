@@ -20,6 +20,18 @@ class SubscriptionRefreshLeasesTest {
         assertEquals(SubscriptionRefreshLeases.Admission.ACCEPTED, leases.acquire(next))
     }
 
+    @Test fun duplicateReleaseDoesNotCountAsCompletedWork() {
+        val leases = SubscriptionRefreshLeases()
+        val key = SubscriptionRefreshLeases.Key("one", 0)
+        val next = SubscriptionRefreshLeases.Key("one", 1)
+        assertEquals(SubscriptionRefreshLeases.Admission.ACCEPTED, leases.acquire(key))
+        assertEquals(SubscriptionRefreshLeases.Admission.ACCEPTED, leases.acquire(next))
+        assertTrue(leases.release(key))
+        assertFalse(leases.release(key))
+        assertEquals(SubscriptionRefreshLeases.Admission.DUPLICATE, leases.acquire(next))
+        assertTrue(leases.release(next))
+    }
+
     @Test fun capacityDoesNotEvictAcceptedWork() {
         val leases = SubscriptionRefreshLeases(1)
         val a = SubscriptionRefreshLeases.Key("a", 0)

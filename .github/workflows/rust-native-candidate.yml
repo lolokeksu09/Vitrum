@@ -19,12 +19,18 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Superseded commits on the same PR need not occupy a second qualification runner.
+concurrency:
+  group: rust-native-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   host-and-arm64:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
+      - name: Test packaged ELF verification
+        run: python3 tools/verify-rust-apk.py --self-test
       - name: Prepare pinned Rust and Android NDK
         run: bash tools/setup-rust-android.sh
       - name: Test child ownership and descriptor inheritance on Linux

@@ -14,6 +14,30 @@ V7 onboarding MVVM candidate: first-run catalog/readiness state is exposed throu
 
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
+### V8 VPN terminal lifecycle candidate
+
+Terminal Xray errors and unrecoverable server switches invalidate the failed generation before shared runtime cleanup, cancel sibling monitor threads without interrupting the cleanup caller, clear transient observations and remove temporary runtime configuration. Fail-closed cleanup retains the Android TUN. Startup log initialization is inside the existing failure boundary; a stale log is not used if initialization failed. Four session-gate regression cases authored; exact-head CI and physical acceptance pending. Routing, DNS, thresholds, signing and published APKs unchanged.
+
+### V9 subscription and catalog integrity candidate
+
+Preserve a surviving selected server ID even when another subscription imports the identical link. Guard transient move proposals and refresh messages against stale owners; recheck the accepted HTTPS URL, retain case-sensitive path/query tokens, make lease release idempotent and clamp advisory usage arithmetic. Seven new JVM regression cases authored; exact-head CI pending. No schema, encryption, VPN routing, release or backup migration.
+
+### V10 catalog performance candidate
+
+Cache only derived catalog health summaries by the existing hashed history key, with exact daily-window expiration, backward-clock handling and invalidation on writes, eviction, clear and restore. The cache is bounded by the existing history buckets; it persists nothing. Catalog projection computes country and subscription counts in one cancellable pass. Eight focused regression cases authored; exact-head CI and device profiling pending. No measured latency or memory reduction claimed.
+
+### V11 adaptive UI candidate
+
+Shared screen headers place actions below text on compact widths or enlarged fonts. Informational and confirmation messages scroll within their dialogs. Catalog status changes use opt-in polite announcements, dropdown selections expose selected semantics, subscription groups announce expanded/collapsed state and row actions retain 48dp targets. Enlarged text removes detail truncation and selected rows use theme container foreground colors. JVM policy/translation checks authored; exact-head CI and device UI/TalkBack acceptance pending. No new screens, navigation or network behavior.
+
+### V12 Rust runtime and package qualification candidate
+
+Collect confirmed exited children at the next spawn without discarding live or uncertain handles. Preserve the JNI ABI and existing Rust Release / C rollback selection. Verify the packaged Rust ELF64 AArch64 headers, LOAD bounds and 16 KiB segment alignment, reject duplicate native APK entries and exercise the verifier with synthetic fixtures. Cancel superseded Rust qualification runs on the same PR. Two new Rust host regression cases; exact-head CI and ARM64 acceptance pending. No new release or signing.
+
+## V7–V12 integration candidate
+
+The integration branch combines all six original PR heads (#270–#275). Individual V7–V10 PR checks and Android 13 startup smoke succeeded; V11 and V12 were still running at integration preparation. The combined revision requires its own CI, including Rust qualification; individual results do not certify integration. No release publication or physical-device acceptance is claimed.
+
 ## Public releases
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.
