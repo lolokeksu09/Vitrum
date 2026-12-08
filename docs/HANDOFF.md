@@ -10,6 +10,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
+V7 onboarding MVVM candidate: first-run catalog/readiness state is exposed through OnboardingRepository/OnboardingViewModel; existing settings and catalog actions are reused. Pre-connect diagnostics use the existing ConnWizard with lifecycle cancellation and exact selected-server ownership. Onboarding completion/first-server selection use existing settings rollback; a rejected completion cannot enqueue a VPN start. Six focused JVM tests authored; exact-head CI and device acceptance pending. No version, signing, storage schema, VPN routing or published APK change.
+
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
 ## Public releases

@@ -78,3 +78,7 @@ CI does not prove:
 Use UNKNOWN where evidence is unavailable. Do not convert an untested scenario into a PASS.
 
 The full PR JVM suite requires both verified bundled geodata files and compares the bounded file index against the previous byte-array index. Local runs without fetched assets explicitly skip that parity test. Synthetic malformed-envelope, cache replacement and large sparse-file cases do not require downloaded assets.
+
+### V7 onboarding MVVM candidate
+
+`OnboardingMvvmTest` covers repository actions/readiness, duplicate requests, changed-link rejection, clearing a published result on server change, cancellation, and rejected finish. `OnboardingReadinessTest` remains the pure permission/readiness contract. On a device, exercise first launch, adding/selecting a server, back/forward navigation during an explicit check, Activity recreation, notification permission and completion with/without a server. Verify that only an accepted completion with a currently selected server requests the existing VPN permission flow. JVM and emulator smoke are not proof of actual ARM64 VPN operation.

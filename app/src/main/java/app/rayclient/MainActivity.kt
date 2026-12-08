@@ -88,6 +88,11 @@ class MainActivity : ComponentActivity() {
             initializer { SettingsViewModel(settingsRepository) }
         })[SettingsViewModel::class.java]
     }
+    internal val onboardingViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { OnboardingViewModel(LegacyOnboardingRepository(applicationContext, settingsRepository)) }
+        })[OnboardingViewModel::class.java]
+    }
     internal val trafficViewModel by lazy(LazyThreadSafetyMode.NONE) {
         androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
             initializer { TrafficViewModel(LegacyTrafficRepository(applicationContext, settingsRepository)) }

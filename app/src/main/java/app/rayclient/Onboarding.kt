@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,34 +45,21 @@ internal fun MainActivity.OnboardingDialog() {
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifGranted = it
     }
-    var diagnosis by remember { mutableStateOf<String?>(null) }
-    var diagnosisBusy by remember { mutableStateOf(false) }
-
-    fun finish(connect: Boolean = false) {
-        AppState.onboarded = true
-        AppState.save()
-        if (connect) AppState.pendingConnect = true
+    val model = onboardingViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    val check by model.checkState.collectAsStateWithLifecycle()
+    // Page is non-sensitive, saveable presentation state. A diagnostic belongs to
+    // this page visit, not to a destroyed Activity or a later visit.
+    DisposableEffect(model, page) {
+        val ownsCheck = page == 2
+        onDispose { if (ownsCheck) model.cancelCheck() }
+    }
+    fun changePage(next: Int) {
+        if (page == 2 && next != 2) model.cancelCheck()
+        page = next
     }
 
-    fun checkNetwork() {
-        if (diagnosisBusy) return
-        val selected = AppState.servers.firstOrNull { it.id == AppState.selectedId }
-        diagnosisBusy = true
-        diagnosis = null
-        Thread {
-            val result = try {
-                ConnWizard.run(act, selected)
-            } catch (e: Exception) {
-                I18n.tr("Не удалось выполнить проверку: {0}".replace("{0}", e.javaClass.simpleName))
-            }
-            act.runOnUiThread {
-                if (page == 2 && selected?.id == AppState.selectedId) diagnosis = result
-                diagnosisBusy = false
-            }
-        }.start()
-    }
-
-    BackHandler(enabled = page > 0) { page-- }
+    BackHandler(enabled = page > 0) { changePage(page - 1) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(Modifier.fillMaxSize()) {
                 Column(
@@ -90,7 +78,7 @@ internal fun MainActivity.OnboardingDialog() {
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        TextButton(onClick = { finish() }, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 88.dp)) { Text(I18n.tr("Пропустить"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                        TextButton(onClick = { model.finish(false) }, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 88.dp)) { Text(I18n.tr("Пропустить"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     }
 
                     // The scroll viewport is bounded by the real Activity, with a
@@ -174,8 +162,8 @@ internal fun MainActivity.OnboardingDialog() {
                                         Button(
                                             onClick = {
                                                 val text = act.clipboardText()
-                                                if (text.isBlank()) AppState.message = I18n.tr("В буфере обмена пусто")
-                                                else AppState.addInput(text)
+                                                if (text.isBlank()) model.notify(I18n.tr("В буфере обмена пусто"))
+                                                else act.serverCatalogViewModel.addInput(text)
                                             },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                             shape = RoundedCornerShape(14.dp)
@@ -195,9 +183,9 @@ internal fun MainActivity.OnboardingDialog() {
                                                 shape = RoundedCornerShape(14.dp)
                                             ) { Text(I18n.tr("QR из фото")) }
                                         }
-                                        TextButton(onClick = { AppState.showAdd = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Ввести самому")) }
+                                        TextButton(onClick = { act.serverCatalogViewModel.requestAdd() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Ввести самому")) }
                                         Spacer(Modifier.height(16.dp))
-                                        val count = AppState.servers.size
+                                        val count = ui.serverCount
                                         Panel(Modifier.fillMaxWidth()) {
                                             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                                                 when {
@@ -209,14 +197,11 @@ internal fun MainActivity.OnboardingDialog() {
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
-                                                        if (AppState.selectedId == null) {
-                                                            TextButton(onClick = {
-                                                                AppState.selectedId = AppState.servers.first().id
-                                                                AppState.save()
-                                                            }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать первый сервер")) }
+                                                        if (!ui.hasServer) {
+                                                            TextButton(onClick = model::selectFirst, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать первый сервер")) }
                                                         }
                                                     }
-                                                    AppState.subBusy > 0 -> {
+                                                    ui.refreshing -> {
                                                         LinearProgressIndicator(Modifier.fillMaxWidth())
                                                         Text(
                                                             I18n.tr("Получаем список серверов…"),
@@ -224,7 +209,7 @@ internal fun MainActivity.OnboardingDialog() {
                                                             style = MaterialTheme.typography.bodyMedium
                                                         )
                                                     }
-                                                    AppState.subs.isNotEmpty() -> {
+                                                    ui.hasSubscriptions -> {
                                                         Text(I18n.tr("Подписка добавлена, но серверов пока нет."))
                                                         Text(
                                                             I18n.tr("Проверьте сообщение об обновлении или попробуйте другую ссылку."),
@@ -262,16 +247,10 @@ internal fun MainActivity.OnboardingDialog() {
                                             textAlign = TextAlign.Center
                                         )
                                         Spacer(Modifier.height(16.dp))
-                                        val selected = AppState.servers.firstOrNull { it.id == AppState.selectedId }
-                                        val status = OnboardingReadiness.evaluate(
-                                            AppState.servers.map { it.id },
-                                            AppState.selectedId,
-                                            VpnService.prepare(act) == null,
-                                            notifGranted
-                                        )
+                                        val status = ui.readiness(VpnService.prepare(act) == null, notifGranted)
                                         Panel(Modifier.fillMaxWidth()) {
                                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                ReadinessRow("Сервер", selected?.name ?: I18n.tr("Не выбран"), status.hasServer)
+                                                ReadinessRow("Сервер", ui.selectedName ?: I18n.tr("Не выбран"), status.hasServer)
                                                 ReadinessRow(
                                                     "Разрешение VPN",
                                                     if (status.vpnGranted) I18n.tr("Выдано") else I18n.tr("Спросим при подключении"),
@@ -296,11 +275,8 @@ internal fun MainActivity.OnboardingDialog() {
                                                 SwitchRow(
                                                     "Kill switch (внутри VPN)",
                                                     "При сбое закрывает трафик, пока служба VPN работает.",
-                                                    AppState.killSwitch
-                                                ) {
-                                                    AppState.killSwitch = it
-                                                    AppState.save()
-                                                }
+                                                    ui.killSwitch
+                                                ) { model.setKillSwitch(it) }
                                                 Text(
                                                     I18n.tr("Для блокировки интернета даже после остановки службы включите в Android «Постоянный VPN» и «Блокировать соединения без VPN»."),
                                                     Modifier.padding(top = 10.dp),
@@ -309,7 +285,7 @@ internal fun MainActivity.OnboardingDialog() {
                                                 )
                                                 TextButton(onClick = {
                                                     runCatching { act.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
-                                                        .onFailure { AppState.message = I18n.tr("Не удалось открыть настройки VPN") }
+                                                        .onFailure { model.notify(I18n.tr("Не удалось открыть настройки VPN")) }
                                                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Настройки VPN Android")) }
                                             }
                                         }
@@ -324,12 +300,12 @@ internal fun MainActivity.OnboardingDialog() {
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                                 FilledTonalButton(
-                                                    onClick = { checkNetwork() },
-                                                    enabled = !diagnosisBusy,
+                                                    onClick = model::checkNetwork,
+                                                    enabled = !check.busy,
                                                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp)
-                                                ) { Text(if (diagnosisBusy) I18n.tr("Проверяем…") else I18n.tr("Проверить сеть и сервер")) }
-                                                if (diagnosisBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-                                                diagnosis?.let { result ->
+                                                ) { Text(if (check.busy) I18n.tr("Проверяем…") else I18n.tr("Проверить сеть и сервер")) }
+                                                if (check.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                                                check.report?.let { result ->
                                                     Text(
                                                         result,
                                                         Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -340,11 +316,11 @@ internal fun MainActivity.OnboardingDialog() {
                                         }
                                         Spacer(Modifier.height(12.dp))
                                         if (!status.hasServer) {
-                                            TextButton(onClick = { page = 1 }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Вернуться к добавлению сервера")) }
+                                            TextButton(onClick = { changePage(1) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Вернуться к добавлению сервера")) }
                                         }
                                         TextButton(onClick = {
                                             runCatching { act.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-                                                .onFailure { AppState.message = I18n.tr("Не удалось открыть настройки батареи") }
+                                                .onFailure { model.notify(I18n.tr("Не удалось открыть настройки батареи")) }
                                         }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Настройки работы в фоне")) }
                                     }
                                 }
@@ -372,20 +348,15 @@ internal fun MainActivity.OnboardingDialog() {
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             if (page > 0) OutlinedButton(
-                                onClick = { page-- },
+                                onClick = { changePage(page - 1) },
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(14.dp)
                             ) { Text(I18n.tr("Назад")) }
-                            val canConnect = OnboardingReadiness.evaluate(
-                                AppState.servers.map { it.id },
-                                AppState.selectedId,
-                                VpnService.prepare(act) == null,
-                                notifGranted
-                            ).canRequestConnection
+                            val canConnect = ui.hasServer
                             Button(
                                 onClick = {
-                                    if (page < 2) page++
-                                    else finish(connect = canConnect)
+                                    if (page < 2) changePage(page + 1)
+                                    else model.finish(canConnect)
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(14.dp)
