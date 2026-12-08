@@ -14,9 +14,9 @@
 
 **Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
 
-**In development:** [2.1.14 testing candidate](docs/releases/v2.1.14.md), not yet published.
+**In development:** [2.1.15 testing candidate](docs/releases/v2.1.15.md), not yet published.
 
-**Testing pre-release 2.1.13.** The main app now runs without privileged diagnostics or background tuning. Ordinary server reachability checks remain available. Back up your data and install the author-signed APK over the existing app. [Download the APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.13/Vitrum-2.1.13.apk) · [Changes, SHA-256 and verification](docs/releases/v2.1.13.md).
+**Testing pre-release 2.1.14.** Improves VPN session ownership, traffic accounting, connection history and backup consistency. Back up your data and install the author-signed APK over the existing app. [Download the APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.14/Vitrum-2.1.14.apk) · [Changes, SHA-256 and verification](docs/releases/v2.1.14.md).
 
 ## Quick start
 
@@ -74,7 +74,7 @@
 - Encrypted .vitrumbak backups, app lock and widget.
 - Russian and English interface; large-font and TalkBack support.
 
-See the [2.1.13 testing notes](docs/releases/v2.1.13.md), [2.1.1 stable notes](docs/releases/v2.1.1.md) and [full changelog](CHANGELOG.md).
+See the [2.1.14 testing notes](docs/releases/v2.1.14.md), [2.1.1 stable notes](docs/releases/v2.1.1.md) and [full changelog](CHANGELOG.md).
 
 ## Downloads
 
@@ -83,7 +83,7 @@ Get APKs only from [GitHub Releases](https://github.com/lolokeksu09/Vitrum/relea
 | Release | Package ID | Android | Architecture |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — Stable](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.1.13 — Testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.13) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.1.14 — Testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.14) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |
