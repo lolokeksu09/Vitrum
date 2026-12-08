@@ -1,6 +1,19 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.14 — testing candidate (not published)
+## Vitrum 2.1.15 — testing candidate (not published)
+
+[Candidate notes and release gates](docs/releases/v2.1.15.md)
+
+- First-run setup rejects obsolete diagnostics when the selected server changes and cancels checks when leaving the page.
+- VPN failures retire obsolete session workers and clear transient observations while retaining the existing fail-closed TUN policy.
+- Subscription updates preserve surviving selected server IDs and guard stale address-change confirmations; usage counters are bounded.
+- Server catalog reuses bounded, expiring health summaries and consolidates country and subscription counts.
+- Shared headers adapt to compact screens and enlarged text; long messages scroll; catalog actions and states are accessible to screen readers.
+- Rust collects confirmed exited child processes on the next spawn. Packaged native ELF checks validate ARM64 identity, segment bounds and 16 KiB alignment. Superseded Rust qualification runs are cancelled.
+
+Integrated by [PR #276](https://github.com/lolokeksu09/Vitrum/pull/276) into main at `e089054025159ed062ac43d0882e6f7f292aad52`. Its tree matches the tested combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. PR checks, Android 13 startup smoke and Rust qualification passed on the combined head; post-merge PR checks passed. The version preparation revision, signed APK, physical ARM64 acceptance and measured performance remain separate gates.
+
+## Vitrum 2.1.14 — signed testing pre-release (2026-12-07)
 
 [Candidate notes and release gates](docs/releases/v2.1.14.md)
 

@@ -1,12 +1,12 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-07.  
+Last synchronized: 2026-12-08.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.13](releases/v2.1.13.md). Physical upgrade and network acceptance for 2.1.13 remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.14](releases/v2.1.14.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
 
-[2.1.14 / versionCode 299](releases/v2.1.14.md) is being prepared; published downloads remain unchanged.
+[2.1.15 / versionCode 300](releases/v2.1.15.md) is being prepared. The latest published signed testing pre-release is 2.1.14; no 2.1.15 APK has been produced.
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
@@ -34,11 +34,13 @@ Shared screen headers place actions below text on compact widths or enlarged fon
 
 Collect confirmed exited children at the next spawn without discarding live or uncertain handles. Preserve the JNI ABI and existing Rust Release / C rollback selection. Verify the packaged Rust ELF64 AArch64 headers, LOAD bounds and 16 KiB segment alignment, reject duplicate native APK entries and exercise the verifier with synthetic fixtures. Cancel superseded Rust qualification runs on the same PR. Two new Rust host regression cases; exact-head CI and ARM64 acceptance pending. No new release or signing.
 
-## V7–V12 integration candidate
+## V7–V12 integration
 
-The integration branch combines all six original PR heads (#270–#275). Individual V7–V10 PR checks and Android 13 startup smoke succeeded; V11 and V12 were still running at integration preparation. The combined revision requires its own CI, including Rust qualification; individual results do not certify integration. No release publication or physical-device acceptance is claimed.
+All six patches are integrated via PR #276 at `e089054025159ed062ac43d0882e6f7f292aad52` with the same tree as combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962351), [Rust qualification](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962270), [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962544) and [post-merge checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48140606290) passed. Stage notes above are historical. The 2.1.15 preparation revision and signed APK require separate verification; no physical acceptance or measured performance improvement is claimed.
 
 ## Public releases
+
+- [2.1.14 signed testing pre-release](releases/v2.1.14.md) — published 2026-12-07; versionCode 299; source `a6de947a977e194e118bf256abfdf222fb9d7d6c`; published official APK SHA-256 `1c28600690db0ca1a94b12a70b9ccb0250c3b13fdcfa20489f6d0fe53ad71596`. Release notes report author certificate verification; physical acceptance pending.
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.
 - Earlier signed testing pre-release: [Vitrum 2.1.9](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.9), versionCode 294, source `cfb7f21ea562b060315319d7641f9bd10c02ec86`, release CI 46586283143 PASS, SHA-256 `b92529b2ac5e8a9f3a0962f6fe76fa6512c42828df43d0d0816710ef71979ffa`. Physical acceptance pending.
