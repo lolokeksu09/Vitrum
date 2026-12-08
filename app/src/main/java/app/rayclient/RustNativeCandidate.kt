@@ -1,6 +1,7 @@
 package app.rayclient
 
-/** Selected by the common Native API only in the explicitly opted-in Clone build. */
+/** Rust process backend for Release and the explicitly opted-in Clone build.
+ * The existing JNI class name is retained for binary compatibility. */
 internal object RustNativeCandidate {
     init {
         System.loadLibrary("vitrum_process")

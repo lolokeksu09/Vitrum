@@ -12,6 +12,10 @@ V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9
 
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
+### V12 Rust runtime and package qualification candidate
+
+Collect confirmed exited children at the next spawn without discarding live or uncertain handles. Preserve the JNI ABI and existing Rust Release / C rollback selection. Verify the packaged Rust ELF64 AArch64 headers, LOAD bounds and 16 KiB segment alignment, reject duplicate native APK entries and exercise the verifier with synthetic fixtures. Cancel superseded Rust qualification runs on the same PR. Two new Rust host regression cases; exact-head CI and ARM64 acceptance pending. No new release or signing.
+
 ## Public releases
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.
