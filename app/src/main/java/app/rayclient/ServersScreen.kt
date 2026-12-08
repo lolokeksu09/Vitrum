@@ -276,19 +276,30 @@ internal fun MainActivity.ServersTab() {
         item { Spacer(Modifier.height(24.dp)) }
     }
     if (showComparison) {
-        val rows = comparison.mapNotNull { id -> ui.comparisonRows.firstOrNull { it.server.id == id } }
+        val period by model.comparisonPeriod.collectAsStateWithLifecycle()
+        val history by model.comparisonHistory.collectAsStateWithLifecycle()
+        val rows = history?.takeIf { it.period == period && it.rows.map { row -> row.id } == comparison }?.rows
         RayDialogFrame(title = I18n.tr("Сравнение серверов"), onDismiss = { showComparison = false },
             content = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(I18n.tr("Последние доступные замеры могут отличаться по методу и времени."), style = MaterialTheme.typography.bodySmall)
-                    if (rows.isEmpty()) Text(I18n.tr("Нет данных"))
-                    rows.forEach { row ->
-                        Column {
-                            Text(row.server.name, style = MaterialTheme.typography.titleSmall)
-                            Text(I18n.tr("Задержка") + ": " + (row.ping?.takeIf { it >= 0 }?.let { "$it " + I18n.tr("мс") } ?: "—"))
-                            Text(I18n.tr("Стабильность") + ": " + (if (row.sampleCount >= 3) "${(row.uptime * 100).roundToInt()}% · ${row.sampleCount}" else I18n.tr("Нет данных")),
+                    Segmented(listOf("24 часа", "7 дней").map(I18n::tr), period.ordinal) {
+                        model.setComparisonPeriod(CatalogHistoryPeriod.entries[it])
+                    }
+                    Text(I18n.tr("Сравнивайте одинаковые методы. Показаны только сохранённые замеры, а не непрерывное наблюдение."), style = MaterialTheme.typography.bodySmall)
+                    if (comparison.isEmpty()) Text(I18n.tr("Нет данных"))
+                    else if (rows == null) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else rows.forEachIndexed { index, row ->
+                        if (index > 0) HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(row.name, style = MaterialTheme.typography.titleSmall)
+                            Text(I18n.tr("Последняя задержка") + ": " +
+                                (row.ping?.takeIf { it >= 0 }?.let { "$it " + I18n.tr("мс") } ?: "—"),
                                 style = MaterialTheme.typography.bodySmall)
-                            row.methodStats.forEach { stat ->
+                            if (row.isAuto) Text(I18n.tr("История авто-сервера может относиться к предыдущей конфигурации."),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (row.methods.isEmpty()) Text(I18n.tr("Нет данных"), style = MaterialTheme.typography.bodySmall)
+                            row.methods.forEach { stat ->
                                 val method = when (stat.method) {
                                     HealthMethod.HEAD -> "HEAD"
                                     HealthMethod.QUICK -> I18n.tr("Быстрый HEAD")
@@ -296,17 +307,22 @@ internal fun MainActivity.ServersTab() {
                                     HealthMethod.GAME -> I18n.tr("Игровой HTTP-тест")
                                     HealthMethod.UNKNOWN -> I18n.tr("Метод неизвестен")
                                 }
-                                val latency = if (stat.uptime > 0) " · " + stat.medianMs + " " + I18n.tr("мс") else ""
+                                val success = (100.0 * stat.successes / stat.count).roundToInt()
+                                Text(method, style = MaterialTheme.typography.labelLarge)
+                                Text(I18n.tr("Успешные ответы: ${stat.successes}/${stat.count}") + " · $success%",
+                                    style = MaterialTheme.typography.bodySmall)
+                                if (stat.medianMs != null) Text(I18n.tr("Медиана") + ": ${stat.medianMs} " + I18n.tr("мс") +
+                                    " · P90: " + (stat.p90Ms?.let { "$it " + I18n.tr("мс") } ?: "—"),
+                                    style = MaterialTheme.typography.bodySmall)
                                 val last = java.text.DateFormat.getDateTimeInstance(
                                     java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, I18n.locale
                                 ).format(java.util.Date(stat.lastAt))
-                                Text("$method: ${(stat.uptime * 100).roundToInt()}% · ${stat.n}$latency · $last",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(last, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            row.note?.takeIf { it.isNotBlank() && (row.ping ?: 0) < 0 }?.let { Text(I18n.tr(it), style = MaterialTheme.typography.bodySmall, color = Pal.Amber) }
                         }
                     }
+                    Text(I18n.tr("P90 — задержка, в которую уложились 90% успешных замеров. Нужно не менее 10 успешных замеров."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }, confirmButton = { TextButton({ model.clearComparison(); showComparison = false }) { Text(I18n.tr("Очистить")) } },
             dismissButton = { TextButton({ showComparison = false }) { Text(I18n.tr("Закрыть")) } })

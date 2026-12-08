@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V15 server comparison candidate
+
+The comparison dialog observes a separate lifecycle-scoped projection of selected IDs, existing repository snapshots and the chosen history window. Only up to four selected rows receive extended same-method summaries, with deduplicated reads per link and cancellation between rows. The one-minute refresh is local and exists only while subscribed. The stored Health schema, retention bounds and ranking algorithm are unchanged. Displayed seven-day history is limited to retained samples, not continuous uptime or plan-specific evidence.

@@ -38,6 +38,35 @@ class ServerCatalogProjectionTest {
         assertTrue(ui.favorites.single().methodStats.isEmpty())
     }
 
+    @Test fun historyComparisonRetainsOnlyCurrentSelectionAndReadsEachLinkOnce() {
+        val duplicate = Server("duplicate", "Duplicate", de.link, null)
+        val data = source.copy(servers = source.servers + duplicate)
+        val reads = mutableListOf<String>()
+        val snapshot = CatalogComparison.history(data, listOf("missing", de.id, duplicate.id, nl.id),
+            CatalogHistoryPeriod.WEEK, 123L, { link, period, time ->
+                reads += link
+                assertEquals(CatalogHistoryPeriod.WEEK, period)
+                assertEquals(123L, time)
+                emptyList()
+            })
+        assertEquals(listOf(de.id, duplicate.id, nl.id), snapshot.rows.map { it.id })
+        assertEquals(listOf(de.link, nl.link), reads)
+        assertEquals(90, snapshot.rows.first().ping)
+        assertEquals(listOf(de.id, nl.id), CatalogComparison.retain(listOf(de.id, "missing", de.id, nl.id), setOf(de.id, nl.id)))
+    }
+
+    @Test fun comparisonCancellationStopsBeforeAdditionalReads() {
+        var reads = 0
+        val error = runCatching {
+            CatalogComparison.history(source, listOf(de.id, nl.id), CatalogHistoryPeriod.DAY, 123L,
+                { _, _, _ -> reads++; emptyList() }, checkActive = {
+                    if (reads > 0) throw java.util.concurrent.CancellationException()
+                })
+        }.exceptionOrNull()
+        assertTrue(error is java.util.concurrent.CancellationException)
+        assertEquals(1, reads)
+    }
+
     @Test fun comparisonSelectionIsBoundedAndToggleable() {
         val ids = (1..5).fold(emptyList<String>()) { a, n -> CatalogComparison.toggle(a, n.toString()) }
         assertEquals(listOf("1", "2", "3", "4"), ids)

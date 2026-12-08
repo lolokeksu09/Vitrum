@@ -36,6 +36,7 @@ internal interface ServerCatalogRepository {
     fun internetNow(): Boolean
     fun initialFilters(): CatalogFilters
     fun stats(link: String): Stat?
+    fun comparisonStats(link: String, period: CatalogHistoryPeriod, now: Long): List<ComparisonMethodStat> = emptyList()
     fun setSort(sort: CatalogSort)
     fun refreshAll()
     fun refresh(id: String)
@@ -85,6 +86,8 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
     }.getOrDefault(false)
 
     override fun stats(link: String) = Health.catalogStats(link)
+    override fun comparisonStats(link: String, period: CatalogHistoryPeriod, now: Long) =
+        Health.comparisonStats(link, period, now)
 
     override fun setSort(sort: CatalogSort) = CatalogActions.setSort(sort)
 

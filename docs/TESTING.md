@@ -100,3 +100,7 @@ Two new JVM policy tests and expanded translation assertions cover header layout
 ### V12 Rust runtime qualification candidate
 
 Two host regression tests cover collection of unpolled confirmed exits before successful/failed spawn and independence of live handles. The APK verifier self-test covers malformed/truncated ELF headers, segment alignment and bounds, wrong architecture, duplicate native entries, missing libraries, fixture isolation and C rollback packaging. Require the exact-head Rust qualification, JVM and startup workflows plus physical ARM64 checks before release. No CI timing improvement or physical compatibility is inferred from source inspection.
+
+### V15 server comparison candidate
+
+Four regression cases cover day/week boundaries, future/invalid samples, method separation, P90 minimum count and failed samples, stale selection IDs, deduplicated reads and cancellation. Device acceptance: compare four servers, change the window, remove or refresh a selected server, use an auto plan, verify no additional network probes and check RU/EN and large-font dialog. No physical or performance claim before testing.

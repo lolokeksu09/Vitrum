@@ -5,6 +5,42 @@ import org.junit.Test
 
 class HealthTest {
     private val H = 3600_000L
+    @Test fun comparisonWindowsUseRetainedSameMethodHistoryAndExcludeFuture() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            Health.add("a", true, 10, now - 7 * 24 * H, HealthMethod.HEAD)
+            Health.add("a", true, 20, now - 24 * H, HealthMethod.HEAD)
+            Health.add("a", false, 0, now, HealthMethod.HEAD)
+            Health.add("a", true, 30, now, HealthMethod.GAME)
+            Health.add("a", true, 1, now + 1, HealthMethod.HEAD)
+            val day = Health.comparisonStats("a", CatalogHistoryPeriod.DAY, now)
+            val week = Health.comparisonStats("a", CatalogHistoryPeriod.WEEK, now)
+            assertEquals(2, day.first().count)
+            assertEquals(1, day.first().successes)
+            assertEquals(3, week.first().count)
+            assertEquals(2, week.first().successes)
+            assertEquals(HealthMethod.GAME, week.last().method)
+            assertEquals(now, week.first().lastAt)
+            assertEquals(2, Health.comparisonStats("a", CatalogHistoryPeriod.WEEK, now + 2).first().successes)
+        } finally { Health.clear() }
+    }
+
+    @Test fun comparisonP90NeedsTenSuccessesAndDoesNotIncludeFailures() {
+        val now = 2_000_000_000_000L
+        val samples = (1..10).map { Sample(now, true, it * 10, HealthMethod.HEAD) } +
+            listOf(Sample(now, false, -1, HealthMethod.HEAD), Sample(now, true, -1, HealthMethod.HEAD))
+        val row = CatalogComparison.summarize(samples, CatalogHistoryPeriod.DAY, now).single()
+        assertEquals(11, row.count)
+        assertEquals(10, row.successes)
+        assertEquals(60, row.medianMs)
+        assertEquals(90, row.p90Ms)
+        assertNull(CatalogComparison.summarize(samples.take(9), CatalogHistoryPeriod.DAY, now).single().p90Ms)
+        val failed = CatalogComparison.summarize(listOf(Sample(now, false, -1)), CatalogHistoryPeriod.DAY, now).single()
+        assertNull(failed.medianMs)
+        assertNull(failed.p90Ms)
+    }
+
     @Test fun rating() {
         Health.clear()
         val now = 1_000_000_000_000L

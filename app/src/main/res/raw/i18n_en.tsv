@@ -1444,3 +1444,9 @@ S	История будет очищена. Уже запущенные пров
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.{2}	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.{2}
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.
 S	Система (UID 0)	System (UID 0)
+S	24 часа	24 hours
+S	Сравнивайте одинаковые методы. Показаны только сохранённые замеры, а не непрерывное наблюдение.	Compare the same measurement methods. Only retained samples are shown, not continuous monitoring.
+S	Последняя задержка	Latest latency
+S	История авто-сервера может относиться к предыдущей конфигурации.	Auto-server history may belong to a previous configuration.
+S	Медиана	Median
+S	P90 — задержка, в которую уложились 90% успешных замеров. Нужно не менее 10 успешных замеров.	P90 is the latency within which 90% of successful measurements completed. At least 10 successful measurements are required.

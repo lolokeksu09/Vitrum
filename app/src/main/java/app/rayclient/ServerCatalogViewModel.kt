@@ -6,6 +6,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -165,8 +167,32 @@ internal class ServerCatalogViewModel(
     fun search(query: String) { filters.update { it.copy(query = query) } }
     fun selectCountry(country: String) { filters.update { it.copy(country = country) } }
     private val compared = MutableStateFlow<List<String>>(emptyList())
-    val comparison = compared.asStateFlow()
-    fun toggleComparison(id: String) { compared.update { CatalogComparison.toggle(it, id) } }
+    val comparison = combine(compared, state) { ids, ui ->
+        CatalogComparison.retain(ids, ui.comparisonRows.map { it.server.id }.toSet())
+    }.stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0), emptyList())
+    private val period = MutableStateFlow(CatalogHistoryPeriod.DAY)
+    val comparisonPeriod = period.asStateFlow()
+    fun setComparisonPeriod(value: CatalogHistoryPeriod) { period.value = value }
+    // Only the open comparison dialog subscribes; no idle polling or retained history cache.
+    private val historyClock = flow {
+        while (true) { emit(Unit); delay(60_000L) }
+    }
+    val comparisonHistory: StateFlow<CatalogHistorySnapshot?> =
+        combine(repository.snapshots, compared, period, historyClock) { source, ids, window, _ ->
+            Triple(source, ids, window)
+        }.mapLatest { (source, ids, window) ->
+            withContext(Dispatchers.Default) {
+                CatalogComparison.history(source, ids, window, System.currentTimeMillis(),
+                    repository::comparisonStats, checkActive = { ensureActive() })
+            }
+        }.stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0, 0), null)
+    fun toggleComparison(id: String) {
+        val current = repository.current().servers.map { it.id }.toSet()
+        compared.update { ids ->
+            val retained = CatalogComparison.retain(ids, current)
+            if (id in current) CatalogComparison.toggle(retained, id) else retained
+        }
+    }
     fun clearComparison() { compared.value = emptyList() }
     fun autoSummary(id: String) = repository.autoSummary(id)
     fun selectType(type: CatalogType) { filters.update { it.copy(type = type) } }
