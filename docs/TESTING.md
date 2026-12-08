@@ -78,3 +78,7 @@ CI does not prove:
 Use UNKNOWN where evidence is unavailable. Do not convert an untested scenario into a PASS.
 
 The full PR JVM suite requires both verified bundled geodata files and compares the bounded file index against the previous byte-array index. Local runs without fetched assets explicitly skip that parity test. Synthetic malformed-envelope, cache replacement and large sparse-file cases do not require downloaded assets.
+
+### V9 subscription integrity candidate
+
+Seven added regression cases cover cross-subscription duplicate selection, surviving ID priority, duplicate lease release, case-sensitive URL tokens, proposal ownership, malformed usage and overflow. Device acceptance: refresh overlapping subscriptions, change/decline a proposed address, delete a subscription while refresh is pending, verify old results do not replace the current catalog or dialog, and confirm backup compatibility. No network or physical acceptance claimed.

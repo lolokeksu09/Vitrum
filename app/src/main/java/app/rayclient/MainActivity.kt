@@ -347,10 +347,10 @@ class MainActivity : ComponentActivity() {
         }
         AppState.pendingMove?.let { (id, nu) ->
             val sub = AppState.subs.firstOrNull { it.id == id }
-            if (sub == null) AppState.pendingMove = null
+            if (sub == null) CatalogActions.dismissMove(id, nu)
             else RayDialogFrame(
                 title = I18n.tr("Подписка переехала"),
-                onDismiss = { AppState.pendingMove = null },
+                onDismiss = { CatalogActions.dismissMove(id, nu) },
                 content = {
                     Text(I18n.tr("Сервис сообщает новый адрес подписки «${sub.name}»:") ,
                         style = MaterialTheme.typography.bodyMedium)

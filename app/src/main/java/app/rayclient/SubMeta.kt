@@ -45,7 +45,18 @@ object SubMetaParser {
         return '.' in h && !h.all { it.isDigit() || it == '.' } && h != "localhost" && !h.endsWith(".localhost") && !h.endsWith(".local") && !h.endsWith(".internal") && !h.endsWith(".lan")
     }
 
-    fun sameUrl(a: String, b: String) = a.trim().trimEnd('/').equals(b.trim().trimEnd('/'), ignoreCase = true)
+    /** Host/scheme are case-insensitive, but subscription tokens in paths and queries are not.
+     * Keep the existing trailing-slash equivalence for paths only. */
+    fun sameUrl(a: String, b: String): Boolean {
+        val first = runCatching { URI(a.trim()) }.getOrNull() ?: return false
+        val second = runCatching { URI(b.trim()) }.getOrNull() ?: return false
+        if (first.host == null || second.host == null) return false
+        return first.scheme.equals(second.scheme, ignoreCase = true) &&
+            first.host.equals(second.host, ignoreCase = true) &&
+            first.port == second.port && first.rawUserInfo == second.rawUserInfo &&
+            first.rawPath.orEmpty().trimEnd('/') == second.rawPath.orEmpty().trimEnd('/') &&
+            first.rawQuery == second.rawQuery && first.rawFragment == second.rawFragment
+    }
 
     /**
      * get — чтение заголовка по имени (пусто, если его нет). Переезд подписки (new-url или new-domain) только предлагается пользователю,
@@ -65,5 +76,23 @@ object SubMetaParser {
         if (newUrl != null && sameUrl(newUrl, currentUrl)) newUrl = null
         val fallback = httpsUrl(get("fallback-url"))?.takeIf { !sameUrl(it, currentUrl) && publicHost(it) }
         return SubMeta(interval, refill, page, newUrl, fallback)
+    }
+}
+
+/** Panel counters are advisory. Negative or malformed values cannot become negative
+ * usage, and adding individually valid counters must not wrap a Long. */
+internal data class SubscriptionUsage(val used: Long, val total: Long, val expire: Long) {
+    companion object {
+        fun parse(header: String): SubscriptionUsage {
+            val values = header.split(';').mapNotNull { part ->
+                val pair = part.trim().split('=')
+                if (pair.size != 2) null else pair[0].trim() to
+                    (pair[1].trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
+            }.toMap()
+            val upload = values["upload"] ?: 0L
+            val download = values["download"] ?: 0L
+            val used = if (Long.MAX_VALUE - upload < download) Long.MAX_VALUE else upload + download
+            return SubscriptionUsage(used, values["total"] ?: 0L, values["expire"] ?: 0L)
+        }
     }
 }

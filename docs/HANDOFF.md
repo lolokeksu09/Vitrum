@@ -12,6 +12,10 @@ V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9
 
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
+### V9 subscription and catalog integrity candidate
+
+Preserve a surviving selected server ID even when another subscription imports the identical link. Guard transient move proposals and refresh messages against stale owners; recheck the accepted HTTPS URL, retain case-sensitive path/query tokens, make lease release idempotent and clamp advisory usage arithmetic. Seven new JVM regression cases authored; exact-head CI pending. No schema, encryption, VPN routing, release or backup migration.
+
 ## Public releases
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.
