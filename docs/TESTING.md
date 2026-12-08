@@ -78,3 +78,7 @@ CI does not prove:
 Use UNKNOWN where evidence is unavailable. Do not convert an untested scenario into a PASS.
 
 The full PR JVM suite requires both verified bundled geodata files and compares the bounded file index against the previous byte-array index. Local runs without fetched assets explicitly skip that parity test. Synthetic malformed-envelope, cache replacement and large sparse-file cases do not require downloaded assets.
+
+### V11 adaptive UI candidate
+
+Two new JVM policy tests and expanded translation assertions cover header layout thresholds, enlarged-text detail lines and bilingual status labels. Device acceptance: catalog and settings headers at 320/360/600dp, font scale 1.0/1.3/2.0, light/dark theme, long info/confirm dialogs, offline and busy notices, subscription expand/collapse, sorting, country selection, server actions and TalkBack reading order. JVM policy tests and startup smoke are not visual or accessibility certification.

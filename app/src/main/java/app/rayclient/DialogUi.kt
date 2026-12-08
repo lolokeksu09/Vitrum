@@ -1,5 +1,7 @@
 package app.rayclient
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -67,6 +69,7 @@ internal fun RayInfoDialog(
         content = {
             Text(
                 text = I18n.tr(message),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 style = MaterialTheme.typography.bodyMedium
             )
         },
@@ -109,6 +112,7 @@ internal fun RayConfirmDialog(
         content = {
             Text(
                 text = I18n.tr(message),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 style = MaterialTheme.typography.bodyMedium
             )
         },

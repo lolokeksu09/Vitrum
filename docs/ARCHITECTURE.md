@@ -80,3 +80,7 @@ For the current public release and repository state, use [HANDOFF.md](HANDOFF.md
 ### Isolated diagnostic/probe process ownership (R4 candidate)
 
 `IsolatedProbeProcess` is the shared lifecycle of temporary Xray processes used by ServerProbeEngine and detailed Diagnostics. Each run owns a unique private directory, config, log and handle; stop is attempted before directory cleanup even if measurement fails. No live VPN descriptor is passed. The socket wait is bounded and checks process liveness. TLS diagnostics close raw and wrapped sockets on failure. Existing individual diagnostic steps, direct checks, timeouts, probe scheduling and production runtime remain unchanged, except early exit for a dead diagnostic process and log capture before cleanup. Physical ARM64 verification and durable per-method statistics remain pending.
+
+### V11 adaptive UI candidate
+
+The shared header, notice and message-dialog primitives retain caller-owned callbacks. Header actions move below the title under compact/large-font conditions; only explicitly dynamic notices use polite live regions. Catalog controls expose semantic state and selected row supporting text uses its container foreground. No new state owner, schema or route.

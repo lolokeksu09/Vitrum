@@ -12,6 +12,10 @@ V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9
 
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
+### V11 adaptive UI candidate
+
+Shared screen headers place actions below text on compact widths or enlarged fonts. Informational and confirmation messages scroll within their dialogs. Catalog status changes use opt-in polite announcements, dropdown selections expose selected semantics, subscription groups announce expanded/collapsed state and row actions retain 48dp targets. Enlarged text removes detail truncation and selected rows use theme container foreground colors. JVM policy/translation checks authored; exact-head CI and device UI/TalkBack acceptance pending. No new screens, navigation or network behavior.
+
 ## Public releases
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.

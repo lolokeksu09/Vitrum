@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
@@ -57,12 +58,15 @@ internal fun MainActivity.ServersTab() {
             RayScreenHeader(I18n.tr("Серверы"), Modifier.padding(top = 16.dp)) {
                 IconButton(
                     { model.refreshAll() },
+                    modifier = Modifier.size(48.dp).then(if (ui.subBusy > 0) Modifier.semantics {
+                        contentDescription = I18n.tr("Обновление подписок…")
+                    } else Modifier),
                     enabled = ui.hasSubscriptions && internetAvailable && ui.subBusy == 0
                 ) {
                     if (ui.subBusy > 0) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(RayIcons.Refresh, I18n.tr("Обновить подписки"))
                 }
-                FilledIconButton({ model.requestAdd() }) { Icon(RayIcons.Plus, I18n.tr("Добавить")) }
+                FilledIconButton({ model.requestAdd() }, modifier = Modifier.size(48.dp)) { Icon(RayIcons.Plus, I18n.tr("Добавить")) }
             }
             OutlinedTextField(ui.filters.query, model::search, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true,
                 label = { Text(I18n.tr("Поиск по названию")) }, leadingIcon = { Icon(RayIcons.Search, null) },
@@ -71,11 +75,11 @@ internal fun MainActivity.ServersTab() {
             if (!internetAvailable) {
                 RayInlineNotice(
                     I18n.tr("Нет подключения к интернету. Сохранённый список доступен; обновление и замер появятся после восстановления сети."),
-                    Modifier.padding(top = 10.dp)
+                    Modifier.padding(top = 10.dp), announce = true
                 )
             }
             if (ui.subBusy > 0) {
-                RayInlineNotice(I18n.tr("Обновление подписок…"), Modifier.padding(top = 8.dp))
+                RayInlineNotice(I18n.tr("Обновление подписок…"), Modifier.padding(top = 8.dp), announce = true)
             }
             CatalogProbeNotice(model)
             if (ui.connected && !ui.routeBusy) {
@@ -87,7 +91,7 @@ internal fun MainActivity.ServersTab() {
             if (ui.routeBusy) {
                 RayInlineNotice(
                     I18n.tr("Дождитесь завершения переключения или подключения, прежде чем выбирать другой сервер."),
-                    Modifier.padding(top = 10.dp)
+                    Modifier.padding(top = 10.dp), announce = true
                 )
             }
             Segmented(listOf("Все", "Избранное").map(I18n::tr), if (ui.filters.favoritesOnly) 1 else 0,
@@ -121,12 +125,14 @@ internal fun MainActivity.ServersTab() {
                             DropdownMenuItem(
                                 text = { Text(I18n.tr("Все страны")) },
                                 onClick = { model.selectCountry(""); countryMenu = false },
+                                modifier = Modifier.semantics { selected = countryNow.isEmpty() },
                                 trailingIcon = if (countryNow.isEmpty()) ({ Icon(RayIcons.Check, null) }) else null
                             )
                             countries.forEach { (code, count) ->
                                 DropdownMenuItem(
                                     text = { Text(Countries.flag(code) + " " + Countries.title(code, I18n.locale) + " · " + count) },
                                     onClick = { model.selectCountry(code); countryMenu = false },
+                                    modifier = Modifier.semantics { selected = countryNow == code },
                                     trailingIcon = if (countryNow == code) ({ Icon(RayIcons.Check, null) }) else null
                                 )
                             }
@@ -155,6 +161,7 @@ internal fun MainActivity.ServersTab() {
                                     model.sort(CatalogSort.entries[index])
                                     sortMenu = false
                                 },
+                                modifier = Modifier.semantics { selected = sortIndex == index },
                                 trailingIcon = if (sortIndex == index) ({ Icon(RayIcons.Check, null) }) else null
                             )
                         }
@@ -226,7 +233,7 @@ internal fun MainActivity.ServersTab() {
                     Column(Modifier.padding(top = 16.dp, bottom = 4.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).heightIn(min = 56.dp).clickable(enabled = !CatalogGroupPolicy.filtered(ui.filters), role = Role.Button) { model.toggleGroup(sub.id, ui.filters) }
-                                .semantics { stateDescription = I18n.tr(if (expanded) "Свернуть" else "Подробнее") }
+                                .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
                                 .padding(start = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(RayIcons.Chevron, null, Modifier.size(16.dp).rotate(if (expanded) 90f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.width(10.dp))
@@ -243,7 +250,9 @@ internal fun MainActivity.ServersTab() {
                             }
                             }
                             Box {
-                                IconButton({ menu = true }) { Icon(RayIcons.More, I18n.tr("Меню подписки")) }
+                                IconButton({ menu = true }, modifier = Modifier.size(48.dp)) {
+                                    Icon(RayIcons.More, I18n.tr("Меню подписки") + ": " + sub.name)
+                                }
                                 DropdownMenu(menu, { menu = false }) {
                                     DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; model.refresh(sub.id) }, enabled = internetAvailable && ui.subBusy == 0)
                                     DropdownMenuItem({ Text(I18n.tr(if (sub.json) "Авто-серверы (JSON): выключить" else "Авто-серверы (JSON): включить")) }, { menu = false; model.setJson(sub.id, !sub.json) }, enabled = sub.json || internetAvailable)
@@ -383,7 +392,8 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
     val shape = MaterialTheme.shapes.medium
     val scheme = MaterialTheme.colorScheme
     val ping = row.ping
-    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val supportingColor = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
     Box(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
             .background(if (selected) scheme.secondaryContainer else Color.Transparent)
@@ -407,15 +417,16 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
             Column(Modifier.weight(1f)) {
                 Text(nm, style = MaterialTheme.typography.titleSmall,
                     color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    maxLines = if (largeText) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                    maxLines = UiValuePolicy.detailLines(fontScale, 2), overflow = TextOverflow.Ellipsis)
                 val desc = remember(s.link) { Links.serverDescription(s.link) }
-                if (desc != null) Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (desc != null) Text(desc, style = MaterialTheme.typography.labelSmall, color = supportingColor,
+                    maxLines = UiValuePolicy.detailLines(fontScale, 1), overflow = TextOverflow.Ellipsis)
                 if (showSubscription && !subscriptionName.isNullOrBlank()) Text(
                     I18n.tr("Подписка") + ": " + subscriptionName,
                     Modifier.padding(top = 2.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    color = supportingColor,
+                    maxLines = UiValuePolicy.detailLines(fontScale, 2),
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(protocols, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium,
@@ -423,28 +434,28 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                 if (row.sampleCount >= 3) {
                     Text(I18n.tr("${(row.uptime * 100).roundToInt()}% за сутки" +
                         (if (row.medianMs > 0 && ping == null) " · ${row.medianMs} мс" else "")),
-                        Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                        Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall, color = supportingColor)
                 }
                 val note = row.note
                 if ((ping ?: 0) < 0 && ping != -2 && !note.isNullOrBlank()) {
                     Text(I18n.tr(note), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelSmall,
-                        color = Pal.Red, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        color = scheme.error, maxLines = UiValuePolicy.detailLines(fontScale, 2), overflow = TextOverflow.Ellipsis)
                 }
                 if (ping != null) {
-                    val pingColor = if (ping == -2) scheme.onSurfaceVariant else if (ping < 0) Pal.Red else pingColor(ping)
+                    val pingColor = if (ping == -2 || selected) supportingColor else if (ping < 0) scheme.error else pingColor(ping)
                     Text(
                         I18n.tr(if (ping == -2) "Замер…" else if (ping < 0) "Нет ответа" else "Задержка · $ping мс"),
                         Modifier.padding(top = 4.dp),
                         color = pingColor,
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        maxLines = if (largeText) Int.MAX_VALUE else 1,
+                        maxLines = UiValuePolicy.detailLines(fontScale, 1),
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             if (fav) Icon(RayIcons.StarFilled, I18n.tr("Избранное"), Modifier.padding(start = 6.dp).size(16.dp), tint = Pal.Amber)
-            IconButton(onClick = { menu = true }) {
-                Icon(RayIcons.More, I18n.tr("Действия с сервером"))
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
+                Icon(RayIcons.More, I18n.tr("Действия с сервером") + ": " + s.name)
             }
         }
         DropdownMenu(menu, { menu = false }) {

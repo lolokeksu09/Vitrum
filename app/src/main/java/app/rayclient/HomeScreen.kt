@@ -105,7 +105,8 @@ internal fun MainActivity.PowerButton(
             Icon(RayIcons.Plug, contentDescription = null, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Text(I18n.tr(desc), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(I18n.tr(desc), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center)
     }
 }
 
@@ -113,7 +114,8 @@ internal fun MainActivity.PowerButton(
 @Composable
 private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, history: List<Long>) {
     Column(mod.padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = UiValuePolicy.detailLines(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1))
         Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
         Canvas(Modifier.fillMaxWidth().height(28.dp).padding(top = 6.dp)) {
             if (history.size < 2) return@Canvas
