@@ -5,15 +5,23 @@ internal object SmartGamingPolicy {
     const val SERIES_SIZE = 12
     private const val MAX_AGE_MS = 300_000L
 
-    fun eligible(row: GameRow): Boolean = row.sampleCount == SERIES_SIZE &&
+    /** History accepts only a full series of actually attempted HTTP requests. */
+    fun recordable(row: GameRow): Boolean = row.sampleCount == SERIES_SIZE &&
+        row.successCount in 0..SERIES_SIZE
+
+    fun eligible(row: GameRow): Boolean = recordable(row) &&
         row.successCount in 9..SERIES_SIZE && row.avg >= 0 &&
-        row.min >= 0 && row.max >= row.avg && row.jitter >= 0 && row.loss in 0..25
+        row.min in 0..row.avg && row.max >= row.avg && row.jitter >= 0 && row.loss in 0..25
 
-    fun score(row: GameRow): Double =
-        row.avg + 2.0 * row.jitter + 8.0 * row.loss + 0.25 * (row.max - row.avg)
+    fun score(row: GameRow): Double = row.score
 
-    fun choose(rows: List<GameRow>): GameRow? = rows.filter(::eligible).minWithOrNull(
-        compareBy<GameRow>(::score).thenBy { it.loss }.thenBy { it.avg }.thenBy { it.id })
+    private val ranking = compareByDescending<GameRow> { eligible(it) }
+        .thenByDescending { it.avg >= 0 }.thenByDescending { recordable(it) }
+        .thenBy(::score).thenBy { it.loss }.thenBy { it.avg }.thenBy { it.id }
+
+    fun order(rows: Collection<GameRow>): List<GameRow> = rows.sortedWith(ranking)
+
+    fun choose(rows: List<GameRow>): GameRow? = rows.filter(::eligible).minWithOrNull(ranking)
 
     /** Exclusive expiry, matching the inclusive age check below. */
     fun expiresAt(startedAt: Long): Long = startedAt + MAX_AGE_MS + 1L

@@ -65,8 +65,8 @@ object Demo {
             "journal" -> AppState.showJournal = true
             "game-results" -> {
                 AppState.gameResults = listOf(
-                    GameRow("demo-1", "Нидерланды · Амстердам", 48, 41, 60, 4, 0, 50, ""),
-                    GameRow("demo-0", "Германия · Франкфурт", 63, 56, 79, 6, 0, 68, "")
+                    GameRow("demo-1", "Нидерланды · Амстердам", 48, 41, 60, 4, 0, 50, "", 12, 12),
+                    GameRow("demo-0", "Германия · Франкфурт", 63, 56, 79, 6, 0, 68, "", 12, 12)
                 )
                 AppState.showGame = true
             }

@@ -1364,6 +1364,7 @@ S	Оценка HTTP-проверок, не гарантия качества VPN
 
 S	Рекомендован для текущей HTTP-цели	Recommended for the current HTTP target
 S	Успешные ответы: {0}/{1}	Successful responses: {0}/{1}
+S	Выполнено замеров: {0}/{1}	Measurements completed: {0}/{1}
 S	Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут.	HTTP assessment, not game UDP ping. Recommendation valid for up to five minutes.
 S	Рекомендация устарела, повторите тест	Recommendation expired; run the test again
 

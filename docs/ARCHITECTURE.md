@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V14 Smart Gaming candidate
+
+The explicit series runner distinguishes failed setup from measured failures and ends an incomplete series on failed recovery. Only actual complete series enter GAME history. The same score and ordering are shared by the recommendation and displayed catalog; incomplete observations remain visible but not eligible. The active VPN live game sampler is unchanged.

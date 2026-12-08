@@ -100,3 +100,7 @@ Two new JVM policy tests and expanded translation assertions cover header layout
 ### V12 Rust runtime qualification candidate
 
 Two host regression tests cover collection of unpolled confirmed exits before successful/failed spawn and independence of live handles. The APK verifier self-test covers malformed/truncated ELF headers, segment alignment and bounds, wrong architecture, duplicate native entries, missing libraries, fixture isolation and C rollback packaging. Require the exact-head Rust qualification, JVM and startup workflows plus physical ARM64 checks before release. No CI timing improvement or physical compatibility is inferred from source inspection.
+
+### V14 Smart Gaming candidate
+
+Five new JVM regression cases cover failed setup, failed recovery without invented attempts, measured recovery, ranking parity and complete-series history eligibility. Physical acceptance: test a reachable target, unreachable target, interrupted tunnel, cancellation, and compare rows and recommendation; HTTP measurements are not UDP game packet loss. CI pending.
