@@ -73,6 +73,31 @@ class HomeMvvmPolicyTest {
         assertFalse(gate.begin(source(selected = null)))
     }
 
+    @Test fun measuredPermissionRetainsExactRequestUntilConsumed() {
+        val gate = VpnPermissionGate()
+        val measured = QuickStart("s", 1, server.link,
+            evidence = SmartConnectEvidence("https://example.com", 100))
+        assertTrue(gate.begin(source(), measured))
+        assertFalse(gate.finish(true, source()) { request ->
+            assertSame(measured, request)
+            false
+        })
+        assertFalse(gate.finish(true, source()) { true })
+        assertTrue(gate.begin(source(), measured))
+        assertTrue(gate.finish(true, source()) { request -> request === measured })
+        assertFalse(gate.begin(source(), measured.copy(token = 2)))
+    }
+
+    @Test fun measuredPermissionDoesNotBypassEvidenceValidation() {
+        val gate = VpnPermissionGate()
+        val measured = QuickStart("s", 1, server.link,
+            evidence = SmartConnectEvidence("https://example.com", 100))
+        assertTrue(gate.begin(source(), measured))
+        assertFalse(gate.finish(true, source()))
+        assertTrue(gate.begin(source(), measured))
+        assertFalse(gate.finish(false, source()) { error("denied callback must not validate") })
+    }
+
     @Test fun clockAndTrafficChangesDoNotChangeChromeProjection() {
         val proof = EvidenceSnapshot(ProbeOutcome.REACHABLE, 20, 2000, "s", 1000, 1)
         val ui = HomeUiState(source(active, proof = proof), 3000, false)

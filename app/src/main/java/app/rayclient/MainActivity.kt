@@ -125,8 +125,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestVpnStart() {
-        if (locked || AppState.frozen || Demo.active || !homeViewModel.beginVpnPermission()) return
+    private fun requestVpnStart(request: QuickStart? = null) {
+        if (locked || AppState.frozen || Demo.active || !homeViewModel.beginVpnPermission(request)) return
         try {
             val intent = VpnService.prepare(this)
             if (intent != null) vpnPermission.launch(intent)
@@ -251,8 +251,8 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(quickRequest) {
             val request = quickRequest ?: return@LaunchedEffect
             if (homeViewModel.takeQuickConnect(request)) {
-                // A stale probe must never toggle (and stop) a newer active VPN.
-                requestVpnStart()
+                // Preserve measured plan, endpoint and freshness through Android permission.
+                requestVpnStart(request)
             }
         }
         LaunchedEffect(AppState.pendingConnect) {

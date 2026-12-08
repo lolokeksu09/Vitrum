@@ -37,6 +37,22 @@ class SmartConnectPolicyTest {
         assertTrue(SmartConnectPolicy.evaluate("one", 80, samples(1, true), now)!!.availability < 0.8)
     }
 
+    @Test fun autoPlanHistoryDoesNotCertifyReplacedRoute() {
+        val badOldPlan = SmartConnectPolicy.evaluate("auto", 80, samples(100, false), now, autoPlan = true)!!
+        val goodOldPlan = SmartConnectPolicy.evaluate("auto", 80, samples(100, true), now, autoPlan = true)!!
+        assertEquals(badOldPlan, goodOldPlan)
+        assertEquals(1, goodOldPlan.historyCount)
+        assertEquals(0.6, goodOldPlan.availability, 0.00001)
+    }
+
+    @Test fun evidenceExpiresOnMonotonicClockAndEndpointChange() {
+        val evidence = SmartConnectEvidence("https://example.com", 100L)
+        assertTrue(evidence.matches("https://example.com", 300_100L))
+        assertFalse(evidence.matches("https://example.com", 300_101L))
+        assertFalse(evidence.matches("https://example.com", 99L))
+        assertFalse(evidence.matches("https://example.org", 100L))
+    }
+
     @Test fun tiesAreDeterministic() {
         val a = SmartConnectPolicy.evaluate("a", 80, emptyList(), now)!!
         val b = a.copy(serverId = "b")
@@ -47,10 +63,14 @@ class SmartConnectPolicyTest {
         val server = Server("s", "Synthetic", "vitrum-auto://sub/one", "sub")
         val plan = AutoPlan("Synthetic", emptyList<JSONObject>(), emptyList<JSONObject>(), null)
         val decision = SmartConnectPolicy.evaluate("s", 50, emptyList(), now)!!
-        val result = SmartConnectResult(decision, ServerProbeEngine.Target(server, plan), 1)
-        assertTrue(result.matches(server, plan, 1))
-        assertFalse(result.matches(server, AutoPlan(plan.name, plan.outbounds, plan.balancers, plan.burst), 1))
-        assertFalse(result.matches(server, plan, 2))
-        assertFalse(result.matches(server.copy(link = "other"), plan, 1))
+        val result = SmartConnectResult(decision, ServerProbeEngine.Target(server, plan), 1,
+            SmartConnectEvidence("https://example.com", 100L))
+        val url = "https://example.com"
+        assertTrue(result.matches(server, plan, 1, url, 100L))
+        assertFalse(result.matches(server, AutoPlan(plan.name, plan.outbounds, plan.balancers, plan.burst), 1, url, 100L))
+        assertFalse(result.matches(server, plan, 2, url, 100L))
+        assertFalse(result.matches(server.copy(link = "other"), plan, 1, url, 100L))
+        assertFalse(result.matches(server, plan, 1, "https://example.org", 100L))
+        assertFalse(result.matches(server, plan, 1, url, 300_101L))
     }
 }

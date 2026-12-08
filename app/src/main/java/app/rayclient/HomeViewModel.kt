@@ -103,9 +103,10 @@ internal class HomeViewModel(
     private val pending = MutableStateFlow<QuickStart?>(null)
     val pendingConnect = pending.asStateFlow()
     private val permissionGate = VpnPermissionGate()
-    fun beginVpnPermission(): Boolean = permissionGate.begin(repository.current())
+    fun beginVpnPermission(request: QuickStart? = null): Boolean =
+        (request == null || repository.canStart(request)) && permissionGate.begin(repository.current(), request)
     fun finishVpnPermission(granted: Boolean): Boolean =
-        permissionGate.finish(granted, repository.current())
+        permissionGate.finish(granted, repository.current(), repository::canStart)
     private var quickJob: Job? = null
     private var ipJob: Job? = null
 

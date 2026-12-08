@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V13 Smart Connect evidence candidate
+
+Freshness is measured per successful probe on elapsedRealtime, not batch completion. The existing five-minute window is reused. Smart Connect uses neutral prior plus the fresh success for JSON auto plans, whose stored link history lacks plan identity. The measured URL and context remain in memory and survive the permission gate; ordinary manual permission remains unchanged. No new network calls or persistent schema changes.

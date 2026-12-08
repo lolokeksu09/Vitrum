@@ -100,3 +100,7 @@ Two new JVM policy tests and expanded translation assertions cover header layout
 ### V12 Rust runtime qualification candidate
 
 Two host regression tests cover collection of unpolled confirmed exits before successful/failed spawn and independence of live handles. The APK verifier self-test covers malformed/truncated ELF headers, segment alignment and bounds, wrong architecture, duplicate native entries, missing libraries, fixture isolation and C rollback packaging. Require the exact-head Rust qualification, JVM and startup workflows plus physical ARM64 checks before release. No CI timing improvement or physical compatibility is inferred from source inspection.
+
+### V13 Smart Connect evidence candidate
+
+Four additional regression cases exercise changed endpoint, exact monotonic expiry, auto-plan history isolation and permission callback ownership; existing plan identity test extended. Device acceptance: large catalog, changed probe endpoint, JSON plan refresh and strategy change during measurement or permission, denied/repeated permission, manual connection. No claim of atomic service-level start or network performance improvement.
