@@ -78,3 +78,7 @@ CI does not prove:
 Use UNKNOWN where evidence is unavailable. Do not convert an untested scenario into a PASS.
 
 The full PR JVM suite requires both verified bundled geodata files and compares the bounded file index against the previous byte-array index. Local runs without fetched assets explicitly skip that parity test. Synthetic malformed-envelope, cache replacement and large sparse-file cases do not require downloaded assets.
+
+### V10 catalog performance candidate
+
+Eight new tests cover cache reuse, expiry at the exact daily boundary, mutation, clock reversal, restore, eviction, rating parity, metadata counts and cancellation. Compare catalog filtering with representative large synthetic catalogs and physical-device profiling before claiming a measured speed or allocation improvement.

@@ -35,16 +35,23 @@ object Health {
     private val map = LinkedHashMap<String, ArrayDeque<Sample>>()
     private var total = 0
 
+    /** Derived catalog summaries only, keyed by the existing non-credential history hash.
+     * Bounded by the history buckets; invalidated on writes, eviction and restore. */
+    private data class CachedSummary(val computedAt: Long, val validThrough: Long, val value: Stat?)
+    private val catalogCache = HashMap<String, CachedSummary>()
+
     /** Evict expired buckets periodically, then oldest recorded samples if the cap is reached. */
     private var lastPrune = Long.MIN_VALUE
     private fun prune(now: Long, force: Boolean = false) {
         if (force || lastPrune == Long.MIN_VALUE || now < lastPrune || now - lastPrune >= DAY_MS) {
             val it = map.entries.iterator()
             while (it.hasNext()) {
-                val q = it.next().value
+                val entry = it.next()
+                val q = entry.value
                 val before = q.size
                 q.removeAll { sample -> sample.t < now - KEEP_MS }
                 total -= before - q.size
+                if (before != q.size) catalogCache.remove(entry.key)
                 if (q.isEmpty()) it.remove()
             }
             lastPrune = now
@@ -53,10 +60,12 @@ object Health {
             val oldest = map.minByOrNull { (_, q) -> q.maxOf { it.t } } ?: break
             total -= oldest.value.size
             map.remove(oldest.key)
+            catalogCache.remove(oldest.key)
         }
         while (total > TOTAL_LIMIT) {
             val oldest = map.minByOrNull { (_, q) -> q.first().t } ?: break
             oldest.value.removeFirst()
+            catalogCache.remove(oldest.key)
             total--
             if (oldest.value.isEmpty()) map.remove(oldest.key)
         }
@@ -75,7 +84,9 @@ object Health {
 
     @Synchronized fun add(link: String, ok: Boolean, ms: Int, now: Long = System.currentTimeMillis(),
         method: HealthMethod = HealthMethod.UNKNOWN) {
-        val q = map.getOrPut(k(link)) { ArrayDeque() }
+        val key = k(link)
+        catalogCache.remove(key)
+        val q = map.getOrPut(key) { ArrayDeque() }
         q.addLast(Sample(now, ok, if (ok) ms else -1, method))
         total++
         while (q.size > MAX) { q.removeFirst(); total-- }
@@ -86,17 +97,30 @@ object Health {
 
     /** Статистика за последние сутки или null, если замеров за сутки нет. */
     @Synchronized fun stats(link: String, now: Long = System.currentTimeMillis()): Stat? =
-        summarize(link, now, false)
+        map[k(link)]?.let { summarize(it, now, false) }
 
-    @Synchronized fun catalogStats(link: String, now: Long = System.currentTimeMillis()): Stat? =
-        summarize(link, now, true)
+    @Synchronized fun catalogStats(link: String, now: Long = System.currentTimeMillis()): Stat? {
+        val key = k(link)
+        val samples = map[key] ?: return null
+        catalogCache[key]?.let { cached ->
+            if (now >= cached.computedAt && now <= cached.validThrough) return cached.value
+        }
+        // The existing 24-hour window includes the exact boundary. Recompute on
+        // the first millisecond after the oldest included observation expires.
+        val oldest = samples.asSequence().filter { now - it.t <= DAY_MS }.minOfOrNull { it.t }
+        val through = oldest?.let { if (it > Long.MAX_VALUE - DAY_MS) Long.MAX_VALUE else it + DAY_MS }
+            ?: Long.MAX_VALUE
+        val value = summarize(samples, now, true)
+        catalogCache[key] = CachedSummary(now, through, value)
+        return value
+    }
 
     @Synchronized internal fun smartSamples(link: String, now: Long): List<Sample> =
         map[k(link)]?.filter { it.t in (now - DAY_MS)..now && SmartConnectPolicy.comparable(it.method) }
             ?: emptyList()
 
-    private fun summarize(link: String, now: Long, includeMethods: Boolean): Stat? {
-        val day = (map[k(link)] ?: return null).filter { now - it.t <= DAY_MS }
+    private fun summarize(samples: Collection<Sample>, now: Long, includeMethods: Boolean): Stat? {
+        val day = samples.filter { now - it.t <= DAY_MS }
         if (day.isEmpty()) return null
         fun median(rows: List<Sample>): Int = if (rows.isEmpty()) 0 else rows.map { it.ms }.sorted()[rows.size / 2]
         val oks = day.filter { it.ok }
@@ -143,7 +167,9 @@ object Health {
 
     @Synchronized fun count(): Int = total
 
-    @Synchronized fun clear() { map.clear(); total = 0; lastPrune = Long.MIN_VALUE; onChange?.invoke() }
+    @Synchronized fun clear() {
+        map.clear(); catalogCache.clear(); total = 0; lastPrune = Long.MIN_VALUE; onChange?.invoke()
+    }
 
     @Synchronized fun toJson(): String {
         val o = JSONObject()
@@ -176,6 +202,7 @@ object Health {
         }
         map.clear()
         map.putAll(loaded)
+        catalogCache.clear()
         total = map.values.sumOf { it.size }
         lastPrune = Long.MIN_VALUE
         prune(now ?: newest.takeIf { it != Long.MIN_VALUE } ?: System.currentTimeMillis(), true)

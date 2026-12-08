@@ -12,6 +12,10 @@ V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9
 
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
+### V10 catalog performance candidate
+
+Cache only derived catalog health summaries by the existing hashed history key, with exact daily-window expiration, backward-clock handling and invalidation on writes, eviction, clear and restore. The cache is bounded by the existing history buckets; it persists nothing. Catalog projection computes country and subscription counts in one cancellable pass. Eight focused regression cases authored; exact-head CI and device profiling pending. No measured latency or memory reduction claimed.
+
 ## Public releases
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.
