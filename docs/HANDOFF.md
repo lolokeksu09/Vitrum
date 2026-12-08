@@ -12,6 +12,10 @@ V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9
 
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
 
+### V8 VPN terminal lifecycle candidate
+
+Terminal Xray errors and unrecoverable server switches invalidate the failed generation before shared runtime cleanup, cancel sibling monitor threads without interrupting the cleanup caller, clear transient observations and remove temporary runtime configuration. Fail-closed cleanup retains the Android TUN. Startup log initialization is inside the existing failure boundary; a stale log is not used if initialization failed. Four session-gate regression cases authored; exact-head CI and physical acceptance pending. Routing, DNS, thresholds, signing and published APKs unchanged.
+
 ## Public releases
 
 - [2.1.13 release record](releases/v2.1.13.md) includes the APK digest, signing evidence and device checks.

@@ -67,6 +67,8 @@ Excluded applications, Android Private DNS, application-level DoH, user routing 
 - Xray version declaration: `app/src/main/java/app/rayclient/Brand.kt` and `tools/FETCH_BINARIES.sh`.
 - Build entry points: `tools/SETUP_ENV.sh`, `tools/FETCH_BINARIES.sh`, `tools/build.sh` and `tools/build-lite-arm32.sh`.
 
+Terminal VPN failure now retires the owning session generation under its existing lock before shared runtime cleanup. The blocked state retains TUN ownership but not the Xray process, network callback, connection reader or monitoring workers. Worker cancellation does not interrupt the cleanup caller. Start and stop retain their existing command admission and network semantics.
+
 For the current public release and repository state, use [HANDOFF.md](HANDOFF.md) and [release notes](releases/README.md).
 
 ### State persistence and bounded geodata index

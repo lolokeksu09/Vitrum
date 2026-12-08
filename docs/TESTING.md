@@ -1,5 +1,7 @@
 # Testing and verification
 
+V8 candidate: `VpnSessionGateTest` adds terminal generation retirement, failed-cleanup invalidation, worker-initiated cancellation, and rejection of obsolete retirement. On ARM64, verify initial launch failure with/without effective Kill Switch, failed server switch and restoration, retained TUN in blocked state, explicit STOP/START, and that no stale monitor or notification survives. JVM gates do not establish physical traffic behavior.
+
 This document separates automated checks from claims that require a real Android device. CI results apply only to the commit and environment shown by the corresponding workflow run.
 
 ## Pull Request checks
