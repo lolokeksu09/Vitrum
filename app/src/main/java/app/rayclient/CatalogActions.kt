@@ -16,6 +16,11 @@ internal object CatalogActions {
         }
     }
 
+    /** Dismiss only the proposal displayed by this UI callback. */
+    fun dismissMove(id: String, url: String) = synchronized(AppState) {
+        AppState.pendingMove = SubscriptionMovePolicy.clearMatching(AppState.pendingMove, id, url)
+    }
+
     fun declineMove(id: String, url: String) = submit {
         synchronized(AppState) {
             if (AppState.pendingMove == (id to url)) AppState.declineMove(id, url)

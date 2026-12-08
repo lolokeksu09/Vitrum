@@ -15,4 +15,18 @@ class AccessibilityPolicyTest {
         assertTrue(SettingsSearch.matches("  отчет   темная ", "Тёмная тема", "Отчёт"))
         assertFalse(SettingsSearch.matches("отчет сервер", "Тёмная тема", "Отчёт"))
     }
+
+    @Test fun headerActionsStackOnCompactWidthOrLargeFont() {
+        assertTrue(UiValuePolicy.stackHeaderActions(320f, 1f))
+        assertTrue(UiValuePolicy.stackHeaderActions(600f, 1.3f))
+        assertFalse(UiValuePolicy.stackHeaderActions(360f, 1f))
+        assertFalse(UiValuePolicy.stackHeaderActions(600f, 1.29f))
+    }
+
+    @Test fun enlargedTextRemovesDetailLineLimit() {
+        assertEquals(1, UiValuePolicy.detailLines(1f, 1))
+        assertEquals(2, UiValuePolicy.detailLines(1.29f, 2))
+        assertEquals(Int.MAX_VALUE, UiValuePolicy.detailLines(1.3f, 1))
+        assertEquals(Int.MAX_VALUE, UiValuePolicy.detailLines(2f, 2))
+    }
 }

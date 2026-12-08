@@ -9,8 +9,11 @@ internal data class AutoCatalogSnapshot(
 ) {
     fun withCatalog(nextServers: List<Server>, nextSubs: List<Sub> = subs, preferredLink: String? = null): AutoCatalogSnapshot {
         val ids = nextServers.mapTo(HashSet()) { it.id }
-        val selection = preferredLink?.let { link -> nextServers.firstOrNull { it.link == link }?.id }
-            ?: selectedId?.takeIf { it in ids } ?: nextServers.firstOrNull()?.id
+        // A surviving selected identity always wins, even if another subscription
+        // contains the same link. A link match is only a replacement fallback.
+        val selection = selectedId?.takeIf { it in ids }
+            ?: preferredLink?.let { link -> nextServers.firstOrNull { it.link == link }?.id }
+            ?: nextServers.firstOrNull()?.id
         return AutoCatalogSnapshot(nextServers, nextSubs, selection,
             networkPolicy.removeMissingServers { it in ids })
     }
@@ -18,8 +21,11 @@ internal data class AutoCatalogSnapshot(
     fun refreshOrdinary(subId: String, fresh: List<Server>, updatedSub: Sub): AutoCatalogSnapshot {
         require(updatedSub.id == subId && fresh.all { it.subId == subId && !it.isAuto })
         val retained = servers.filterNot { it.subId == subId && !it.isAuto }
-        val oldLink = servers.firstOrNull { it.id == selectedId }?.link
-        val preferred = fresh.firstOrNull { it.link == oldLink }?.id ?: selectedId
+        val selected = servers.firstOrNull { it.id == selectedId }
+        val replacement = selected?.takeIf { it.subId == subId && !it.isAuto }
+            ?.let { old -> fresh.firstOrNull { it.link == old.link }?.id }
+        val preferred = selectedId?.takeIf { id -> (retained + fresh).any { it.id == id } }
+            ?: replacement
         return copy(selectedId = preferred).withCatalog(retained + fresh,
             subs.map { if (it.id == subId) updatedSub else it })
     }

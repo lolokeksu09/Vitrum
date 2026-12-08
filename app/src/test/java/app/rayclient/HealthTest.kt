@@ -141,4 +141,91 @@ class HealthTest {
             assertEquals(80, Health.stats(link, now)!!.medianMs)
         } finally { Health.clear() }
     }
+
+    @Test fun catalogSummaryReusesUnchangedBucketUntilExactExpiry() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            Health.add("a", true, 80, now - 24 * H, HealthMethod.HEAD)
+            Health.add("a", false, 0, now, HealthMethod.GAME)
+            val first = Health.catalogStats("a", now)!!
+            assertEquals(2, first.n)
+            assertSame(first, Health.catalogStats("a", now))
+            Health.add("b", true, 50, now)
+            assertSame(first, Health.catalogStats("a", now))
+            val expired = Health.catalogStats("a", now + 1)!!
+            assertEquals(1, expired.n)
+            assertEquals(0.0, expired.uptime, 0.0)
+            assertSame(expired, Health.catalogStats("a", now + 100))
+        } finally { Health.clear() }
+    }
+
+    @Test fun catalogSummaryInvalidatesOnBucketWriteAndClear() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            Health.add("a", true, 80, now)
+            val first = Health.catalogStats("a", now)!!
+            Health.add("a", false, 0, now)
+            val next = Health.catalogStats("a", now)!!
+            assertNotSame(first, next)
+            assertEquals(2, next.n)
+            assertEquals(0.5, next.uptime, 0.0)
+            Health.clear()
+            assertNull(Health.catalogStats("a", now))
+        } finally { Health.clear() }
+    }
+
+    @Test fun catalogSummaryRecomputesWhenClockMovesBackwards() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            Health.add("a", true, 100, now - 24 * H)
+            assertNull(Health.catalogStats("a", now + 1))
+            assertEquals(1, Health.catalogStats("a", now)!!.n)
+        } finally { Health.clear() }
+    }
+
+    @Test fun catalogSummaryDoesNotSurviveHistoryRestore() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            Health.add("a", true, 100, now)
+            val saved = Health.toJson()
+            Health.add("a", false, 0, now)
+            assertEquals(2, Health.catalogStats("a", now)!!.n)
+            Health.fromJson(saved, now)
+            assertEquals(1, Health.catalogStats("a", now)!!.n)
+        } finally { Health.clear() }
+    }
+
+    @Test fun catalogSummaryDoesNotSurviveHistoryEviction() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            Health.add("old", true, 100, now - 24 * H)
+            assertNotNull(Health.catalogStats("old", now))
+            repeat(Health.SERVER_LIMIT) { Health.add("new-$it", true, 80, now + it) }
+            assertNull(Health.catalogStats("old", now))
+        } finally { Health.clear() }
+    }
+
+    @Test fun cachedCatalogStatsMatchesUncachedRatingAcrossRepeatedReads() {
+        Health.clear()
+        val now = 2_000_000_000_000L
+        try {
+            repeat(50) { i -> Health.add("a", i % 3 != 0, 40 + i, now - i * H / 2,
+                HealthMethod.entries[i % HealthMethod.entries.size]) }
+            for (time in listOf(now, now + H, now + 2 * H, now - H, now + 25 * H)) {
+                val expected = Health.stats("a", time)
+                repeat(3) {
+                    val actual = Health.catalogStats("a", time)
+                    assertEquals(expected?.n, actual?.n)
+                    assertEquals(expected?.medianMs, actual?.medianMs)
+                    assertEquals(expected?.dots, actual?.dots)
+                    assertEquals(Health.rank("a", null, time), Health.rankFromStats(actual, null), 1e-12)
+                }
+            }
+        } finally { Health.clear() }
+    }
 }

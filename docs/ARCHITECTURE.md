@@ -67,6 +67,8 @@ Excluded applications, Android Private DNS, application-level DoH, user routing 
 - Xray version declaration: `app/src/main/java/app/rayclient/Brand.kt` and `tools/FETCH_BINARIES.sh`.
 - Build entry points: `tools/SETUP_ENV.sh`, `tools/FETCH_BINARIES.sh`, `tools/build.sh` and `tools/build-lite-arm32.sh`.
 
+Terminal VPN failure now retires the owning session generation under its existing lock before shared runtime cleanup. The blocked state retains TUN ownership but not the Xray process, network callback, connection reader or monitoring workers. Worker cancellation does not interrupt the cleanup caller. Start and stop retain their existing command admission and network semantics.
+
 For the current public release and repository state, use [HANDOFF.md](HANDOFF.md) and [release notes](releases/README.md).
 
 ### State persistence and bounded geodata index
@@ -80,3 +82,23 @@ For the current public release and repository state, use [HANDOFF.md](HANDOFF.md
 ### Isolated diagnostic/probe process ownership (R4 candidate)
 
 `IsolatedProbeProcess` is the shared lifecycle of temporary Xray processes used by ServerProbeEngine and detailed Diagnostics. Each run owns a unique private directory, config, log and handle; stop is attempted before directory cleanup even if measurement fails. No live VPN descriptor is passed. The socket wait is bounded and checks process liveness. TLS diagnostics close raw and wrapped sockets on failure. Existing individual diagnostic steps, direct checks, timeouts, probe scheduling and production runtime remain unchanged, except early exit for a dead diagnostic process and log capture before cleanup. Physical ARM64 verification and durable per-method statistics remain pending.
+
+### V7 first-run ownership candidate
+
+`OnboardingRepository` adapts existing catalog and settings state to credential-free UI inputs. `OnboardingViewModel` owns explicit pre-connect diagnostics, rejects stale results when the selected server changes, and cancels on leaving the check page. The Activity retains platform permissions, clipboard and QR launchers; page position is saveable presentation state. The existing `ConnWizard` network checks, persistence keys, package identity and VPN start permission gate remain in place. This is not a migration of all AppState consumers.
+
+### V9 subscription integrity candidate
+
+Subscription refresh retains surviving catalog selection identity before matching links. Transient move confirmations are scoped to subscription and displayed URL; refresh errors and fallback admission are checked under the existing AppState monitor. Usage counters are nonnegative and saturating. Catalog persistence and encrypted schema remain unchanged.
+
+### V10 catalog performance candidate
+
+Health retains bounded derived catalog summaries only for existing history buckets. Writes and evictions invalidate affected hashes; clear/restore invalidate all. The original daily window and ranking rules are unchanged. Catalog projection combines country and subscription metadata in a cancellable scan. No persistent cache or schema migration.
+
+### V11 adaptive UI candidate
+
+The shared header, notice and message-dialog primitives retain caller-owned callbacks. Header actions move below the title under compact/large-font conditions; only explicitly dynamic notices use polite live regions. Catalog controls expose semantic state and selected row supporting text uses its container foreground. No new state owner, schema or route.
+
+### V12 Rust runtime qualification candidate
+
+The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.

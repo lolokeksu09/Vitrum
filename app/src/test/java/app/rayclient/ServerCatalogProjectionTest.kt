@@ -147,4 +147,26 @@ class ServerCatalogProjectionTest {
         assertEquals(2, emptyCatalog.groups.size)
         assertFalse(emptyCatalog.filteredEmpty)
     }
+
+    @Test fun metadataPassPreservesCountryAndAutoCountsWhileFiltering() {
+        val auto = Server("auto", "🇩🇪 Auto", "vitrum-auto://sub/auto", "sub")
+        val data = source.copy(servers = source.servers + auto)
+        val ui = project(data, CatalogFilters(country = "DE", type = CatalogType.AUTO))
+        assertEquals(listOf("DE" to 2, "NL" to 1), ui.countries)
+        assertEquals(3, ui.subscriptionCounts["sub"])
+        assertEquals(1, ui.groups.single().autoCount)
+        assertEquals(listOf(auto.id), ui.groups.single().rows.map { it.server.id })
+        assertEquals(4, ui.comparisonRows.size)
+    }
+
+    @Test fun cancellationCanStopMetadataScanBeforeAnyHistoryLookup() {
+        var checks = 0
+        var reads = 0
+        val error = runCatching {
+            CatalogProjection.build(source, CatalogFilters(), true, { reads++; null },
+                checkActive = { if (++checks == 2) throw java.util.concurrent.CancellationException() })
+        }.exceptionOrNull()
+        assertTrue(error is java.util.concurrent.CancellationException)
+        assertEquals(0, reads)
+    }
 }

@@ -177,18 +177,19 @@ class RayVpnService : VpnService() {
         if (AppState.ruGeo && Regex("""(geoip|geosite)\.dat""").containsMatchIn(raw)) { AppState.ruGeo = false; AppState.save(); text += ". Скачанная база IP отключена, подключитесь снова" }
         if (AppState.killSwitchEffective() && pfd != null) {
             // Kill switch: Xray остановлен, а туннель остаётся открытым и никем не читается, поэтому трафик не уходит мимо VPN.
-            val p = pid; pid = 0; Native.stop(p)
-            unregisterNet()
-            connected = false; busy = false; blocked = true; since = 0L
-            VpnEventHistory.record(VpnEventType.FAIL_CLOSED)
-            state = "Ошибка: $text"; hint = "Kill switch: интернет заблокирован, пока вы не отключитесь"
-            updateNotification("Kill switch: трафик заблокирован"); tileRefresh()
+            retireBlocked(g, "Ошибка: $text",
+                "Kill switch: интернет заблокирован, пока вы не отключитесь",
+                "Kill switch: трафик заблокирован", notifyUser = false)
             return
         }
-        if (!stop(g, false)) return
-        state = "Ошибка: $text"
-        updateNotification("Ошибка: $text")
-        stopForegroundAndSelf()
+        sessions.retire(g) { next ->
+            workers.cancel()
+            if (stop(next, false)) {
+                state = "Ошибка: $text"
+                updateNotification(state)
+                stopForegroundAndSelf()
+            }
+        }
         }
     }
 
@@ -370,12 +371,15 @@ class RayVpnService : VpnService() {
         if (!VpnStartEpoch.canProceed(g, gen)) return
         // Kill switch: старый туннель не закрываем, пока не открыт новый, иначе сбой DNS или «не выбран сервер» до establish() выпустил бы трафик мимо VPN
         val oldTun = if (AppState.killSwitchEffective()) pfd else null
-        if (!sessions.commit(g) {
-            if (!stop(g, false, keepTun = oldTun != null)) throw ObsoleteVpnSession()
-            busy = true; state = "Подключение…"; logTail = ""; hint = ""
-            logFile = File(filesDir, "xray.log").apply { writeText("") }
-        }) return
+        var logReady = false
         try {
+            if (!sessions.commit(g) {
+                if (!stop(g, false, keepTun = oldTun != null)) throw ObsoleteVpnSession()
+                busy = true; state = "Подключение…"; logTail = ""; hint = ""
+                logFile = File(filesDir, "xray.log")
+                logFile.writeText("")
+                logReady = true
+            }) return
             val sv = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return fail(g, "не выбран сервер")
             val parsed = try { prepare(g, sv) } catch (e: java.net.UnknownHostException) { return fail(g, "не удалось найти адрес сервера") }
             if (!sessions.commit(g) {
@@ -429,7 +433,7 @@ class RayVpnService : VpnService() {
             }
         } catch (_: ObsoleteVpnSession) {
             // The newer START/STOP owns cleanup.
-        } catch (e: Exception) { fail(g, e.message ?: e.javaClass.simpleName, withLog = true) }
+        } catch (e: Exception) { fail(g, e.message ?: e.javaClass.simpleName, withLog = logReady) }
     }
 
     /**
@@ -566,19 +570,24 @@ class RayVpnService : VpnService() {
     private fun manualSwitchFailClosed(g: Int, why: String) {
         synchronized(pidLock) {
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return
-        val oldPid = pid.also { pid = 0 }
-        Native.stop(oldPid)
-        ConnectionEvidence.invalidate()
-        unregisterNet()
-        ConnLog.stopReader(); ConnLog.clear()
-        runCatching { File(filesDir, "config.json").delete() }
-        Pinger.probePath = ""
-        since = 0L; connected = false; busy = false; blocked = true; switching = false
-        state = "Ошибка смены сервера: трафик заблокирован"
-        VpnEventHistory.record(VpnEventType.FAIL_CLOSED)
-        hint = "TUN сохранён. ${why.take(120)}. Отключайте VPN только если допускаете прямой доступ."
-        AppState.message = state
-        updateNotification(state); tileRefresh()
+        val text = "Ошибка смены сервера: трафик заблокирован"
+        retireBlocked(g, text,
+            "TUN сохранён. ${why.take(120)}. Отключайте VPN только если допускаете прямой доступ.",
+            text, notifyUser = true)
+        }
+    }
+
+    /** Both terminal failure paths retire all runtime owners without closing the Android TUN.
+     * The next explicit START/STOP receives a fresh generation. */
+    private fun retireBlocked(g: Int, status: String, advice: String, notification: String, notifyUser: Boolean) {
+        sessions.retire(g) {
+            workers.cancel()
+            releaseRuntime()
+            connected = false; busy = false; blocked = true; switching = false; since = 0L
+            state = status; hint = advice
+            VpnEventHistory.record(VpnEventType.FAIL_CLOSED)
+            if (notifyUser) AppState.message = state
+            updateNotification(notification); tileRefresh()
         }
     }
 
@@ -885,8 +894,8 @@ class RayVpnService : VpnService() {
         } finally { sessions.commit(g) { TrafficLog.save(this) } }
     }
 
-    /** [keepTun]: туннель остаётся открытым (kill switch при переподключении); закрыть его должен тот, кто открыл новый или решил отключиться. */
-    private fun stop(g: Int, user: Boolean, keepTun: Boolean = false): Boolean = sessions.commit(g) {
+    /** Shared terminal runtime cleanup under pidLock. TUN ownership is deliberately separate. */
+    private fun releaseRuntime() {
         ConnectionEvidence.invalidate()
         val p = pid
         Native.stop(p)
@@ -895,12 +904,22 @@ class RayVpnService : VpnService() {
         ConnLog.stopReader(); ConnLog.clear(); runCatching { File(filesDir, "access.log").delete() }
         runCatching { Health.save(this) }
         runCatching { File(filesDir, "config.json").delete() }   // в конфигурации ключи сервера
-        if (!keepTun) { runCatching { pfd?.close() }; pfd = null }
-        connected = false; busy = false; blocked = false; switching = false; pendingSwitchId = null; hint = ""; since = 0L; Pinger.probePath = ""; Speed.reset()
+        pendingSwitchId = null; pendingSwitchManual = true
+        Pinger.probePath = ""; Speed.reset()
         AppState.myIp = ""
         AppState.gameLive = null
+        failoverAdvisory = null
         netChanged = false
-        TrafficLog.save(this)
+        // A persistence failure must not prevent release of the TUN or publication of
+        // the fail-closed state. Retired monitor finally blocks cannot save for us.
+        runCatching { TrafficLog.save(this) }
+    }
+
+    /** [keepTun]: туннель остаётся открытым (kill switch при переподключении); закрыть его должен тот, кто открыл новый или решил отключиться. */
+    private fun stop(g: Int, user: Boolean, keepTun: Boolean = false): Boolean = sessions.commit(g) {
+        releaseRuntime()
+        if (!keepTun) { runCatching { pfd?.close() }; pfd = null }
+        connected = false; busy = false; blocked = false; switching = false; hint = ""; since = 0L
         if (!keepTun) { alwaysOn = null; lockdown = null }   // системные настройки могли измениться; до следующего подключения Shield не должен считать их проверенными
         if (user) {
             state = "Отключено"

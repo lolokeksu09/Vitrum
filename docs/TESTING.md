@@ -1,5 +1,7 @@
 # Testing and verification
 
+V8 candidate: `VpnSessionGateTest` adds terminal generation retirement, failed-cleanup invalidation, worker-initiated cancellation, and rejection of obsolete retirement. On ARM64, verify initial launch failure with/without effective Kill Switch, failed server switch and restoration, retained TUN in blocked state, explicit STOP/START, and that no stale monitor or notification survives. JVM gates do not establish physical traffic behavior.
+
 This document separates automated checks from claims that require a real Android device. CI results apply only to the commit and environment shown by the corresponding workflow run.
 
 ## Pull Request checks
@@ -78,3 +80,23 @@ CI does not prove:
 Use UNKNOWN where evidence is unavailable. Do not convert an untested scenario into a PASS.
 
 The full PR JVM suite requires both verified bundled geodata files and compares the bounded file index against the previous byte-array index. Local runs without fetched assets explicitly skip that parity test. Synthetic malformed-envelope, cache replacement and large sparse-file cases do not require downloaded assets.
+
+### V7 onboarding MVVM candidate
+
+`OnboardingMvvmTest` covers repository actions/readiness, duplicate requests, changed-link rejection, clearing a published result on server change, cancellation, and rejected finish. `OnboardingReadinessTest` remains the pure permission/readiness contract. On a device, exercise first launch, adding/selecting a server, back/forward navigation during an explicit check, Activity recreation, notification permission and completion with/without a server. Verify that only an accepted completion with a currently selected server requests the existing VPN permission flow. JVM and emulator smoke are not proof of actual ARM64 VPN operation.
+
+### V9 subscription integrity candidate
+
+Seven added regression cases cover cross-subscription duplicate selection, surviving ID priority, duplicate lease release, case-sensitive URL tokens, proposal ownership, malformed usage and overflow. Device acceptance: refresh overlapping subscriptions, change/decline a proposed address, delete a subscription while refresh is pending, verify old results do not replace the current catalog or dialog, and confirm backup compatibility. No network or physical acceptance claimed.
+
+### V10 catalog performance candidate
+
+Eight new tests cover cache reuse, expiry at the exact daily boundary, mutation, clock reversal, restore, eviction, rating parity, metadata counts and cancellation. Compare catalog filtering with representative large synthetic catalogs and physical-device profiling before claiming a measured speed or allocation improvement.
+
+### V11 adaptive UI candidate
+
+Two new JVM policy tests and expanded translation assertions cover header layout thresholds, enlarged-text detail lines and bilingual status labels. Device acceptance: catalog and settings headers at 320/360/600dp, font scale 1.0/1.3/2.0, light/dark theme, long info/confirm dialogs, offline and busy notices, subscription expand/collapse, sorting, country selection, server actions and TalkBack reading order. JVM policy tests and startup smoke are not visual or accessibility certification.
+
+### V12 Rust runtime qualification candidate
+
+Two host regression tests cover collection of unpolled confirmed exits before successful/failed spawn and independence of live handles. The APK verifier self-test covers malformed/truncated ELF headers, segment alignment and bounds, wrong architecture, duplicate native entries, missing libraries, fixture isolation and C rollback packaging. Require the exact-head Rust qualification, JVM and startup workflows plus physical ARM64 checks before release. No CI timing improvement or physical compatibility is inferred from source inspection.

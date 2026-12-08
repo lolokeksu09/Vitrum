@@ -157,6 +157,28 @@ class AutoStoreStateTest {
         assertEquals("new", before.refreshOrdinary("one", listOf(fresh), sub).selectedId)
     }
 
+    @Test fun ordinaryRefreshDoesNotSelectDuplicateFromAnotherSubscription() {
+        val current = Server("selected", "Selected", "same-link", "two")
+        val old = Server("old", "Old", "old-link", "one")
+        val one = Sub("one", "https://example.com/one", "One", 0)
+        val two = Sub("two", "https://example.com/two", "Two", 0)
+        val before = AutoCatalogSnapshot(listOf(current, old), listOf(one, two), current.id,
+            NetworkServerPolicy(wifiServerId = current.id))
+        val fresh = Server("fresh", "Fresh", current.link, one.id)
+        val next = before.refreshOrdinary(one.id, listOf(fresh), one)
+        assertEquals(current.id, next.selectedId)
+        assertEquals(current.id, next.networkPolicy.wifiServerId)
+        assertEquals(listOf(current, fresh), next.servers)
+    }
+
+    @Test fun survivingSelectionWinsOverPreferredLinkEvenWithDuplicates() {
+        val selected = Server("chosen", "Chosen", "same-link", null)
+        val duplicate = Server("duplicate", "Duplicate", selected.link, "one")
+        val before = AutoCatalogSnapshot(listOf(selected), emptyList(), selected.id, NetworkServerPolicy())
+        assertEquals(selected.id, before.withCatalog(listOf(duplicate, selected),
+            preferredLink = selected.link).selectedId)
+    }
+
     @Test fun failedDeletionKeepsExistingServer() {
         val s = AutoStoreState()
         assertTrue(s.replace("one", listOf(ref("old"))) { _, _ -> true })

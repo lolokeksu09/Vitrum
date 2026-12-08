@@ -10,7 +10,33 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
+V7 onboarding MVVM candidate: first-run catalog/readiness state is exposed through OnboardingRepository/OnboardingViewModel; existing settings and catalog actions are reused. Pre-connect diagnostics use the existing ConnWizard with lifecycle cancellation and exact selected-server ownership. Onboarding completion/first-server selection use existing settings rollback; a rejected completion cannot enqueue a VPN start. Six focused JVM tests authored; exact-head CI and device acceptance pending. No version, signing, storage schema, VPN routing or published APK change.
+
 V1–V6 stage records below are historical submission notes. CI for those stages completed successfully; physical acceptance remains open. Do not treat this as completion of the entire modernization roadmap.
+
+### V8 VPN terminal lifecycle candidate
+
+Terminal Xray errors and unrecoverable server switches invalidate the failed generation before shared runtime cleanup, cancel sibling monitor threads without interrupting the cleanup caller, clear transient observations and remove temporary runtime configuration. Fail-closed cleanup retains the Android TUN. Startup log initialization is inside the existing failure boundary; a stale log is not used if initialization failed. Four session-gate regression cases authored; exact-head CI and physical acceptance pending. Routing, DNS, thresholds, signing and published APKs unchanged.
+
+### V9 subscription and catalog integrity candidate
+
+Preserve a surviving selected server ID even when another subscription imports the identical link. Guard transient move proposals and refresh messages against stale owners; recheck the accepted HTTPS URL, retain case-sensitive path/query tokens, make lease release idempotent and clamp advisory usage arithmetic. Seven new JVM regression cases authored; exact-head CI pending. No schema, encryption, VPN routing, release or backup migration.
+
+### V10 catalog performance candidate
+
+Cache only derived catalog health summaries by the existing hashed history key, with exact daily-window expiration, backward-clock handling and invalidation on writes, eviction, clear and restore. The cache is bounded by the existing history buckets; it persists nothing. Catalog projection computes country and subscription counts in one cancellable pass. Eight focused regression cases authored; exact-head CI and device profiling pending. No measured latency or memory reduction claimed.
+
+### V11 adaptive UI candidate
+
+Shared screen headers place actions below text on compact widths or enlarged fonts. Informational and confirmation messages scroll within their dialogs. Catalog status changes use opt-in polite announcements, dropdown selections expose selected semantics, subscription groups announce expanded/collapsed state and row actions retain 48dp targets. Enlarged text removes detail truncation and selected rows use theme container foreground colors. JVM policy/translation checks authored; exact-head CI and device UI/TalkBack acceptance pending. No new screens, navigation or network behavior.
+
+### V12 Rust runtime and package qualification candidate
+
+Collect confirmed exited children at the next spawn without discarding live or uncertain handles. Preserve the JNI ABI and existing Rust Release / C rollback selection. Verify the packaged Rust ELF64 AArch64 headers, LOAD bounds and 16 KiB segment alignment, reject duplicate native APK entries and exercise the verifier with synthetic fixtures. Cancel superseded Rust qualification runs on the same PR. Two new Rust host regression cases; exact-head CI and ARM64 acceptance pending. No new release or signing.
+
+## V7–V12 integration candidate
+
+The integration branch combines all six original PR heads (#270–#275). Individual V7–V10 PR checks and Android 13 startup smoke succeeded; V11 and V12 were still running at integration preparation. The combined revision requires its own CI, including Rust qualification; individual results do not certify integration. No release publication or physical-device acceptance is claimed.
 
 ## Public releases
 

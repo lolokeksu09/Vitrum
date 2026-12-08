@@ -8,6 +8,16 @@ internal class VpnSessionGate {
 
     fun advance(): Int = synchronized(lock) { ++generation }
 
+    /** Invalidate the failed generation before its terminal cleanup. New commands cannot
+     * enter until cleanup returns, and old workers cannot publish even during cleanup. */
+    fun retire(expected: Int, cleanup: (Int) -> Unit): Boolean = synchronized(lock) {
+        if (generation != expected) false
+        else {
+            cleanup(++generation)
+            true
+        }
+    }
+
     fun commit(expected: Int, action: () -> Unit): Boolean = synchronized(lock) {
         if (generation != expected) false
         else { action(); true }
@@ -26,11 +36,19 @@ internal class VpnSessionWorkers {
             finally { synchronized(this) { threads.remove(Thread.currentThread()) } }
         }, name)
         threads += thread
-        thread.start()
+        try {
+            thread.start()
+        } catch (e: RuntimeException) {
+            threads.remove(thread)
+            throw e
+        }
     }
 
     @Synchronized fun cancel() {
-        threads.forEach { it.interrupt() }
+        // A watcher may initiate its own terminal cleanup. Do not interrupt that
+        // caller while it stops the native process or saves the final counters.
+        val caller = Thread.currentThread()
+        threads.forEach { if (it !== caller) it.interrupt() }
         threads.clear()
     }
 }
