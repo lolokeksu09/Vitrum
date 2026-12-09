@@ -136,3 +136,7 @@ Five regression cases exercise picker admission and duplicate results, cancellat
 ### V21 Rust qualification candidate
 
 New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.
+
+### V29 traffic analytics candidate
+
+Four authored JVM cases cover coherent copied daily records, absent vs recorded zero, date boundaries and exclusion of future days, chart scale, and selection fallback. Visual/device checks pending: empty history, one day, mixed RX/TX, month start/end, horizontal scroll and TalkBack, 320/393/680dp widths, large fonts, light/dark, midnight refresh, clear confirmation and unchanged traffic limit. No claim of device accuracy or energy improvement without device evidence.

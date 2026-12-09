@@ -78,6 +78,10 @@ The existing Rust runtime and release backend remain unchanged. One Linux regres
 
 V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
 
+## V29 traffic analytics candidate
+
+The existing traffic settings page adds period selection (7 days, 30 days, calendar month through today), stacked daily download/upload bars, selectable day details, and approximate mobile totals. The coherent TrafficLog overview now carries 31 immutable daily records with explicit missing days. Existing monthly limit calculation, counters, storage, app-traffic permission flow and clear confirmation are unchanged. Four JVM tests authored; CI and visual/device acceptance pending.
+
 ## Public releases
 
 - [2.1.15 signed testing pre-release](releases/v2.1.15.md) — published 2026-12-08; versionCode 300; source `c3fc65edad6141f37a4fe6d27bf682137ca6dc40`; official APK SHA-256 `ba3ef1fbfe0ccc96e499ea53688f9fd6974d6841a296de596ee4b1d2548c69da`. Published notes report author certificate verification; physical acceptance pending.

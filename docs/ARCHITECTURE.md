@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V29 traffic analytics
+
+TrafficLog.overview copies up to 31 daily records within its existing synchronized read; missing entries remain null. The same records supply the existing weekly rows. TrafficAnalyticsPolicy derives bounded period charts locally without a new timer, collector, query, file format or permission. Calendar-month chart is through the snapshot date; the existing monthly limit retains its previous semantics. The chart represents application UID accounting while VPN runs, not operator billing or other applications' actual routes.
