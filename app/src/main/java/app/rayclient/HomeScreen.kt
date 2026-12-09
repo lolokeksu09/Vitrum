@@ -2,42 +2,14 @@
 
 package app.rayclient
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -45,43 +17,26 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.semantics
-import kotlinx.coroutines.delay
 
 /** Колонка панели скорости: крупное число и живой график за последние 40 секунд. */
 @Composable
 private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, history: List<Long>) {
-    Column(mod.padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(mod.padding(horizontal = VitrumVisualTokens.CONTENT_PADDING.dp, vertical = 10.dp)) {
         Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = UiValuePolicy.detailLines(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1))
         Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-        Canvas(Modifier.fillMaxWidth().height(46.dp).padding(top = 8.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(38.dp).padding(top = 6.dp)) {
             if (history.size < 2) return@Canvas
             val mx = (history.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
             drawLine(color.copy(alpha = 0.18f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
@@ -103,19 +58,6 @@ private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, 
     }
 }
 
-/** Secondary actions retain their callbacks and a 48dp native touch target. */
-@Composable
-private fun QuickAction(mod: Modifier, text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    FilledTonalButton(
-        onClick = onClick, enabled = enabled, modifier = mod.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp)
-    ) {
-        Text(I18n.tr(text), textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelLarge)
-    }
-}
-
 @Composable
 internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: Boolean = false, openServers: () -> Unit) {
     val model = homeViewModel
@@ -128,165 +70,52 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
     val busy = connection.busy || connection.selecting
     val blocked = connection.blocked
     val err = ui.error
-    val sel = source.selected
     val presentation = ui.presentation
-    val buttonLabel = when {
-        connected || blocked || switching || busy -> presentation.action
-        !source.hasServers -> "Добавить сервер"
-        sel == null -> "Выбрать сервер"
-        else -> presentation.action
-    }
+    val power = ui.powerAction
+    val buttonLabel = HomeActionPolicy.label(power, connection)
     val visualMode = HomeStatusPolicy.mode(connected, busy, blocked, err, connection.selecting, switching)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-    Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()
-        .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalTabBottom.current + 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(end = 10.dp).size(34.dp))
-            Text(BRAND, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
-            // A navigation shortcut, not a live verdict about leak protection.
-            Pill(model::showShield, Tone.fill, Modifier.padding(end = 4.dp)) {
-                Icon(painterResource(R.drawable.ic_shield), I18n.tr("Щит приватности"), Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(6.dp))
-                Text(I18n.tr("Щит"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-            }
-
-        }
-        ConnectionHero(
-            mode = visualMode,
-            title = I18n.tr(presentation.title),
-            subtitle = I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
-            actionLabel = I18n.tr(buttonLabel),
-            enabled = !connection.selecting,
-            still = still,
-            modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
-            elapsed = { HomeElapsed(screen) },
-            hint = {
-                if (source.hint.isNotBlank()) Text(source.hint, Modifier.padding(top = 8.dp),
-                    color = Pal.Amber, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
-            },
-            onAction = {
-                when (model.powerAction()) {
-                    HomePowerAction.START, HomePowerAction.STOP -> toggle()
-                    HomePowerAction.ADD -> model.requestAdd()
-                    HomePowerAction.CHOOSE -> openServers()
-                    HomePowerAction.IGNORE -> Unit
-                }
-            }
-        )
-
-        if (!source.hasServers) {
-            WelcomePanel()
-        } else {
-            Panel(Modifier.padding(bottom = 10.dp)) {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .clickable(role = Role.Button) { openServers() }
-                        .padding(horizontal = 16.dp, vertical = 15.dp)
-                ) {
-                    val detailLines = UiValuePolicy.detailLines(LocalDensity.current.fontScale, 2)
-                    Text(
-                        I18n.tr("Сервер"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val (flag, nm) = splitFlag(sel?.name ?: "")
-                        Box(
-                            Modifier.size(48.dp).clip(RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (sel == null || flag.isBlank()) Icon(if (sel == null) RayIcons.Plus else RayIcons.Globe, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else Text(flag, fontSize = 22.sp)
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                if (sel == null) I18n.tr("Нужно выбрать сервер") else nm,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = detailLines,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                if (sel == null) I18n.tr("Откройте список серверов")
-                                else chipsOf(sel.link).joinToString(" · ") { I18n.tr(it.first) },
-                                Modifier.padding(top = 5.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = detailLines,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            source.uptime?.let { uptime ->
-                                    Text(
-                                        I18n.tr("Стабильность за сутки: ${(uptime * 100).roundToInt()}%"),
-                                        Modifier.padding(top = 4.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                        }
-                        Icon(
-                            RayIcons.Chevron, null,
-                            Modifier.padding(start = 8.dp).size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+        Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()
+            .verticalScroll(rememberScrollState()).padding(start = VitrumVisualTokens.PAGE_GUTTER.dp,
+                end = VitrumVisualTokens.PAGE_GUTTER.dp, bottom = LocalTabBottom.current + VitrumVisualTokens.PAGE_GUTTER.dp),
+            verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.SECTION_GAP.dp)) {
+            HomeDashboardHeader(onOpenShield = model::showShield)
+            ConnectionHero(
+                mode = visualMode,
+                title = I18n.tr(presentation.title),
+                subtitle = I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
+                actionLabel = I18n.tr(buttonLabel),
+                enabled = power != HomePowerAction.IGNORE,
+                still = still,
+                modifier = Modifier,
+                elapsed = { HomeElapsed(screen) },
+                hint = {
+                    if (source.hint.isNotBlank()) Text(source.hint, Modifier.padding(top = 8.dp),
+                        color = Pal.Amber, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                },
+                onAction = {
+                    when (model.powerAction()) {
+                        HomePowerAction.START, HomePowerAction.STOP -> toggle()
+                        HomePowerAction.ADD -> model.requestAdd()
+                        HomePowerAction.CHOOSE -> openServers()
+                        HomePowerAction.IGNORE -> Unit
                     }
                 }
-            }
-        }
-
-        // Put live, locally measured traffic above the longer diagnostic details.
-        if (connected && !switching && !busy && !blocked) {
-            HomeTrafficPanel(screen)
-            // Manual HTTP evidence only; never imply device-wide leak protection.
-            HomeEvidencePanel(screen, model::checkAccess) { model.applyRecommendation(it, openServers) }
-        }
-        // Secondary entry points stay below the connection action and server choice.
-        GroupTitle("Инструменты")
-        Panel(Modifier.padding(bottom = 10.dp)) {
-            SwitchRow("Kill switch", "", source.killSwitch) { model.toggleKillSwitch() }
-            HorizontalDivider(color = Tone.divider)
-            AdaptiveActionPair(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                first = { actionModifier ->
-                    if (connected) QuickAction(actionModifier, "Мой IP",
-                        enabled = !busy && !switching && !ui.ipBusy, onClick = model::checkIp)
-                    else QuickAction(actionModifier, "Smart Connect",
-                        enabled = connection.idle && source.hasServers, onClick = quick)
-                },
-                second = { QuickAction(it, "Журнал", onClick = model::showJournal) }
             )
-            if (connected && source.myIp.isNotBlank()) Text(source.myIp, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center)
-            HorizontalDivider(color = Tone.divider)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .clickable(role = Role.Button) { model.showGame() }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(painterResource(R.drawable.ic_gamepad), null, Modifier.size(22.dp),
-                    tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(I18n.tr("Игровой режим"), style = MaterialTheme.typography.titleSmall)
-                    val gamePing = source.gamePing
-                    Text(I18n.tr(if (!source.gameMode) "выкл"
-                        else if (gamePing != null && gamePing >= 0) "$gamePing мс" else "вкл"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (source.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(RayIcons.Chevron, null, Modifier.padding(start = 8.dp).size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (!source.hasServers) WelcomePanel()
+            else HomeServerCard(source.selected, source.uptime, openServers)
+
+            // Stable tunnel metrics first; tools remain above the longer evidence panel.
+            val showSession = connected && !switching && !busy && !blocked
+            if (showSession) HomeTrafficPanel(screen)
+            HomeToolsPanel(source, onToggleKillSwitch = model::toggleKillSwitch,
+                onSmartConnect = quick, onCheckIp = model::checkIp,
+                onJournal = model::showJournal, onGame = model::showGame)
+            if (showSession) HomeEvidencePanel(screen, model::checkAccess) {
+                model.applyRecommendation(it, openServers)
             }
         }
-
-
-    }
     }
 }
 
@@ -297,8 +126,8 @@ private fun HomeElapsed(screen: State<HomeUiState>) {
     elapsed?.let { sec ->
         Text(
             "%02d:%02d:%02d".format(sec / 3600, sec % 3600 / 60, sec % 60),
-            Modifier.padding(top = 9.dp),
-            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+            Modifier.padding(top = VitrumVisualTokens.INLINE_GAP.dp),
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -325,8 +154,8 @@ private fun MainActivity.HomeEvidencePanel(screen: State<HomeUiState>, onCheck: 
         reachable -> "${proof!!.elapsedMs} мс · ${evidence.ageSeconds} с назад"
         else -> "Не удалось получить HTTP-ответ через Xray"
     }
-    Panel(Modifier.padding(bottom = 10.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Panel {
+        Column(Modifier.fillMaxWidth().padding(VitrumVisualTokens.CONTENT_PADDING.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (reachable) Icons.Default.CheckCircle else Icons.Default.Info,
@@ -434,8 +263,9 @@ private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
     val down = downHist.lastOrNull() ?: 0L
     val up = upHist.lastOrNull() ?: 0L
     val total = traffic.total
-    GroupTitle("Трафик")
-    Panel(Modifier.padding(bottom = 10.dp)) {
+    Panel {
+        HomeSectionHeading("Трафик", Modifier.padding(start = VitrumVisualTokens.CONTENT_PADDING.dp,
+            end = VitrumVisualTokens.CONTENT_PADDING.dp, top = 10.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (VitrumAdaptiveLayout.stackTraffic(maxWidth.value, LocalDensity.current.fontScale)) {
             Column(Modifier.fillMaxWidth()) {
@@ -471,8 +301,8 @@ private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
 }
 
 @Composable
-internal fun MainActivity.WelcomePanel() = Panel(Modifier.padding(bottom = 6.dp)) {
-    Column(Modifier.padding(18.dp)) {
+internal fun MainActivity.WelcomePanel() = Panel {
+    Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp)) {
         Text(I18n.tr("Добавьте сервер"), style = MaterialTheme.typography.titleLarge)
         Text(I18n.tr("Добавьте подписку или сервер. Скопируйте ссылку из бота или панели и вставьте её одним нажатием."), Modifier.padding(top = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

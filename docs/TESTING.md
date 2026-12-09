@@ -172,3 +172,9 @@ Seven individual PRs #288–#294 passed 14 CI workflows. Combined exact-head CI 
 ### V32 release candidate
 
 V31 downloaded XML and screenshot archive verified (808 tests, 803 passed, five skipped; 27 images). Contact sheet review found overlap at font scale 2.0 in Shield's ring. Move total count and label outside the ring at font scale >= 1.3; verify normal and 200% screenshot after the change. Final release CI and physical acceptance pending.
+
+## V33–V34 — complete Home dashboard slice (candidate)
+
+The 2.2.0 visual audit found the disconnected hero occupying 1149 of the 1928 visible content pixels in the archived navigation hierarchy (Android 13 synthetic debug, default density). The redesigned Home removes the redundant status capsule/off subtitle, reduces decorative orbital diameter to 156/112dp, keeps a single accessible 48dp-minimum action, and renders a clear primary action. Shared page/panel/spacing tokens and callback-only Home components standardize header, selected server and tools. Traffic stays ahead of detailed HTTP evidence; Gaming, journal, Smart Connect/My IP, Kill Switch, Privacy Shield, add/QR paths and server navigation remain reachable. The action label comes from the same existing power policy used at click time, including conflicting status flags; no service start/stop rules, storage, signature or VPN behavior changed.
+
+Acceptance: existing status/power policy regressions plus new action-label cases, layout/token cases, all seven connection modes and unselected/empty fixtures; Android 13 screenshot profiles for 320/360/411/600dp, RU/EN, dark/light, 130% and existing 200%; actual server, Gaming and Shield entry/return assertions. Synthetic fixtures never connect. Exact-head Android compilation, CI, screenshot inspection, TalkBack, rotation and physical ARM64 testing are pending. Do not equate authored coverage with a passing run.

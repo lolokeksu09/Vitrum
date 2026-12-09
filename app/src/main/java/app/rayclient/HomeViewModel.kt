@@ -19,14 +19,28 @@ import kotlinx.coroutines.launch
 
 internal enum class HomePowerAction { STOP, START, ADD, CHOOSE, IGNORE }
 internal object HomeActionPolicy {
-    fun power(source: HomeSource): HomePowerAction = with(source.connection) {
-        when {
-            selecting -> HomePowerAction.IGNORE
-            connected || busy || switching || blocked -> HomePowerAction.STOP
-            !source.hasServers -> HomePowerAction.ADD
-            source.selected == null -> HomePowerAction.CHOOSE
-            else -> HomePowerAction.START
+    fun power(source: HomeSource): HomePowerAction =
+        power(source.connection, source.hasServers, source.selected != null)
+
+    fun power(connection: HomeConnection, hasServers: Boolean, hasSelection: Boolean): HomePowerAction =
+        with(connection) {
+            when {
+                selecting -> HomePowerAction.IGNORE
+                connected || busy || switching || blocked -> HomePowerAction.STOP
+                !hasServers -> HomePowerAction.ADD
+                !hasSelection -> HomePowerAction.CHOOSE
+                else -> HomePowerAction.START
+            }
         }
+
+    /** Display the actual policy action, not an independently inferred status action. */
+    fun label(action: HomePowerAction, connection: HomeConnection): String = when (action) {
+        HomePowerAction.START -> "Подключиться"
+        HomePowerAction.STOP -> if (connection.busy && !connection.connected &&
+            !connection.switching && !connection.blocked) "Отменить подключение" else "Отключиться"
+        HomePowerAction.ADD -> "Добавить сервер"
+        HomePowerAction.CHOOSE -> "Выбрать сервер"
+        HomePowerAction.IGNORE -> "Подбираю…"
     }
     fun quickStillCurrent(selection: QuickSelection, current: HomeConnection): Boolean =
         current.selecting && !current.connected && !current.busy && !current.switching && !current.blocked &&
@@ -47,6 +61,7 @@ internal data class HomeChrome(
     val gamePing: Int?, val myIp: String, val ipBusy: Boolean
 ) {
     val error get() = status.startsWith("Ошибка")
+    val powerAction get() = HomeActionPolicy.power(connection, hasServers, selected != null)
     val presentation get() = HomeStatusPolicy.from(connection.connected, connection.busy || connection.selecting,
         connection.blocked, error, connection.selecting, connection.switching)
 }

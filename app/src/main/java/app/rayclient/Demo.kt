@@ -106,6 +106,8 @@ object Demo {
                 RayVpnService.state = "Ошибка: Тестовая ошибка подключения"
             }
             "long-server" -> AppState.selectedId = "demo-8"
+            "unselected" -> AppState.selectedId = null
+            "selecting" -> AppState.quickBusy = true
             "empty" -> {
                 AppState.servers.clear()
                 AppState.subs.clear()

@@ -72,9 +72,31 @@ capture home-connecting home dark en --es vitrum_state connecting
 capture home-switching home dark en --es vitrum_state switching
 capture home-blocked home light en --es vitrum_state blocked
 capture home-error home light en --es vitrum_state error
+capture home-selecting home dark en --es vitrum_state selecting
+capture home-unselected home dark en --es vitrum_state unselected
 capture game-results game-results dark en
 capture diagnostics settings:diagnostics light en
 # Verify large-font screenshots without permanently changing the runner setting.
+# Additional home layout profiles keep the physical PNG size unchanged.
+# Width is controlled by logical density on the isolated emulator.
+original_density="$(adb shell wm density | tr -d '\r' | sed -n 's/^Override density: //p')"
+pixel_width="$(adb shell wm size | tr -d '\r' | tail -n 1 | sed -E 's/.*: ([0-9]+)x[0-9]+/\1/')"
+[[ "$pixel_width" =~ ^[0-9]+$ ]]
+restore_home_profile() {
+  if [[ -n "$original_density" ]]; then adb shell wm density "$original_density"; else adb shell wm density reset; fi
+  adb shell settings put system font_scale 1.0
+}
+trap restore_home_profile EXIT
+for width in 320 360 411 600; do
+  adb shell wm density "$((pixel_width * 160 / width))"
+  adb shell settings put system font_scale 1.0
+  capture "home-width-$width" home dark en --es vitrum_state long-server
+done
+adb shell wm density "$((pixel_width * 160 / 320))"
+adb shell settings put system font_scale 1.3
+capture home-320-130 home light ru --es vitrum_state connected
+restore_home_profile
+trap - EXIT
 adb shell settings put system font_scale 1.5
 capture routing-large routing light ru
 capture settings-large settings light ru
@@ -105,6 +127,43 @@ assert_label() {
   dump_ui "$1"
   python3 tools/showcase-ui-assert.py "emulator-showcase/$1.xml" assert "$2" | tee -a emulator-showcase/navigation.txt
 }
+# Verify primary labels and actual navigation from the redesigned Home.
+# No tap starts a VPN or triggers a measurement.
+capture home-action-unselected home dark en --es vitrum_state unselected
+assert_label home-action-unselected "Select server"
+capture home-action-selecting home dark en --es vitrum_state selecting
+assert_label home-action-selecting "Selecting…"
+capture home-action-empty home light en --es vitrum_state empty
+assert_label home-action-empty "Add server"
+capture home-action-connected home dark en --es vitrum_state connected
+assert_label home-action-connected "Disconnect"
+capture home-action-connecting home dark en --es vitrum_state connecting
+assert_label home-action-connecting "Cancel connection"
+capture home-action-blocked home light en --es vitrum_state blocked
+assert_label home-action-blocked "Disconnect"
+capture home-action-error home light en --es vitrum_state error
+assert_label home-action-error "Connect"
+capture home-action-switching home dark en --es vitrum_state switching
+assert_label home-action-switching "Disconnect"
+capture home-action-idle home dark en
+assert_label home-action-idle "Connect"
+tap_label home-server-entry "Germany · Frankfurt"
+assert_label home-server-destination "Search by name"
+adb shell input keyevent 4
+sleep 2
+assert_label home-server-return "Connect"
+tap_label home-game-entry "Game mode"
+assert_label home-game-destination "Smart Gaming 2.0"
+adb exec-out screencap -p > emulator-showcase/captures/home-game-entry-android13-demo.png
+adb shell input keyevent 4
+sleep 2
+assert_label home-game-return "Connect"
+tap_label home-shield-entry "Privacy Shield"
+assert_label home-shield-destination "Overview"
+adb exec-out screencap -p > emulator-showcase/captures/home-shield-entry-android13-demo.png
+adb shell input keyevent 4
+sleep 2
+assert_label home-shield-return "Connect"
 # Expand the existing offline atlas via its actual visible accessibility node.
 capture atlas-before servers dark en
 dump_ui atlas-before
@@ -147,7 +206,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "atlas-expanded", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

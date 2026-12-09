@@ -24,8 +24,16 @@ internal object VitrumVisualTokens {
     const val HERO_RADIUS = 30
     const val PANEL_RADIUS = 20
     const val ACTION_RADIUS = 16
-    const val ORB_MAX = 208
-    const val ORB_COMPACT_MAX = 156
+    const val PAGE_GUTTER = 16
+    const val CONTENT_PADDING = 14
+    const val SECTION_GAP = 12
+    const val INLINE_GAP = 8
+    const val TOUCH_MIN = 48
+    const val ORB_MAX = 156
+    const val ORB_COMPACT_MAX = 112
+
+    /** The OFF title already states the disconnected status; other explanations matter. */
+    fun showConnectionSubtitle(mode: HomeVisualMode): Boolean = mode != HomeVisualMode.OFF
 
     /** Respect measured width and reserve space for larger status text. */
     fun orbDiameter(widthDp: Float, fontScale: Float): Float =
