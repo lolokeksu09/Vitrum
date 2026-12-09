@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V20 backup MVVM candidate
+
+The backup vertical slice owns operation state in BackupViewModel, uses a repository with application context for crypto and I/O dispatchers, and leaves system document pickers/restart actions to MainActivity. The observable state contains phase and counts only; no document URI, password or decoded preferences. No SavedStateHandle or on-disk recovery queue. Restore uses the existing Backup.restore transaction and requires explicit confirmation. No changes to the archive format, KDF, protected keys, routing or persisted settings.

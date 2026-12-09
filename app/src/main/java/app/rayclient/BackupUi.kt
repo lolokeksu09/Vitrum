@@ -1,10 +1,7 @@
 package app.rayclient
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -74,112 +73,64 @@ private fun PasswordDialog(title: String, hint: String, twice: Boolean, onOk: (S
     )
 }
 
-/** «Резервная копия» в «Защите»: сохранить в файл с паролем и восстановить из него. Файл выбирается системным окном, разрешений не нужно. */
+/** System document picker and business state are owned by Activity and ViewModel respectively. */
 @Composable
 internal fun MainActivity.BackupPanel() {
-    val act = this
-    var askExport by remember { mutableStateOf(false) }            // ввод пароля для сохранения
-    var exportPw by remember { mutableStateOf<String?>(null) }     // пароль введён, ждём выбора файла
-    var importText by remember { mutableStateOf<String?>(null) }   // файл прочитан, ждём пароль
-    var opened by remember { mutableStateOf<Map<String, Any>?>(null) }   // расшифровано, ждём подтверждения замены
-    var busy by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
-
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val pw = exportPw; exportPw = null
-        if (uri == null || pw == null) return@rememberLauncherForActivityResult
-        busy = true
-        Thread {
-            AppState.message = try {
-                val values = Backup.collect(act) ?: throw IllegalStateException("Не удалось прочитать серверы: копия не создана")
-                val file = Backup.seal(values, pw)
-                val bytes = file.toByteArray(Charsets.UTF_8)
-                require(bytes.size <= Backup.MAX_FILE_BYTES)
-                act.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
-                I18n.tr("Копия сохранена")
-            } catch (e: IllegalStateException) { I18n.tr(e.message ?: "Копия не создана") } catch (e: Exception) { I18n.tr("Не удалось сохранить копию") }
-            busy = false
-        }.start()
-    }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        busy = true
-        Thread {
-            val text = runCatching {
-                act.contentResolver.openInputStream(uri)!!.use { Backup.readLimited(it) }
-            }.getOrNull()
-            if (text == null) AppState.message = I18n.tr("Не удалось прочитать файл") else importText = text
-            busy = false
-        }.start()
-    }
-
+    val model = backupViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
     Panel(Modifier.padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text(I18n.tr("Резервная копия"), style = MaterialTheme.typography.titleMedium)
             Text(I18n.tr("Серверы, подписки, правила и настройки в файле, зашифрованном вашим паролем. Пригодится при переустановке или смене телефона. Храните файл и пароль отдельно: в файле ключи ваших серверов. Не входят: история стабильности, журнал, базы."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton({ askExport = true }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(I18n.tr("Сохранить копию")) }
-                FilledTonalButton({ pick.launch(arrayOf("*/*")) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = !busy) { Text(I18n.tr("Восстановить")) }
-            }
+            AdaptiveActionPair(
+                first = { FilledTonalButton(model::beginExport, it.heightIn(min = 48.dp), enabled = ui.idle) {
+                    Text(I18n.tr("Сохранить копию"))
+                } },
+                second = { FilledTonalButton({ chooseBackupImport() }, it.heightIn(min = 48.dp), enabled = ui.idle) {
+                    Text(I18n.tr("Восстановить"))
+                } }
+            )
+            if (ui.phase in setOf(BackupPhase.EXPORTING, BackupPhase.READING, BackupPhase.UNLOCKING, BackupPhase.RESTORING))
+                CircularProgressIndicator(Modifier.padding(top = 12.dp))
         }
     }
+}
 
-    if (askExport) PasswordDialog("Пароль для копии", "Без этого пароля копию не открыть, восстановить его нельзя.", twice = true,
-        onOk = { pw -> askExport = false; exportPw = pw; create.launch("vitrum-backup.vitrumbak") }, onCancel = { askExport = false })
-
-    importText?.let { text ->
-        PasswordDialog("Пароль копии", "Введите пароль, которым копия была защищена.", twice = false, onCancel = { importText = null }, onOk = { pw ->
-            busy = true
-            Thread {
-                try {
-                    val values = Backup.open(text, pw)
-                    if (values == null) AppState.message = I18n.tr("Неверный пароль или файл изменён")
-                    else { opened = values; importText = null }
-                } catch (e: BackupFormatException) { AppState.message = I18n.tr(e.message ?: "Неверный файл"); importText = null }
-                busy = false
-            }.start()
-        })
-    }
-
-    opened?.let { values ->
-        val (servers, subs) = Backup.counts(values)
-        RayConfirmDialog(
+/** Dialogs live outside settings navigation so confirmation/restart cannot be lost by a tab change. */
+@Composable
+internal fun MainActivity.BackupDialogs() {
+    val act = this
+    val model = backupViewModel
+    val ui by model.state.collectAsStateWithLifecycle()
+    when (ui.phase) {
+        BackupPhase.EXPORT_PASSWORD -> PasswordDialog("Пароль для копии",
+            "Без этого пароля копию не открыть, восстановить его нельзя.", twice = true,
+            onOk = { chooseBackupExport(it) }, onCancel = model::dismiss)
+        BackupPhase.IMPORT_PASSWORD -> PasswordDialog("Пароль копии",
+            "Введите пароль, которым копия была защищена.", twice = false,
+            onCancel = model::dismiss, onOk = model::unlock)
+        BackupPhase.CONFIRM_RESTORE -> RayConfirmDialog(
             title = "Заменить данные из копии?",
-            message = "В копии серверов: $servers, подписок: $subs. Текущие серверы, подписки, правила и настройки будут заменены. Восстанавливайте только копию, которую создали сами: чужой файл может подсунуть чужие серверы.",
+            message = "В копии серверов: ${ui.servers}, подписок: ${ui.subscriptions}. Текущие серверы, подписки, правила и настройки будут заменены. Восстанавливайте только копию, которую создали сами: чужой файл может подсунуть чужие серверы.",
             confirmLabel = "Заменить",
             destructive = true,
-            onConfirm = {
-                opened = null
-                if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching) {
-                    AppState.message = I18n.tr("Сначала отключите VPN")
-                } else {
-                    busy = true
-                    Thread {
-                        val restored = Backup.restore(act, values)
-                        act.runOnUiThread {
-                            busy = false
-                            if (restored) done = true
-                            else AppState.message = I18n.tr("Не удалось восстановить копию")
-                        }
-                    }.start()
-                }
-            },
-            onDismiss = { opened = null }
+            onConfirm = model::confirmRestore,
+            onDismiss = model::dismiss
         )
+        BackupPhase.RESTART_REQUIRED -> RayDialogFrame(
+            title = "Копия восстановлена",
+            onDismiss = {},
+            content = {
+                Text(I18n.tr("Чтобы изменения вступили в силу, приложение нужно закрыть и открыть снова. VPN при этом отключится."))
+            },
+            confirmButton = {
+                TextButton(
+                    { act.finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid()) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(I18n.tr("Закрыть приложение")) }
+            }
+        )
+        else -> Unit
     }
-
-    if (done) RayDialogFrame(
-        title = "Копия восстановлена",
-        onDismiss = {},
-        content = {
-            Text(I18n.tr("Чтобы изменения вступили в силу, приложение нужно закрыть и открыть снова. VPN при этом отключится."))
-        },
-        confirmButton = {
-            TextButton(
-                { act.finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid()) },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) { Text(I18n.tr("Закрыть приложение")) }
-        }
-    )
 }
