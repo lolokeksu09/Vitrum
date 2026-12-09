@@ -79,7 +79,7 @@ object Pinger {
         val url = AppState.pingUrl
         val strategy = AppState.balancerStrategy
         val engine = ServerProbeEngine(ctx, strategy, { allowed() && active(id) && current(it) })
-        val successful = java.util.concurrent.ConcurrentHashMap<String, Pair<ServerProbeEngine.Target, Int>>()
+        val successful = java.util.concurrent.ConcurrentHashMap<String, Triple<ServerProbeEngine.Target, Int, Long>>()
         try {
             engine.run(list, AppState.pingWorkers(6), onFailure = { target, note ->
                 tasks.complete(id, target.server.id, BatchProbeOutcome.FAILURE) {
@@ -97,7 +97,7 @@ object Pinger {
                         if (engine.current(target)) {
                             AppState.pingNotes[sv.id] = if (endpoint.protocol == "hysteria2" && r.note == "таймаут") "таймаут: Hysteria2 идёт по UDP, сеть может его блокировать" else r.note
                             AppState.pings[sv.id] = r.ms
-                            if (r.ms > 0) successful[sv.id] = target to r.ms
+                            if (r.ms > 0) successful[sv.id] = Triple(target, r.ms, android.os.SystemClock.elapsedRealtime())
                             if (r.note != HeadProbe.PROXY_UNAVAILABLE) Health.add(sv.link, r.ms >= 0, r.ms, method = method)
                         }
                     }
@@ -114,12 +114,21 @@ object Pinger {
                 .maxByOrNull { (target, ms) -> Health.rank(target.server.link, ms) }?.first?.server?.id
             val smart = if (onSmart == null) null else {
                 val now = System.currentTimeMillis()
-                val choice = SmartConnectPolicy.choose(measured.mapNotNull { (target, ms) ->
-                    SmartConnectPolicy.evaluate(target.server.id, ms, Health.smartSamples(target.server.link, now), now)
+                val elapsed = android.os.SystemClock.elapsedRealtime()
+                val choice = SmartConnectPolicy.choose(measured.mapNotNull { (target, ms, measuredAt) ->
+                    if (AppState.pingUrl != url || Demo.active ||
+                        !SmartConnectPolicy.fresh(measuredAt, elapsed) ||
+                        (target.server.isAuto && AppState.balancerStrategy != strategy)) null
+                    else SmartConnectPolicy.evaluate(target.server.id, ms,
+                        if (target.server.isAuto) emptyList() else Health.smartSamples(target.server.link, now),
+                        now, autoPlan = target.server.isAuto)
                 })
                 choice?.let { decision ->
-                    successful[decision.serverId]?.first?.takeIf(engine::current)
-                        ?.let { SmartConnectResult(decision, it, strategy) }
+                    successful[decision.serverId]?.let { (target, _, measuredAt) ->
+                        SmartConnectResult(decision, target, strategy, SmartConnectEvidence(url, measuredAt))
+                            .takeIf { engine.current(target) && it.evidence.matches(AppState.pingUrl,
+                                android.os.SystemClock.elapsedRealtime()) }
+                    }
                 }
             }
             AppState.pingBusy = false
@@ -189,7 +198,7 @@ object Pinger {
                         if (engine.current(t)) {
                             rows[t.server.id] = row
                             measured[t.server.id] = SmartGamingMeasurement(t, row)
-                            AppState.gameResults = rows.values.sortedBy { it.score }
+                            AppState.gameResults = SmartGamingPolicy.order(rows.values)
                         }
                     }
                 }
@@ -201,9 +210,9 @@ object Pinger {
                     }) { endpoint ->
                         val t = endpoint.target
                         val row = GameStats.row(t.server.id, t.server.name, Series_.run(endpoint.connector, target, SmartGamingPolicy.SERIES_SIZE, 2500, allowed = { engine.current(t) }))
-                        tasks.complete(id, t.server.id, outcome(row.avg >= 0)) {
+                        tasks.complete(id, t.server.id, outcome(SmartGamingPolicy.recordable(row) && row.avg >= 0)) {
                             publish(t, row)
-                            if (engine.current(t) && (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0))
+                            if (engine.current(t) && SmartGamingPolicy.recordable(row))
                                 Health.add(t.server.link, row.loss < 50 && row.avg >= 0, row.avg, method = HealthMethod.GAME)
                         }
                     }

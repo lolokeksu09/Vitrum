@@ -1364,6 +1364,7 @@ S	Оценка HTTP-проверок, не гарантия качества VPN
 
 S	Рекомендован для текущей HTTP-цели	Recommended for the current HTTP target
 S	Успешные ответы: {0}/{1}	Successful responses: {0}/{1}
+S	Выполнено замеров: {0}/{1}	Measurements completed: {0}/{1}
 S	Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут.	HTTP assessment, not game UDP ping. Recommendation valid for up to five minutes.
 S	Рекомендация устарела, повторите тест	Recommendation expired; run the test again
 
@@ -1444,3 +1445,45 @@ S	История будет очищена. Уже запущенные пров
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.{2}	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.{2}
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.
 S	Система (UID 0)	System (UID 0)
+S	24 часа	24 hours
+S	Сравнивайте одинаковые методы. Показаны только сохранённые замеры, а не непрерывное наблюдение.	Compare the same measurement methods. Only retained samples are shown, not continuous monitoring.
+S	Последняя задержка	Latest latency
+S	История авто-сервера может относиться к предыдущей конфигурации.	Auto-server history may belong to a previous configuration.
+S	Медиана	Median
+S	P90 — задержка, в которую уложились 90% успешных замеров. Нужно не менее 10 успешных замеров.	P90 is the latency within which 90% of successful measurements completed. At least 10 successful measurements are required.
+S	В очереди обновления	Queued for refresh
+S	История обновлений	Refresh history
+S	До 8 последних попыток. История сбрасывается после перезапуска приложения.	Up to 8 recent attempts. History resets after the app restarts.
+S	Использован запасной адрес	Backup address used
+S	Не удалось сохранить обновление подписки.	Could not save the subscription update.
+S	Сервис подписки вернул ошибку HTTP.	The subscription service returned an HTTP error.
+S	Вместо списка серверов получена HTML-страница. Проверьте адрес подписки.	An HTML page was returned instead of a server list. Check the subscription address.
+S	В подписке нет поддерживаемых серверов (JSON-ответ). Проверьте формат подписки.	No supported servers in the subscription (JSON response). Check the subscription format.
+S	В подписке нет поддерживаемых серверов. Проверьте формат подписки.	No supported servers in the subscription. Check the subscription format.
+S	Не удалось найти адрес сервера подписки. Проверьте DNS и сеть.	Could not resolve the subscription server. Check DNS and network.
+S	Превышено время ожидания ответа подписки.	The subscription response timed out.
+S	Не удалось установить защищённое HTTPS-соединение. Проверьте сертификат и дату устройства.	Could not establish a secure HTTPS connection. Check the certificate and device date.
+S	Не удалось подключиться к серверу подписки.	Could not connect to the subscription server.
+S	Не удалось загрузить подписку. Проверьте адрес и доступность сервера.	Could not download the subscription. Check the address and server availability.
+S	Настройки предусматривают обработку IPv6 в туннеле. Фактический маршрут IPv6 и отсутствие утечек не подтверждены.	Settings provide for IPv6 handling in the tunnel. The actual IPv6 route and absence of leaks have not been verified.
+S	DoH включён в настройках. Фактический маршрут DNS зависит от правил и не подтверждён этой настройкой.	DoH is enabled in settings. Actual DNS routing depends on rules and is not verified by this setting.
+S	DoH выключен. Маршрут обычных DNS-запросов зависит от правил; после изменения настроек проверьте подключение.	DoH is disabled. Ordinary DNS routing depends on rules; check connectivity after changing settings.
+S	Автоматическая дата и время включены. Точность часов этой настройкой не проверяется.	Automatic date and time are enabled. This setting does not verify clock accuracy.
+S	Разница часов телефона и сервера: {0} с. Это не гарантирует успешное TLS-соединение.	Phone and server clock difference: {0} seconds. This does not guarantee a successful TLS connection.
+S	Ограниченная сетевая проверка	Limited network check
+S	Анализ настроек DNS	DNS settings analysis
+S	Фактический маршрут не проверен	Actual route not verified
+S	Системные данные или свежий сетевой замер	System data or a fresh network measurement
+S	Локальные данные устройства	Local device data
+S	Настройки приложения и системы	App and system settings
+S	Проверьте правила DNS и исключения маршрутизации. Прямой маршрут по настройкам не доказывает утечку.	Review DNS rules and routing exclusions. A configured direct route does not prove a leak.
+S	Откройте раздел DNS и выполните анализ настроек. Он не подтверждает фактические DNS-утечки.	Open DNS and inspect the settings. This does not verify actual DNS leaks.
+S	Запустите проверку подключения и портов.	Run the connection and port check.
+S	Открытые порты сами по себе не доказывают утечку. Проверьте, какие локальные службы вам необходимы.	Open ports alone do not prove a leak. Review which local services you need.
+S	Откройте раздел IP. Сравнение с прямым IP выполняется только с отдельного согласия.	Open the IP section. Direct IP comparison requires separate consent.
+S	Проверьте выбранный сервер и правила маршрутизации. Сравнение IP не доказывает отсутствие утечек.	Review the selected server and routing rules. Comparing IPs does not prove the absence of leaks.
+S	Проверка доступности IPv6 через Xray не доказывает маршрут других приложений.	IPv6 reachability through Xray does not establish other apps' routes.
+S	Свернуть рекомендации	Collapse recommendations
+S	Показать все рекомендации	Show all recommendations
+S	Эти пункты не подтверждают ни наличие, ни отсутствие утечки.	These items establish neither the presence nor the absence of a leak.
+S	Инструменты	Tools

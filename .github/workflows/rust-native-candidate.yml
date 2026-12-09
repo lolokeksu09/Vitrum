@@ -7,6 +7,7 @@ on:
       - 'tools/setup-rust-android.sh'
       - 'tools/verify-rust-promotion.py'
       - 'tools/verify-rust-apk.py'
+      - 'tools/rust-device-evidence.py'
       - 'tools/verify-clone-apk.sh'
       - 'tools/verify-clone-shortcuts.py'
       - 'app/build.gradle.kts'
@@ -31,6 +32,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Test packaged ELF verification
         run: python3 tools/verify-rust-apk.py --self-test
+      - name: Test device evidence parser and APK identity
+        run: python3 tools/rust-device-evidence.py --self-test
       - name: Prepare pinned Rust and Android NDK
         run: bash tools/setup-rust-android.sh
       - name: Test child ownership and descriptor inheritance on Linux
@@ -57,12 +60,21 @@ jobs:
           python3 tools/verify-clone-shortcuts.py --self-test
           bash tools/verify-clone-apk.sh app/build/outputs/apk/clone/app-clone.apk
           python3 tools/verify-rust-apk.py device-test app/build/outputs/apk/clone/app-clone.apk
+      - name: Record exact device test kit identity
+        run: |
+          set -euo pipefail
+          SOURCE="$(git rev-parse HEAD)"
+          cd app/build/outputs/apk
+          sha256sum clone/app-clone.apk androidTest/clone/*.apk > SHA256SUMS
+          printf '%s\n' "$SOURCE" > SOURCE_COMMIT
       - uses: actions/upload-artifact@v7
         with:
           name: Vitrum-Rust-Clone-device-test
           path: |
             app/build/outputs/apk/clone/app-clone.apk
             app/build/outputs/apk/androidTest/clone/*.apk
+            app/build/outputs/apk/SHA256SUMS
+            app/build/outputs/apk/SOURCE_COMMIT
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
@@ -87,6 +99,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rust-optimized"
           cp "$APK" "$RUNNER_TEMP/rust-optimized/Vitrum-Rust-Optimized-Clone.apk"
           (cd "$RUNNER_TEMP/rust-optimized" && sha256sum Vitrum-Rust-Optimized-Clone.apk > SHA256SUMS)
+          git rev-parse HEAD > "$RUNNER_TEMP/rust-optimized/SOURCE_COMMIT"
       - uses: actions/upload-artifact@v7
         with:
           name: Vitrum-Rust-Optimized-Clone

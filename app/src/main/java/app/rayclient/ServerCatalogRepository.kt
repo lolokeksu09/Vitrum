@@ -26,7 +26,8 @@ internal data class CatalogSource(
     val pingBusy: Boolean,
     val connected: Boolean,
     val routeBusy: Boolean,
-    val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap()
+    val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap(),
+    val refreshHistory: Map<String, List<SubscriptionRefreshStatus>> = emptyMap()
 )
 
 internal interface ServerCatalogRepository {
@@ -36,6 +37,7 @@ internal interface ServerCatalogRepository {
     fun internetNow(): Boolean
     fun initialFilters(): CatalogFilters
     fun stats(link: String): Stat?
+    fun comparisonStats(link: String, period: CatalogHistoryPeriod, now: Long): List<ComparisonMethodStat> = emptyList()
     fun setSort(sort: CatalogSort)
     fun refreshAll()
     fun refresh(id: String)
@@ -72,7 +74,7 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
         when { AppState.sortRating -> CatalogSort.RATING; AppState.sortPing -> CatalogSort.PING; else -> CatalogSort.DEFAULT },
         HealthUi.version, AppState.subBusy, AppState.pingBusy, RayVpnService.connected,
         RayVpnService.switching || RayVpnService.busy || RayVpnService.blocked || AppState.quickBusy,
-        SubscriptionRefreshUi.states.toMap()
+        SubscriptionRefreshUi.states.toMap(), SubscriptionRefreshUi.history.toMap()
     )
 
     override fun initialFilters() = CatalogFilters(AppState.query, AppState.countryFilter, AppState.onlyFav)
@@ -85,6 +87,8 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
     }.getOrDefault(false)
 
     override fun stats(link: String) = Health.catalogStats(link)
+    override fun comparisonStats(link: String, period: CatalogHistoryPeriod, now: Long) =
+        Health.comparisonStats(link, period, now)
 
     override fun setSort(sort: CatalogSort) = CatalogActions.setSort(sort)
 

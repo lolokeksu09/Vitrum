@@ -354,6 +354,32 @@ mod tests {
     }
 
     #[test]
+    fn repeated_failed_exec_and_stop_preserve_live_peer() {
+        let mut r = Registry::new();
+        let peer = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+        let mut previous = peer;
+        for _ in 0..8 {
+            assert!(r.start(&mut Command::new("/no-such-vitrum-executable")).is_err());
+            let mut invalid = Command::new("true");
+            inherit_fd(&mut invalid, i32::MAX);
+            assert!(r.start(&mut invalid).is_err());
+            let current = r.start(&mut Command::new("sleep").arg("30")).unwrap();
+            assert!(current > previous);
+            if previous != peer { r.stop(previous); }
+            assert!(r.running(peer));
+            assert!(r.running(current));
+            r.stop(current);
+            assert!(!r.running(current));
+            previous = current;
+        }
+        assert_eq!(r.children.len(), 1);
+        assert!(r.running(peer));
+        r.stop(peer);
+        assert!(r.retired.is_empty());
+        assert!(r.children.is_empty());
+    }
+
+    #[test]
     fn natural_exit_retires_handle_without_reusing_it() {
         let mut r = Registry::new();
         let a = r.start(&mut Command::new("true")).unwrap();

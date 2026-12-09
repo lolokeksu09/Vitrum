@@ -127,6 +127,26 @@ class ShieldTest {
         assertTrue(Shield.evaluate(extra(net = skew(-20 * 60_000L))).first { it.key == "clock" }.detail.contains("отстают"))
     }
 
+    @Test fun staleClockEvidenceCannotOverrideCurrentSystemSetting() {
+        val stale = ShieldNet(emptyList(), null, null, "", NOW - 300_001, "s1", 100L, 0)
+        val changed = ShieldNet(emptyList(), null, null, "", NOW - 1000, "other", 100L, 0)
+        val future = ShieldNet(emptyList(), null, null, "", NOW + 1, "s1", 100L, 0)
+        for (net in listOf(stale, changed, future)) {
+            val result = check(extra(net = net, auto = false), "clock")
+            assertEquals(St.WARN, result.st)
+            assertTrue(result.detail.contains("Автоматическая дата"))
+            assertTrue(Shield.evaluate(extra(net = net)).none { it.key == "clock" })
+        }
+    }
+
+    @Test fun ipv6AndDohSettingsAreNotMeasuredLeakEvidence() {
+        val checks = Shield.evaluate(input())
+        assertEquals(St.UNKNOWN, checks.single { it.key == "ipv6" }.st)
+        assertEquals(0, checks.single { it.key == "ipv6" }.weight)
+        assertEquals(St.INFO, checks.single { it.key == "doh" }.st)
+        assertTrue(checks.single { it.key == "doh" }.detail.contains("зависит от правил"))
+    }
+
     @Test fun otherVpnAndVpnAppsAreInfoOnly() {
         val l = Shield.evaluate(extra(ifaces = listOf("tun0"), apps = listOf("Alpha", "Beta")))
         assertEquals(St.WARN, l.first { it.key == "othervpn" }.st)

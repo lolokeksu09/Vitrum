@@ -371,7 +371,8 @@ private fun ShieldCheckRow(ch: Check, apply: (Act) -> Unit, battery: () -> Unit)
                 Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleSmall)
                 Text(I18n.tr(ShieldPresentation.statusLabel(ch.st)), style = MaterialTheme.typography.labelMedium,
                     color = shieldColor(ch.st))
-                if (ch.st == St.BAD || ch.st == St.WARN) ShieldHint(ShieldPresentation.advice(ch))
+                ShieldHint(ShieldPresentation.evidenceLabel(ch))
+                if (ch.st == St.BAD || ch.st == St.WARN || ch.st == St.UNKNOWN) ShieldHint(ShieldPresentation.advice(ch))
                 if (ch.act != Act.NONE) TextButton({ apply(ch.act) }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
                 if (ch.key == "battery" && ch.st == St.WARN) TextButton(battery, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Настройки батареи")) }
                 ShieldDetails { ShieldHint(ch.detail) }
@@ -387,6 +388,8 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
                            onStrengthen: (List<Act>) -> Unit) {
     val checks = ShieldPresentation.overviewChecks(ui.checks, dns)
     val warnings = ShieldPresentation.attention(checks)
+    val unverified = ShieldPresentation.unverified(checks)
+    var showAllWarnings by rememberSaveable { mutableStateOf(false) }
     val state = ShieldPresentation.status(checks)
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -396,7 +399,7 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
                 Text(I18n.tr(if (state == St.OK) "Проверенные пункты в порядке" else ShieldPresentation.statusLabel(state)), style = MaterialTheme.typography.headlineSmall, color = shieldColor(state))
             }
             ShieldHint("Состояние настроек и локальных проверок. Отсутствие утечек не подтверждено.")
-            listOf(St.WARN to warnings.size, St.UNKNOWN to checks.count { it.st == St.UNKNOWN }, St.OK to checks.count { it.st == St.OK }).forEach { (kind, count) ->
+            listOf(St.BAD to checks.count { it.st == St.BAD }, St.WARN to checks.count { it.st == St.WARN }, St.UNKNOWN to unverified.size, St.OK to checks.count { it.st == St.OK }).forEach { (kind, count) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ShieldMark(kind)
                     Spacer(Modifier.width(8.dp))
@@ -418,14 +421,34 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
     }
     if (warnings.isNotEmpty()) {
         GroupTitle("Рекомендации")
-        warnings.take(3).forEach { ch ->
+        (if (showAllWarnings) warnings else warnings.take(3)).forEach { ch ->
             Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleMedium)
+                    ShieldHint(ShieldPresentation.evidenceLabel(ch))
                     ShieldHint(ShieldPresentation.advice(ch))
                     if (ch.act != Act.NONE) TextButton({ onApply(ch.act) }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
                     else if (ch.key == "battery") TextButton(onBattery, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Настройки батареи")) }
                     else TextButton({ onOpen(ShieldPresentation.category(ch.key)) }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Подробнее")) }
+                }
+            }
+        }
+    }
+    if (warnings.size > 3) TextButton({ showAllWarnings = !showAllWarnings },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(I18n.tr(if (showAllWarnings) "Свернуть рекомендации" else "Показать все рекомендации"))
+    }
+    if (unverified.isNotEmpty()) {
+        GroupTitle("Не проверено")
+        Panel {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShieldHint("Эти пункты не подтверждают ни наличие, ни отсутствие утечки.")
+                unverified.forEach { ch ->
+                    Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleSmall)
+                    ShieldHint(ShieldPresentation.advice(ch))
+                    TextButton({ onOpen(ShieldPresentation.category(ch.key)) }, Modifier.heightIn(min = 48.dp)) {
+                        Text(I18n.tr("Подробнее"))
+                    }
                 }
             }
         }

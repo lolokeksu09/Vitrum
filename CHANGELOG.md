@@ -1,6 +1,22 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.15 — testing candidate (not published)
+## Vitrum 2.1.16 — testing candidate (not published)
+
+[Candidate notes and release gates](docs/releases/v2.1.16.md)
+
+- Smart Connect discards obsolete measurements and rechecks the measured server after VPN permission; auto-server decisions do not rely on history belonging to a replaced plan.
+- Smart Gaming distinguishes incomplete checks from failed HTTP responses, uses one ranking for recommendations and the list, and displays actual measurement counts.
+- Compare up to four servers over retained 24-hour or seven-day history, with per-method success rates, median and P90 when enough observations exist.
+- Subscription details show queued/running states, recent refresh attempts, fallback usage and typed failure reasons; history is process-local.
+- Privacy Shield separates unverified observations from warnings and explains evidence limitations and recommended actions.
+- Journal projections reuse unchanged data, idle polling backs off to 2.4 seconds, identical idle graph writes are avoided and monthly totals use the matching date range.
+- Refined home dashboard, connection status card, navigation and adaptive traffic layout.
+- Backup operations use a retained ViewModel and application-context repository; existing archive encryption, data formats and destructive confirmation remain.
+- Rust qualification adds repeated lifecycle tests and exact APK/source identity checks; the runtime and ABI remain unchanged.
+
+V13–V21 individual PRs #278–#286 passed CI. Combined integration commit `20205f93d3cc34d610a534fc0007bd116c4a3582`; combined CI, signed APK and physical acceptance remain pending.
+
+## Vitrum 2.1.15 — signed testing pre-release (2026-12-08)
 
 [Candidate notes and release gates](docs/releases/v2.1.15.md)
 
@@ -11,7 +27,7 @@
 - Shared headers adapt to compact screens and enlarged text; long messages scroll; catalog actions and states are accessible to screen readers.
 - Rust collects confirmed exited child processes on the next spawn. Packaged native ELF checks validate ARM64 identity, segment bounds and 16 KiB alignment. Superseded Rust qualification runs are cancelled.
 
-Integrated by [PR #276](https://github.com/lolokeksu09/Vitrum/pull/276) into main at `e089054025159ed062ac43d0882e6f7f292aad52`. Its tree matches the tested combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. PR checks, Android 13 startup smoke and Rust qualification passed on the combined head; post-merge PR checks passed. The version preparation revision, signed APK, physical ARM64 acceptance and measured performance remain separate gates.
+Integrated by [PR #276](https://github.com/lolokeksu09/Vitrum/pull/276) into main at `e089054025159ed062ac43d0882e6f7f292aad52`. Its tree matches the tested combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. PR checks, Android 13 startup smoke and Rust qualification passed on the combined head; post-merge PR checks passed. Published source `c3fc65edad6141f37a4fe6d27bf682137ca6dc40`; official APK SHA-256 `ba3ef1fbfe0ccc96e499ea53688f9fd6974d6841a296de596ee4b1d2548c69da`. Author certificate verification is reported in the published release notes. Physical ARM64 acceptance and measured performance remain separate gates.
 
 ## Vitrum 2.1.14 — signed testing pre-release (2026-12-07)
 

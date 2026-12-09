@@ -27,6 +27,25 @@ class SmartGamingPolicyTest {
         assertEquals(stable, SmartGamingPolicy.choose(listOf(spiky, stable)))
     }
 
+    @Test fun displayedOrderAgreesWithRecommendationAndPenalizesIncompleteRows() {
+        val stable = row("stable", List(12) { 65 })
+        val spiky = row("spiky", List(11) { 20 } + 400)
+        val incomplete = row("incomplete", listOf(1))
+        val failedSetup = row("unknown", emptyList())
+        val rows = listOf(incomplete, failedSetup, spiky, stable)
+        val ordered = SmartGamingPolicy.order(rows)
+        assertEquals(listOf(stable, spiky, incomplete, failedSetup), ordered)
+        assertSame(ordered.first(), SmartGamingPolicy.choose(rows))
+        assertEquals(stable.score, SmartGamingPolicy.score(stable), 0.0)
+    }
+
+    @Test fun onlyCompletedActualSeriesCanEnterHistory() {
+        assertFalse(SmartGamingPolicy.recordable(row("setup", emptyList())))
+        assertFalse(SmartGamingPolicy.recordable(row("partial", listOf(20, -1))))
+        assertTrue(SmartGamingPolicy.recordable(row("complete", List(12) { 20 })))
+        assertTrue(SmartGamingPolicy.recordable(row("failed", List(12) { -1 })))
+    }
+
     @Test fun tiesAreDeterministicAndSampleCountsAreReal() {
         val a = row("a", List(12) { 40 })
         val b = row("b", List(12) { 40 })

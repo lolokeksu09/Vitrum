@@ -93,6 +93,11 @@ class MainActivity : ComponentActivity() {
             initializer { OnboardingViewModel(LegacyOnboardingRepository(applicationContext, settingsRepository)) }
         })[OnboardingViewModel::class.java]
     }
+    internal val backupViewModel by lazy(LazyThreadSafetyMode.NONE) {
+        androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer { BackupViewModel(LegacyBackupRepository(applicationContext)) }
+        })[BackupViewModel::class.java]
+    }
     internal val trafficViewModel by lazy(LazyThreadSafetyMode.NONE) {
         androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
             initializer { TrafficViewModel(LegacyTrafficRepository(applicationContext, settingsRepository)) }
@@ -119,14 +124,33 @@ class MainActivity : ComponentActivity() {
         finishVpnPermission(it.resultCode == Activity.RESULT_OK)
     }
 
+    private val backupCreate = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        backupViewModel.exportResult(it?.toString()?.takeUnless { locked })
+    }
+    private val backupPick = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+        backupViewModel.importResult(it?.toString()?.takeUnless { locked })
+    }
+
+    internal fun chooseBackupImport() {
+        if (locked || !backupViewModel.beginImport()) return
+        try { backupPick.launch(arrayOf("*/*")) }
+        catch (_: Exception) { backupViewModel.pickerFailed() }
+    }
+
+    internal fun chooseBackupExport(password: String) {
+        if (locked || !backupViewModel.submitExportPassword(password)) return
+        try { backupCreate.launch("vitrum-backup.vitrumbak") }
+        catch (_: Exception) { backupViewModel.pickerFailed() }
+    }
+
     private fun finishVpnPermission(granted: Boolean) {
         if (homeViewModel.finishVpnPermission(granted && !locked && !AppState.frozen && !Demo.active)) {
             ContextCompat.startForegroundService(this, Intent(this, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
         }
     }
 
-    private fun requestVpnStart() {
-        if (locked || AppState.frozen || Demo.active || !homeViewModel.beginVpnPermission()) return
+    private fun requestVpnStart(request: QuickStart? = null) {
+        if (locked || AppState.frozen || Demo.active || !homeViewModel.beginVpnPermission(request)) return
         try {
             val intent = VpnService.prepare(this)
             if (intent != null) vpnPermission.launch(intent)
@@ -251,8 +275,8 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(quickRequest) {
             val request = quickRequest ?: return@LaunchedEffect
             if (homeViewModel.takeQuickConnect(request)) {
-                // A stale probe must never toggle (and stop) a newer active VPN.
-                requestVpnStart()
+                // Preserve measured plan, endpoint and freshness through Android permission.
+                requestVpnStart(request)
             }
         }
         LaunchedEffect(AppState.pendingConnect) {
@@ -324,6 +348,7 @@ class MainActivity : ComponentActivity() {
         // Diagnostics are global: a result must remain visible even if the user
         // leaves Settings before a background check completes.
         DiagDialog()
+        BackupDialogs()
         // Keep onboarding behind the add-server dialog: the first-run "Ввести самому"
         // action must open a usable input rather than an obscured second window.
         if (!AppState.onboarded) OnboardingDialog()

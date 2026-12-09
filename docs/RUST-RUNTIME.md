@@ -65,3 +65,7 @@ PR #213 merged at `4c8942af558df5bb60b931f42e528a8548016410` after all three CI 
 ## Maintainer-authorized testing pre-release
 
 The maintainer requests a signed 2.1.7 pre-release before the complete physical matrix. This supersedes the earlier requirement to finish all physical tests before signing for a testing pre-release only. Manual dispatch must explicitly enable `allow_pending_rust_prerelease`; automatic tag builds retain the strict guard. Failed acceptance remains blocked. No pending result is converted to PASS; the full matrix and exact signed APK acceptance remain mandatory before stable promotion. Previous 3/3 instrumentation and positive Clone smoke are maintainer reports, not the complete matrix.
+
+## V21 qualification follow-up
+
+The existing Rust runtime and JNI ABI are unchanged. Add one host regression for repeated failed exec/invalid descriptor and successful start/stop while an independently owned peer remains alive. The opt-in ARM64 test kit adds a six-round synthetic pipe descriptor lifecycle test interleaving invalid descriptors with successful execs and stale-handle stop calls. The test does not send network traffic or establish a real TUN; it cannot prove absence of leaked descriptors or processes outside the observed handles. CI builds the instrumentation kit and records SHA256SUMS plus the exact checked-out SOURCE_COMMIT (which may be a PR merge revision). Validate these before a device run. The signed release, real 4 KiB/16 KiB tests and the physical promotion record remain separate gates.

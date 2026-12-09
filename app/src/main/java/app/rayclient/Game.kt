@@ -7,8 +7,9 @@ import java.net.URL
 class GameLive(val last: Int, val avg: Int, val jitter: Int, val loss: Int, val samples: List<Int>)
 class GameRow(val id: String, val name: String, val avg: Int, val min: Int, val max: Int, val jitter: Int, val loss: Int, val connectMs: Int, val note: String,
     val sampleCount: Int = 0, val successCount: Int = 0) {
-    /** Меньше — лучше: средняя задержка + штраф за джиттер и потери. Сервер без ответов — в конец. */
-    val score: Double get() = if (avg < 0) 1e9 else avg + 2.0 * jitter + 8.0 * loss
+    /** Shared ranking: latency, variation, failed HTTP attempts and spikes. */
+    val score: Double get() = if (avg < 0) Double.POSITIVE_INFINITY
+        else avg + 2.0 * jitter + 8.0 * loss + 0.25 * (max - avg).coerceAtLeast(0)
 }
 class Target(val host: String, val port: Int, val path: String)
 
@@ -100,15 +101,21 @@ object Series_ {
         try {
             val c0 = tun.open()
             if (!allowed()) return Series(c0, emptyList(), "Отменено")
-            if (c0 < 0) return Series(-1, List(n) { -1 }, tun.note)
-            tun.ping()
+            if (c0 < 0) return Series(-1, emptyList(), tun.note)
+            // Exclude warm-up. Never record a missing tunnel as an attempted HEAD.
+            var opened = tun.ping() >= 0
             for (i in 0 until n) {
                 if (!allowed()) return Series(c0, rtts, "Отменено")
+                if (!opened) {
+                    opened = tun.open() >= 0
+                    if (!allowed()) return Series(c0, rtts, "Отменено")
+                    if (!opened) return Series(c0, rtts, tun.note)
+                }
                 val r = tun.ping()
                 if (!allowed()) return Series(c0, rtts, "Отменено")
-                if (r < 0 && tun.open() >= 0 && allowed()) tun.ping()
                 rtts += r
-                if (allowed()) Thread.sleep(gapMs)
+                opened = r >= 0
+                if (i + 1 < n && allowed()) Thread.sleep(gapMs)
             }
             return Series(c0, rtts, if (allowed()) tun.note else "Отменено")
         } finally { tun.close() }

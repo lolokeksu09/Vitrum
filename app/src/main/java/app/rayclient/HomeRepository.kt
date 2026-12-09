@@ -43,7 +43,7 @@ internal data class HomeSource(
 )
 internal data class QuickSelection(val selectedId: String?, val token: Long, val pool: List<Server>)
 internal data class QuickStart(val serverId: String, val token: Long, val link: String,
-    val plan: AutoPlan? = null, val strategy: Int = 0) {
+    val plan: AutoPlan? = null, val strategy: Int = 0, val evidence: SmartConnectEvidence? = null) {
     fun matches(server: Server?): Boolean = server?.id == serverId && server.link == link
     override fun toString() = "QuickStart(serverId=$serverId, token=$token)"
 }
@@ -121,7 +121,7 @@ internal object LegacyHomeRepository : HomeRepository {
     override fun finishQuick(selection: QuickSelection, best: SmartConnectResult?): QuickStart? = synchronized(AppState) {
         val link = connection()
         AppState.quickBusy = false
-        if (!HomeActionPolicy.quickStillCurrent(selection, link) || AppState.frozen) return null
+        if (!HomeActionPolicy.quickStillCurrent(selection, link) || AppState.frozen || Demo.active) return null
         val candidate = selection.pool.firstOrNull { it.id == best?.decision?.serverId }
         if (candidate == null || best == null) {
             AppState.message = I18n.tr("Не нашёл отвечающих серверов")
@@ -129,16 +129,18 @@ internal object LegacyHomeRepository : HomeRepository {
         }
         val current = AppState.servers.firstOrNull { it.id == candidate.id }
         val plan = if (candidate.isAuto) AutoStore.get(AppState.context(), candidate.link) else null
-        if (!best.matches(current, plan, AppState.balancerStrategy)) return null
+        if (!best.matches(current, plan, AppState.balancerStrategy, AppState.pingUrl,
+                android.os.SystemClock.elapsedRealtime())) return null
         // IDs may survive a refresh; commit only the measured route and only after accepted save.
         if (!IdleServerSelection.commit(candidate)) return null
         AppState.message = I18n.tr("Smart Connect: ${best.decision.pingMs} мс, история: ${best.decision.historyCount} проверок")
-        QuickStart(candidate.id, link.evidenceToken, candidate.link, plan, best.strategy)
+        QuickStart(candidate.id, link.evidenceToken, candidate.link, plan, best.strategy, best.evidence)
     }
     override fun cancelQuick() { AppState.quickBusy = false }
     override fun canStart(request: QuickStart): Boolean = synchronized(AppState) {
         val server = AppState.servers.firstOrNull { it.id == request.serverId }
-        HomeActionPolicy.canStart(request, connection()) && !AppState.frozen && request.matches(server) &&
+        HomeActionPolicy.canStart(request, connection()) && !AppState.frozen && !Demo.active && request.matches(server) &&
+            (request.evidence?.matches(AppState.pingUrl, android.os.SystemClock.elapsedRealtime()) != false) &&
             (server?.isAuto != true || (request.plan != null && request.strategy == AppState.balancerStrategy &&
                 AutoStore.get(AppState.context(), request.link) === request.plan))
     }

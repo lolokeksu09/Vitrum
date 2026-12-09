@@ -75,7 +75,8 @@ object TrafficLog {
     @Synchronized internal fun monthTotals(today: LocalDate = LocalDate.now()): TrafficTotals {
         val prefix = java.time.YearMonth.from(today).toString() + "-"
         var total = TrafficTotals()
-        for ((day, value) in days) if (day.startsWith(prefix))
+        // ISO dates are sorted: inspect only entries for the requested month.
+        for ((_, value) in days.subMap(prefix, true, prefix + "\uffff", false))
             total += TrafficTotals(value[0], value[1], value[2])
         return total
     }

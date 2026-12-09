@@ -281,3 +281,7 @@ V6 MVVM traffic slice: extract device traffic history observation and limit pres
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
 Next gate: [2.1.14 testing candidate](releases/v2.1.14.md), exact-head CI, maintainer-approved signed pre-release and device acceptance. Broader modernization stages remain in progress.
+
+## V13–V22 functional follow-up — proposed scope after V1–V12
+
+Main app only. V13 improves the existing Smart Connect evidence freshness and permission ownership; V14 gaming quality, V15 catalog statistics, V16 subscription usability, V17 Shield explanations, V18 measured performance, V19 UI/UX, V20 remaining MVVM ownership, V21 Rust device qualification, V22 release acceptance. Each later slice requires confirmed scope and source inspection; do not infer completion. V13 candidate retains existing score weights, favorite pool, probe limits, data formats and manual connect. Exact-head tests and physical acceptance pending.

@@ -102,3 +102,39 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V13 Smart Connect evidence candidate
+
+Freshness is measured per successful probe on elapsedRealtime, not batch completion. The existing five-minute window is reused. Smart Connect uses neutral prior plus the fresh success for JSON auto plans, whose stored link history lacks plan identity. The measured URL and context remain in memory and survive the permission gate; ordinary manual permission remains unchanged. No new network calls or persistent schema changes.
+
+### V14 Smart Gaming candidate
+
+The explicit series runner distinguishes failed setup from measured failures and ends an incomplete series on failed recovery. Only actual complete series enter GAME history. The same score and ordering are shared by the recommendation and displayed catalog; incomplete observations remain visible but not eligible. The active VPN live game sampler is unchanged.
+
+### V15 server comparison candidate
+
+The comparison dialog observes a separate lifecycle-scoped projection of selected IDs, existing repository snapshots and the chosen history window. Only up to four selected rows receive extended same-method summaries, with deduplicated reads per link and cancellation between rows. The one-minute refresh is local and exists only while subscribed. The stored Health schema, retention bounds and ranking algorithm are unchanged. Displayed seven-day history is limited to retained samples, not continuous uptime or plan-specific evidence.
+
+### V16 subscription refresh journal candidate
+
+SubscriptionRefreshJournal is the process-local projection of the existing serialized lease owner. A terminal outcome retires its key once; release cancels only a remaining owner. The history is capped at eight attempts per subscription and 128 completed subscription histories. Only typed failure categories, timestamps, phases and fallback flags are retained. The existing catalog repository and ViewModel expose the current subscription data and journal. Deletion, URL move and JSON-mode invalidation clear the corresponding journal. No disk migration or extra probes.
+
+### V17 Privacy Shield presentation candidate
+
+A single current network observation is reused for IP, ports and time. The presentation layer distinguishes settings, limited observations and unknown actual routes; prioritizes critical and protection-related warnings; and provides manual paths to existing details. Unknown IPv6 has zero weight. No change to numeric scoring formula, network endpoints, consent, routing or persisted settings.
+
+### V18 performance candidate
+
+The journal projection owns a bounded cache for one current immutable traffic/event snapshot, reused until the active observer stops. No additional persistent journal store. Empty EOF polling backs off from 800 to 2400 ms, while new bytes, rotation and failures reset the interval. The service still samples traffic once per second; only identical full idle chart state avoids mutation. The existing TreeMap monthly totals use its matching key range. No change to VPN routing, watchdog, accounting schema or limits.
+
+### V19 main dashboard design candidate
+
+The home screen uses existing Material tokens, a bounded 680dp content column and a status-accented surface, without decorative continuous animation. The Shield entry is navigation rather than an implicit protection verdict; full analysis remains in the dedicated screen. Compact traffic graphs stack and large-font server details expand. Root tab identities, selection/back behavior and existing action callbacks remain unchanged.
+
+### V20 backup MVVM candidate
+
+The backup vertical slice owns operation state in BackupViewModel, uses a repository with application context for crypto and I/O dispatchers, and leaves system document pickers/restart actions to MainActivity. The observable state contains phase and counts only; no document URI, password or decoded preferences. No SavedStateHandle or on-disk recovery queue. Restore uses the existing Backup.restore transaction and requires explicit confirmation. No changes to the archive format, KDF, protected keys, routing or persisted settings.
+
+### V21 Rust qualification candidate
+
+No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.

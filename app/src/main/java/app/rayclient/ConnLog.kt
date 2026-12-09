@@ -18,6 +18,19 @@ data class ConnEntry(val host: String, val isIp: Boolean, val port: Int, val pro
     val key: String get() = "$host|$out"
 }
 
+/** Only successful unchanged EOF polls back off. Active reads/errors keep 800 ms cadence. */
+internal class ConnLogPollCadence {
+    private var emptyPolls = 0
+    fun next(idle: Boolean): Long {
+        emptyPolls = if (idle) (emptyPolls + 1).coerceAtMost(3) else 0
+        return when (emptyPolls) {
+            0, 1 -> 800L
+            2 -> 1600L
+            else -> 2400L
+        }
+    }
+}
+
 /**
  * Журнал соединений: разбирает access-лог Xray и держит последние адреса в памяти. Сам Xray пишет access-лог во временный файл в filesDir
  * (обрезается на 2 МБ и стирается при отключении). Какое приложение сделало запрос, Xray не сообщает, поэтому журнал по адресам, а не по программам.
@@ -33,6 +46,7 @@ object ConnLog {
     private val published = MutableStateFlow<List<ConnEntry>>(emptyList())
     val snapshots = published.asStateFlow()
     private val re = Regex("""accepted\s+(\S+)\s+\[([^\]\s]+)\s+(->|>>)\s+([^\]\s]+)\]""")
+    private val secondLevelZones = setOf("co", "com", "org", "net", "gov", "edu", "ac")
     private val ipv4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
 
     /** Строка access-лога → соединение. Скрывает служебные входы (замеры, DNS самого Xray). Стрелка «->» — сработало правило, «>>» — выход по умолчанию. */
@@ -79,8 +93,7 @@ object ConnLog {
     fun baseDomain(host: String): String {
         if (isIp(host)) return host
         val l = host.split('.'); if (l.size <= 2) return host
-        val sld = setOf("co", "com", "org", "net", "gov", "edu", "ac")
-        return if (l.last().length == 2 && l[l.size - 2] in sld && l.size >= 3) l.takeLast(3).joinToString(".") else l.takeLast(2).joinToString(".")
+        return if (l.last().length == 2 && l[l.size - 2] in secondLevelZones && l.size >= 3) l.takeLast(3).joinToString(".") else l.takeLast(2).joinToString(".")
     }
 
     /** Projection uses one immutable snapshot for rows and totals. */
@@ -129,21 +142,28 @@ object ConnLog {
         val t = Thread({
             val cursor = ConnLogReadCursor()
             var observedClear = initialClear
+            val cadence = ConnLogPollCadence()
             try {
                 while (!Thread.currentThread().isInterrupted) {
                     val (revision, boundary) = synchronized(this) {
                         if (epoch != readerEpoch) return@Thread
                         clearEpoch to clearBoundary
                     }
+                    var idle = false
                     try {
                         if (file.exists()) {
                             val batch = mutableListOf<ParsedConn>()
                             RandomAccessFile(file, "r").use { raf ->
-                                if (revision != observedClear) {
+                                val sameRevision = revision == observedClear
+                                if (!sameRevision) {
                                     cursor.reset(boundary ?: ConnLogReadCursor.end(raf))
                                     observedClear = revision
                                 }
+                                val before = cursor.position
+                                val length = raf.length()
                                 cursor.read(raf) { parse(it)?.let { entry -> batch += entry } }
+                                idle = sameRevision && length == before && cursor.position == before &&
+                                    raf.length() == before
                             }
                             synchronized(this) {
                                 if (epoch != readerEpoch) return@Thread
@@ -156,6 +176,7 @@ object ConnLog {
                                     // Preserve the existing 2 MB rotation policy. A failed
                                     // truncation must not rewind the cursor and replay records.
                                     if (file.length() > 2_000_000L) {
+                                        idle = false
                                         val truncated = runCatching {
                                             RandomAccessFile(file, "rw").use { it.setLength(0) }
                                         }.isSuccess
@@ -171,7 +192,7 @@ object ConnLog {
                         // Transient file replacement/read errors must not terminate the reader.
                         // Retry on the existing polling cadence, without a busy loop.
                     }
-                    Thread.sleep(800)
+                    Thread.sleep(cadence.next(idle))
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()

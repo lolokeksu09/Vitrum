@@ -68,6 +68,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 
@@ -147,7 +149,6 @@ private fun QuickAction(mod: Modifier, text: String, enabled: Boolean = true, on
 
 @Composable
 internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: Boolean = false, openServers: () -> Unit) {
-    val act = this
     val model = homeViewModel
     val screen = model.state.collectAsStateWithLifecycle()
     val ui by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.chrome } }
@@ -172,37 +173,42 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         connected -> Pal.Green
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalTabBottom.current + 16.dp)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()
+        .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalTabBottom.current + 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(end = 10.dp).size(34.dp))
             Text(BRAND, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
-            val shield by remember { derivedStateOf { Shield.score(Shield.evaluate(act)) } }   // пересчёт только при смене настроек, а не каждую секунду
-            val shieldScore = shield.value
-            // красным плашка бывает только при критичной проблеме (утечка IP, чужой открытый порт); низкая оценка без неё — янтарная
-            val sc = if (shield.capReason != null) Pal.Red else if (shieldScore >= 8) Pal.Green else Pal.Amber
+            // A navigation shortcut, not a live verdict about leak protection.
             Pill(model::showShield, Tone.fill, Modifier.padding(end = 4.dp)) {
-                Icon(painterResource(R.drawable.ic_shield), I18n.tr("Щит приватности"), Modifier.size(15.dp), tint = sc); Spacer(Modifier.width(5.dp))
+                Icon(painterResource(R.drawable.ic_shield), I18n.tr("Щит приватности"), Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
                 Text(I18n.tr("Щит"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
             }
 
         }
-        Panel(Modifier.padding(top = 16.dp, bottom = 10.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(1.dp, statusTint.copy(alpha = 0.38f))
+        ) {
             Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(9.dp).clip(CircleShape).background(statusTint)
-                    )
-                    Spacer(Modifier.width(9.dp))
-                    Text(
-                        I18n.tr("Состояние соединения"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 0.3.sp
-                    )
+                Row(
+                    Modifier.clip(RoundedCornerShape(24.dp))
+                        .background(statusTint.copy(alpha = 0.10f))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(statusTint))
+                    Spacer(Modifier.width(8.dp))
+                    Text(I18n.tr("Состояние соединения"), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
                 }
                 Text(
                     I18n.tr(presentation.title),
-                    Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    Modifier.padding(top = 14.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.headlineLarge,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface
@@ -250,6 +256,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                         .clickable(role = Role.Button) { openServers() }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                 ) {
+                    val detailLines = UiValuePolicy.detailLines(LocalDensity.current.fontScale, 2)
                     Text(
                         I18n.tr("Сервер"),
                         style = MaterialTheme.typography.labelSmall,
@@ -274,7 +281,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                                 if (sel == null) I18n.tr("Нужно выбрать сервер") else nm,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 2,
+                                maxLines = detailLines,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -283,7 +290,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                                 Modifier.padding(top = 5.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = detailLines,
                                 overflow = TextOverflow.Ellipsis
                             )
                             source.uptime?.let { uptime ->
@@ -313,6 +320,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
             HomeTrafficPanel(screen)
         }
         // Secondary entry points stay below the connection action and server choice.
+        GroupTitle("Инструменты")
         Panel(Modifier.padding(bottom = 10.dp)) {
             SwitchRow("Kill switch", "", source.killSwitch) { model.toggleKillSwitch() }
             HorizontalDivider(color = Tone.divider)
@@ -334,24 +342,24 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_gamepad), null, Modifier.size(22.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                Icon(painterResource(R.drawable.ic_gamepad), null, Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
-                Text(I18n.tr("Игровой режим"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                val gamePing = source.gamePing
-                Text(
-                    I18n.tr(if (!source.gameMode) "выкл"
-                    else if (gamePing != null && gamePing >= 0) "$gamePing мс" else "вкл"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (source.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Icon(RayIcons.Chevron, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(I18n.tr("Игровой режим"), style = MaterialTheme.typography.titleSmall)
+                    val gamePing = source.gamePing
+                    Text(I18n.tr(if (!source.gameMode) "выкл"
+                        else if (gamePing != null && gamePing >= 0) "$gamePing мс" else "вкл"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (source.gameMode) Pal.Green else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(RayIcons.Chevron, null, Modifier.padding(start = 8.dp).size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
 
+    }
     }
 }
 
@@ -501,10 +509,13 @@ private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
     val total = traffic.total
     GroupTitle("Трафик")
     Panel(Modifier.padding(bottom = 10.dp)) {
-        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (VitrumAdaptiveLayout.stackTraffic(maxWidth.value, LocalDensity.current.fontScale)) {
+            Column(Modifier.fillMaxWidth()) {
             SpeedCol(Modifier.fillMaxWidth(), "↓ Загрузка", speed(down), Pal.Green, downHist)
             HorizontalDivider(color = Tone.divider)
             SpeedCol(Modifier.fillMaxWidth(), "↑ Отдача", speed(up), Pal.Blue, upHist)
+            }
         } else {
             Row(Modifier.height(IntrinsicSize.Min)) {
                 SpeedCol(Modifier.weight(1f), "↓ Загрузка", speed(down), Pal.Green, downHist)
@@ -512,13 +523,23 @@ private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
                 SpeedCol(Modifier.weight(1f), "↑ Отдача", speed(up), Pal.Blue, upHist)
             }
         }
-        HorizontalDivider(color = Tone.divider)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(size(total), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-            val dayTotal = traffic.today
-            Text(I18n.tr("Сегодня ${size(dayTotal)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        HorizontalDivider(color = Tone.divider)
+        AdaptiveActionPair(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            first = { metric ->
+                Column(metric, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(size(total), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
+                }
+            },
+            second = { metric ->
+                Column(metric, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(I18n.tr("Сегодня"), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(size(traffic.today), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
+                }
+            })
     }
 }
 

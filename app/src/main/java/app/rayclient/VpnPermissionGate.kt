@@ -6,18 +6,21 @@ package app.rayclient
 internal class VpnPermissionGate {
     private var pending: QuickStart? = null
 
-    fun begin(source: HomeSource): Boolean {
+    fun begin(source: HomeSource, measured: QuickStart? = null): Boolean {
         if (pending != null || !source.connection.idle) return false
         val server = source.selected ?: return false
         if (server.id != source.connection.selectedId) return false
-        pending = QuickStart(server.id, source.connection.evidenceToken, server.link)
+        if (measured != null && (!HomeActionPolicy.canStart(measured, source.connection) ||
+                !measured.matches(server))) return false
+        pending = measured ?: QuickStart(server.id, source.connection.evidenceToken, server.link)
         return true
     }
 
     /** Consume even on denial/staleness; repeated callbacks cannot start the service. */
-    fun finish(granted: Boolean, current: HomeSource): Boolean {
+    fun finish(granted: Boolean, current: HomeSource, validate: (QuickStart) -> Boolean = { false }): Boolean {
         val request = pending ?: return false
         pending = null
-        return granted && HomeActionPolicy.canStart(request, current.connection) && request.matches(current.selected)
+        return granted && HomeActionPolicy.canStart(request, current.connection) && request.matches(current.selected) &&
+            (request.evidence == null || validate(request))
     }
 }
