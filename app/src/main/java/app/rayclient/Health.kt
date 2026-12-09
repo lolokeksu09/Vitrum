@@ -119,6 +119,10 @@ object Health {
         map[k(link)]?.filter { it.t in (now - DAY_MS)..now && SmartConnectPolicy.comparable(it.method) }
             ?: emptyList()
 
+    /** Read retained history only for explicit comparison. Does not alter ranking or disk format. */
+    @Synchronized internal fun comparisonStats(link: String, period: CatalogHistoryPeriod, now: Long): List<ComparisonMethodStat> =
+        CatalogComparison.summarize(map[k(link)].orEmpty(), period, now)
+
     private fun summarize(samples: Collection<Sample>, now: Long, includeMethods: Boolean): Stat? {
         val day = samples.filter { now - it.t <= DAY_MS }
         if (day.isEmpty()) return null

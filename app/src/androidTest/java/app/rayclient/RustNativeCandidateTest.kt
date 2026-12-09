@@ -31,6 +31,10 @@ class RustNativeCandidateTest {
 
     @Test fun androidPipeDescriptorSurvivesExecAndParentFlagsRemain() {
         requireArm64Candidate()
+        runDescriptorRoundTrip()
+    }
+
+    private fun runDescriptorRoundTrip(previous: Int = -1): Int {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val exe = File(ctx.applicationInfo.nativeLibraryDir, "libvitrum_fd_probe.so")
         assertTrue("Install the instrumented Rust Clone with FD fixture", exe.isFile)
@@ -51,6 +55,8 @@ class RustNativeCandidateTest {
             handle = Native.start(exe.absolutePath, File(dir, "unused").absolutePath,
                 ctx.filesDir.absolutePath, log.absolutePath, read.fd)
             assertTrue("FD probe spawn failed", handle > 0)
+            assertTrue("Opaque handle must not be reused", handle > previous)
+            Native.stop(previous)
             val deadline = android.os.SystemClock.elapsedRealtime() + 5000
             while (Native.isRunning(handle) && android.os.SystemClock.elapsedRealtime() < deadline) {
                 Thread.sleep(20)
@@ -59,10 +65,21 @@ class RustNativeCandidateTest {
             assertEquals("FD_PROBE_PASS", log.readText().trim())
             assertEquals("Parent FD flags changed", before,
                 android.system.Os.fcntlInt(read.fileDescriptor, android.system.OsConstants.F_GETFD, 0))
+            return handle
         } finally {
             Native.stop(handle)
             pipe.forEach { runCatching { it.close() } }
             dir.deleteRecursively()
+        }
+    }
+
+    @Test fun repeatedDescriptorRoundsRecoverAfterFailedSpawn() {
+        requireArm64Candidate()
+        var previous = -1
+        repeat(6) {
+            invalidDescriptorRejectsSpawnBeforeExec()
+            previous = runDescriptorRoundTrip(previous)
+            assertFalse(Native.isRunning(previous))
         }
     }
 

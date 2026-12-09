@@ -27,7 +27,27 @@ internal object ShieldPresentation {
     }
 
     fun attention(checks: List<Check>): List<Check> =
-        checks.filter { it.st == St.BAD || it.st == St.WARN }.sortedBy { if (it.st == St.BAD) 0 else 1 }
+        checks.filter { it.st == St.BAD || it.st == St.WARN }.sortedWith(
+            compareBy<Check> { if (it.st == St.BAD) 0 else 1 }.thenBy {
+                when (it.key) {
+                    "kill", "alwayson" -> 0
+                    "ip", "dnsAudit", "signature" -> 1
+                    "transport", "subs", "reconnect" -> 2
+                    else -> 3
+                }
+            })
+
+    fun unverified(checks: List<Check>): List<Check> = checks.filter { it.st == St.UNKNOWN }
+
+    /** Evidence source, not a claim that the setting or observation proves protection. */
+    fun evidenceLabel(check: Check): String = when (check.key) {
+        "ip", "ports" -> "Ограниченная сетевая проверка"
+        "dnsAudit" -> "Анализ настроек DNS"
+        "ipv6" -> "Фактический маршрут не проверен"
+        "clock" -> "Системные данные или свежий сетевой замер"
+        "signature", "installer", "build", "battery", "othervpn", "vpnapps" -> "Локальные данные устройства"
+        else -> "Настройки приложения и системы"
+    }
 
     fun status(checks: List<Check>): St = when {
         checks.any { it.st == St.BAD } -> St.BAD
@@ -46,10 +66,13 @@ internal object ShieldPresentation {
     }
 
     fun advice(check: Check): String = when (check.key) {
-        "dnsAudit" -> check.detail
+        "dnsAudit" -> if (check.st == St.WARN)
+            "Проверьте правила DNS и исключения маршрутизации. Прямой маршрут по настройкам не доказывает утечку."
+        else "Откройте раздел DNS и выполните анализ настроек. Он не подтверждает фактические DNS-утечки."
         "alwayson" -> "Проверьте постоянный VPN и блокировку соединений без VPN."
         "battery" -> "Система может закрывать VPN в фоне."
-        "ports" -> "Открытые порты сами по себе не доказывают утечку."
+        "ports" -> if (check.st == St.UNKNOWN) "Запустите проверку подключения и портов."
+        else "Открытые порты сами по себе не доказывают утечку. Проверьте, какие локальные службы вам необходимы."
         "kill" -> "При сбое VPN трафик может идти напрямую."
         "reconnect" -> "После смены сети соединение может зависнуть."
         "subs" -> "Используйте подписки по HTTPS."
@@ -57,7 +80,10 @@ internal object ShieldPresentation {
         "build", "signature" -> "Проверьте источник установки Vitrum."
         "clock" -> "Проверьте автоматическую дату и время."
         "othervpn" -> "Проверьте, работает ли другой VPN."
-        "ip" -> "Сравнение IP не доказывает отсутствие утечек."
+        "ip" -> if (check.st == St.UNKNOWN)
+            "Откройте раздел IP. Сравнение с прямым IP выполняется только с отдельного согласия."
+        else "Проверьте выбранный сервер и правила маршрутизации. Сравнение IP не доказывает отсутствие утечек."
+        "ipv6" -> "Проверка доступности IPv6 через Xray не доказывает маршрут других приложений."
         else -> "Откройте подробности проверки."
     }
 }

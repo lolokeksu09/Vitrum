@@ -9,6 +9,17 @@ class TrafficLogTest {
     private val today = LocalDate.of(2026, 10, 7)
     @Before fun reset() = TrafficLog.clear()
 
+    @Test fun monthRangePreservesAllDaysAndExcludesAdjacentMonths() {
+        val date = LocalDate.of(2026, 12, 9)
+        TrafficLog.add("2026-11-30", 100, 100, true)
+        TrafficLog.add("2026-12-01", 2, 3, true)
+        TrafficLog.add("2026-12-31", 5, 7)
+        TrafficLog.add("2027-01-01", 100, 100, true)
+        assertEquals(TrafficTotals(7, 10, 5), TrafficLog.monthTotals(date))
+        assertEquals(TrafficTotals(100, 100, 200), TrafficLog.monthTotals(date.plusMonths(1)))
+        assertEquals(TrafficTotals(), TrafficLog.monthTotals(date.minusMonths(2)))
+    }
+
     @Test fun sumsPerDayWeekAndMonth() {
         TrafficLog.add("2026-10-07", 100, 10); TrafficLog.add("2026-10-07", 50, 5); TrafficLog.add("2026-10-03", 1000, 100)
         TrafficLog.add("2026-09-30", 7000, 700); TrafficLog.add("2026-09-01", 1, 1)

@@ -5,6 +5,15 @@ import org.junit.Test
 import java.io.File
 
 class ConnLogTest {
+    @Test fun emptyPollBackoffIsBoundedAndActivityResetsIt() {
+        val cadence = ConnLogPollCadence()
+        assertEquals(listOf(800L, 1600L, 2400L, 2400L), List(4) { cadence.next(true) })
+        assertEquals(800L, cadence.next(false))
+        assertEquals(800L, cadence.next(true))
+        assertEquals(1600L, cadence.next(true))
+        assertEquals(800L, cadence.next(false))
+    }
+
     @Test fun realXrayLines() {
         val f = File("src/test/fixtures/access-sample.log")
         assertTrue("нет фикстуры src/test/fixtures/access-sample.log", f.exists())

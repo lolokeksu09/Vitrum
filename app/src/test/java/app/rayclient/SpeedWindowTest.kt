@@ -5,6 +5,26 @@ import org.junit.Test
 import androidx.compose.runtime.snapshots.Snapshot
 
 class SpeedWindowTest {
+    @Test fun fullIdleWindowKeepsStateAndResumesOnNewTraffic() {
+        Speed.reset()
+        try {
+            repeat(40) { Speed.add(0, 0, 0) }
+            val down = Speed.down.toList()
+            val up = Speed.up.toList()
+            repeat(20) { Speed.add(0, 0, 0) }
+            assertSame(down, Speed.down.toList())
+            assertSame(up, Speed.up.toList())
+            Speed.add(5, 0, 5)
+            assertEquals(5L, Speed.down.last())
+            assertEquals(5L, Speed.total)
+            Speed.add(0, 0, 6)
+            assertEquals(6L, Speed.total)
+            assertEquals(40, Speed.down.size)
+            assertEquals(5L, Speed.down[38])
+            assertEquals(0L, Speed.down.last())
+        } finally { Speed.reset() }
+    }
+
     @Test fun boundedSpeedWindowKeepsBothDirectionsAndTotalInOneSnapshot() {
         Speed.reset()
         try {

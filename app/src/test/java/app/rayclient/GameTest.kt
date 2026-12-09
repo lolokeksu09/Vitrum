@@ -39,6 +39,47 @@ class GameTest {
         assertEquals("Отменено", result.note)
     }
 
+    private fun responseConnection(reply: String, written: java.io.ByteArrayOutputStream) = object : Conn {
+        override val input = java.io.ByteArrayInputStream(reply.toByteArray())
+        override val output = written
+        override fun close() = Unit
+    }
+
+    @Test fun failedSetupHasNoMeasuredLoss() {
+        val result = Series_.run({ throw java.io.IOException("setup failed") },
+            Target("example.org", 80, "/"), 12, gapMs = 0)
+        assertTrue(result.rtts.isEmpty())
+        assertFalse(SmartGamingPolicy.recordable(GameStats.row("a", "A", result)))
+    }
+
+    @Test fun failedReconnectDoesNotInventRemainingAttempts() {
+        val out = java.io.ByteArrayOutputStream()
+        var opens = 0
+        val result = Series_.run({
+            if (++opens == 1) responseConnection("HTTP/1.1 200 OK\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n", out)
+            else throw java.io.IOException("setup failed")
+        }, Target("example.org", 80, "/"), 12, gapMs = 0)
+        assertEquals(listOf(-1), result.rtts)
+        assertEquals(2, opens)
+        assertEquals(2, Regex("HEAD / HTTP/1.1").findAll(out.toString()).count())
+        assertFalse(SmartGamingPolicy.recordable(GameStats.row("a", "A", result)))
+    }
+
+    @Test fun successfulReconnectMeasuresActualNextRequest() {
+        val out = java.io.ByteArrayOutputStream()
+        var opens = 0
+        val reply = "HTTP/1.1 200 OK\r\n\r\nHTTP/1.1 204 No Content\r\n\r\n"
+        val result = Series_.run({
+            opens++
+            responseConnection(reply, out)
+        }, Target("example.org", 80, "/"), 2, gapMs = 0)
+        assertEquals(2, opens)
+        assertEquals(2, result.rtts.size)
+        assertEquals(-1, result.rtts.first())
+        assertTrue(result.rtts.last() >= 0)
+        assertEquals(3, Regex("HEAD / HTTP/1.1").findAll(out.toString()).count())
+    }
+
     @Test fun statsMath() {
         val l = GameStats.live(listOf(50, 60, 50, -1, 70))
         assertEquals(58, l.avg); assertEquals(20, l.loss); assertEquals(70, l.last)

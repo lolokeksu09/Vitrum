@@ -42,6 +42,42 @@ All six patches are integrated via PR #276 at `e089054025159ed062ac43d0882e6f7f2
 
 Smart Connect rejects successful results older than five minutes on the monotonic clock or from a changed probe URL. JSON auto-plan ranking uses only the fresh success, because stored link-based history cannot identify the measured plan. Preserve the measured context through the Android VPN permission callback and validate again before requesting service start. Manual connect, scoring weights, favorite pool, existing probes, routing and persistence remain unchanged. Four new JVM cases plus expanded plan identity checks; exact-head CI and device acceptance pending. This is not a service-level atomic handoff.
 
+## V14 Smart Gaming candidate
+
+The explicit gaming batch counts attempted HTTP HEAD requests only. Failed setup produces no synthetic loss; failed recovery ends the series with actual samples retained. Partial series do not feed GAME history or recommendation. Display order shares the existing recommendation score including the peak-latency penalty, prioritizes eligible complete results, and shows actual responses and completed attempts per row (RU/EN). No new endpoints, probe limits, live VPN sampling, storage migration or routing changes. Five new JVM cases authored; exact-head CI and device acceptance pending. HTTP response loss is not UDP packet loss.
+
+## V15 server comparison candidate
+
+The existing four-server comparison adds 24-hour and seven-day retained-history windows, same-method success counts, median and P90 (at least ten successful samples). It excludes future and malformed observations, labels auto-plan history limitations and drops deleted server IDs from the visible comparison. Extended history is calculated only while the dialog is observed, using existing bounded Health records, with no new probes, storage migration or change to ranking. Four new JVM cases authored; exact-head CI and device UI acceptance pending.
+
+## V16 subscription refresh journal candidate
+
+The existing refresh lease now publishes queued, running and terminal states. A bounded process-only journal retains up to eight terminal attempts per subscription, for up to 128 completed subscription histories; fallback and typed failure categories are retained without URLs, response content or exception messages. Release retires an unfinished lease as cancelled; stale generations cannot publish after invalidation. The existing information dialog resolves the current subscription by ID and exposes history and per-subscription retry through the existing queue. No new network requests, persistent data format or route changes. Five new JVM cases authored; exact-head CI and device acceptance pending.
+
+## V17 Privacy Shield evidence and recommendations candidate
+
+The existing network evidence freshness rule also governs the clock observation. Expired, future or wrong-session clock measurements cannot override system settings. IPv6 and DNS descriptions explicitly separate settings from verified traffic paths; the overview separates critical, warning and unverified counts, prioritizes protection-related recommendations, and allows all warnings to be expanded. Check cards identify the source of evidence. No new probes, permissions, routing changes, score weights, or automatic settings changes. Four new JVM cases authored. Exact-head CI and device UI acceptance pending.
+
+## V18 performance candidate
+
+The active journal reuses grouped/ungrouped rows, totals and event summaries for unchanged immutable snapshots; projection work runs off the main dispatcher. The log reader keeps 800 ms active/error cadence and backs off successful unchanged EOF polls to at most 2400 ms. This can delay display of new journal entries by up to the polling interval; no change to VPN watchdog or probe frequency. A full zero-speed chart with unchanged total no longer writes identical state. Monthly accounting selects only the matching date range. Five focused JVM cases authored. Device CPU, PSS and energy effects are not measured; exact-head CI pending.
+
+## V19 main dashboard design candidate
+
+The main dashboard uses a centered maximum width, emphasized connection card, neutral Shield shortcut, clearer tool grouping, adaptive server labels, and equally weighted session/day traffic metrics. Navigation keeps the same four destinations with stronger selected typography and earlier two-row fallback at enlarged font sizes. No new animations, network behavior, permissions or stored state. Existing style palette and callbacks retained. One new layout policy test and updated navigation cases authored; exact-head CI and screenshots/device review pending.
+
+## V20 backup MVVM candidate
+
+BackupPanel delegates to an Activity-retained BackupViewModel and application-context repository. Activity owns system document launchers, and backup confirmation/restart dialogs are outside tab navigation. One explicit phase admits each picker result and operation; sensitive fields remain private process-local values, not observable or saved UI state. Existing Backup encryption, bounded read, normalization, transaction, explicit destructive confirmation and VPN idle guard remain. In-flight blocking provider I/O is not guaranteed interruptible; no claim of recovery after process death. Five JVM regression cases authored; exact-head CI and device SAF/rotation/restore acceptance pending.
+
+## V21 Rust qualification candidate
+
+The existing Rust runtime and release backend remain unchanged. One Linux regression exercises repeated failed and successful child starts/stops with a live peer. One additional opt-in ARM64 instrumentation case repeats synthetic descriptor inheritance and invalid-descriptor recovery six times. The qualification workflow records exact source and APK hashes and runs the evidence parser self-test; the resource snapshot rechecks installed APK identity at both boundaries. Two new Python tests cover APK changes and stable capture. All eleven physical promotion gates remain pending; no device run, runtime improvement or production acceptance is claimed. Exact-head CI pending.
+
+## V22 integration candidate
+
+V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
+
 ## Public releases
 
 - [2.1.14 signed testing pre-release](releases/v2.1.14.md) — published 2026-12-07; versionCode 299; source `a6de947a977e194e118bf256abfdf222fb9d7d6c`; published official APK SHA-256 `1c28600690db0ca1a94b12a70b9ccb0250c3b13fdcfa20489f6d0fe53ad71596`. Release notes report author certificate verification; physical acceptance pending.

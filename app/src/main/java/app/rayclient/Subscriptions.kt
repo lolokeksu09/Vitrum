@@ -48,7 +48,11 @@ private fun AppState.reserveRefresh(s: Sub): SubscriptionRefreshLeases.Key? = sy
     val key = SubscriptionRefreshLeases.Key(s.id, refreshEpoch.token(s.id))
     if (Demo.active || !current(s, key.epoch)) return@synchronized null
     when (SubscriptionRefreshOwner.leases.acquire(key)) {
-        SubscriptionRefreshLeases.Admission.ACCEPTED -> { subBusy++; key }
+        SubscriptionRefreshLeases.Admission.ACCEPTED -> {
+            subBusy++
+            SubscriptionRefreshUi.begin(key)
+            key
+        }
         SubscriptionRefreshLeases.Admission.DUPLICATE -> null
         SubscriptionRefreshLeases.Admission.FULL -> {
             message = "Очередь обновления подписок заполнена. Повторите позже."
@@ -58,7 +62,10 @@ private fun AppState.reserveRefresh(s: Sub): SubscriptionRefreshLeases.Key? = sy
 }
 
 private fun AppState.releaseRefresh(key: SubscriptionRefreshLeases.Key) = synchronized(AppState) {
-    if (SubscriptionRefreshOwner.leases.release(key)) subBusy = (subBusy - 1).coerceAtLeast(0)
+    if (SubscriptionRefreshOwner.leases.release(key)) {
+        SubscriptionRefreshUi.finish(key)
+        subBusy = (subBusy - 1).coerceAtLeast(0)
+    }
 }
 
 internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
@@ -67,9 +74,12 @@ internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
         try { fetchSub(s, expectedEpoch = key.epoch) }
         finally { releaseRefresh(key); onDone() }
     }) {
-        releaseRefresh(key)
         synchronized(AppState) {
-            if (current(s, key.epoch)) message = "Очередь обновления подписок заполнена. Повторите позже."
+            if (current(s, key.epoch)) {
+                SubscriptionRefreshUi.set(key, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.QUEUE)
+                message = "Очередь обновления подписок заполнена. Повторите позже."
+            }
+            releaseRefresh(key)
         }
         onDone()
     }
@@ -111,8 +121,10 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             if (!allowed() || !current(s, expectedEpoch)) return
             expectedEpoch
         }
-        fun status(phase: SubscriptionRefreshPhase) = synchronized(AppState) {
-            if (allowed() && current(s, epoch)) SubscriptionRefreshUi.set(s.id, phase)
+        val owner = SubscriptionRefreshLeases.Key(s.id, epoch)
+        fun status(phase: SubscriptionRefreshPhase, reason: SubscriptionFailure? = null) = synchronized(AppState) {
+            if (allowed() && current(s, epoch))
+                SubscriptionRefreshUi.set(owner, phase, reason, fallback = urlOverride != null)
         }
         fun stillCurrent() = allowed() && synchronized(AppState) { current(s, epoch) }
         status(SubscriptionRefreshPhase.DOWNLOADING)
@@ -140,13 +152,17 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             if (!allowed() || !current(s, epoch)) return
             // сервер с той же ссылкой сохраняет id: по нему лежат замеры, а выбранный сервер не теряется
             val fresh = SubscriptionImport.materialize(candidates, servers, s.id) { UUID.randomUUID().toString() }
-            if (fresh.isEmpty()) { status(SubscriptionRefreshPhase.UNSUPPORTED); message = SubscriptionErrorText.unsupportedResponse(ctype); return }
+            if (fresh.isEmpty()) {
+                status(SubscriptionRefreshPhase.UNSUPPORTED, SubscriptionErrorText.unsupportedReason(ctype))
+                message = SubscriptionErrorText.unsupportedResponse(ctype)
+                return
+            }
             val selectedBefore = servers.firstOrNull { it.id == selectedId }
             val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
             val incomingLinks = fresh.mapTo(mutableSetOf()) { it.link }
             if (selectedBefore?.subId == s.id && !selectedBefore.isAuto &&
                 !SubscriptionRefreshPolicy.mayApply(selectedBefore.subId, selectedBefore.link, s.id, incomingLinks, routeProtected)) {
-                status(SubscriptionRefreshPhase.PROTECTED)
+                status(SubscriptionRefreshPhase.PROTECTED, SubscriptionFailure.ACTIVE_SERVER)
                 message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
                 return
             }
@@ -159,7 +175,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                 support = support, announce = announce, routing = routingHdr,
                 intervalH = meta.intervalH, refill = meta.refill, page = meta.page, fallback = meta.fallback ?: cur.fallback)
             if (!commitCatalog(before.refreshOrdinary(s.id, fresh, updated))) {
-                SubscriptionRefreshUi.set(s.id, SubscriptionRefreshPhase.FAILED)
+                SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.STORAGE, fallback = urlOverride != null)
                 catalogSaveError()
                 return
             }
@@ -192,7 +208,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                     message = "Основной адрес недоступен, пробую запасной"
                     fallback
                 } else {
-                    status(SubscriptionRefreshPhase.FAILED)
+                    status(SubscriptionRefreshPhase.FAILED, SubscriptionErrorText.downloadReason(e))
                     message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
                     null
                 }
@@ -204,11 +220,8 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             }
         } finally {
             connection?.disconnect()
-            synchronized(AppState) {
-                if (!allowed() && current(s, epoch) &&
-                    SubscriptionRefreshUi.states[s.id]?.phase in setOf(SubscriptionRefreshPhase.DOWNLOADING, SubscriptionRefreshPhase.JSON))
-                    SubscriptionRefreshUi.clear(s.id)
-            }
+            // Lease release retires unfinished attempts exactly once, including cancellation.
+            // Never clear a newer generation's state or already completed history here.
         }
     }
 }
@@ -326,10 +339,14 @@ internal fun AppState.declineMove(subId: String, newUrl: String) {
 internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }): Int? {
     if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
     var connection: HttpURLConnection? = null
-    fun publishMessage(text: String) = synchronized(AppState) {
-        if (allowed() && current(s, epoch, requireJson = true)) message = text
+    val owner = SubscriptionRefreshLeases.Key(s.id, epoch)
+    fun publishMessage(text: String, reason: SubscriptionFailure) = synchronized(AppState) {
+        if (allowed() && current(s, epoch, requireJson = true)) {
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, reason)
+            message = text
+        }
     }
-    val url = AutoSub.jsonUrl(baseUrl) ?: run { publishMessage("JSON-режим: нужен адрес https://"); return null }
+    val url = AutoSub.jsonUrl(baseUrl) ?: run { publishMessage("JSON-режим: нужен адрес https://", SubscriptionFailure.JSON_ADDRESS); return null }
     return try {
         val conn = (URL(url).openConnection() as HttpURLConnection).also { connection = it }
         conn.connectTimeout = 15000; conn.readTimeout = 25000
@@ -337,7 +354,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         if (!allowed()) return null
         val code = conn.responseCode
         if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
-        if (code != 200) { publishMessage("JSON-режим: сервис ответил $code"); return null }
+        if (code != 200) { publishMessage("JSON-режим: сервис ответил $code", SubscriptionFailure.HTTP); return null }
         val body = conn.inputStream.use {
             readResponse(it, 6_000_000) { allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) } }
         }
@@ -349,11 +366,13 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         val incomingLinks = parsed.configs.mapTo(mutableSetOf()) { it.key }
         if (selectedBefore?.subId == s.id && selectedBefore.isAuto &&
             !SubscriptionRefreshPolicy.mayApply(selectedBefore.subId, selectedBefore.link, s.id, incomingLinks, routeProtected)) {
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.ACTIVE_SERVER)
             message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
             return null
         }
         val next = autoCatalogSnapshot().refresh(s.id, parsed.configs) { UUID.randomUUID().toString() }
         if (!commitAutoCatalog(s.id, parsed.configs, next)) {
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.PARTIAL, SubscriptionFailure.STORAGE)
             message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
                 else "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
             return null
@@ -363,7 +382,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         parsed.configs.size
         }
     } catch (_: CancellationException) { null }
-    catch (e: Exception) { publishMessage("JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}"); null }
+    catch (e: Exception) { publishMessage("JSON-режим: ${SubscriptionErrorText.downloadFailure(e)}", SubscriptionErrorText.downloadReason(e)); null }
     finally { connection?.disconnect() }
 }
 

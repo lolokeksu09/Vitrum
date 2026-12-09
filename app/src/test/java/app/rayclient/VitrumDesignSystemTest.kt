@@ -39,11 +39,21 @@ class VitrumDesignSystemTest {
     }
     @Test fun navigationUsesTwoRowsWhenFourLabelsWouldBeTooNarrow() {
         assertFalse(VitrumAdaptiveLayout.twoRowNavigation(393f, 1f))
-        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(393f, 1.5f))
+        assertTrue(VitrumAdaptiveLayout.twoRowNavigation(393f, 1.5f))
+        assertFalse(VitrumAdaptiveLayout.twoRowNavigation(440f, 1.5f))
+        assertTrue(VitrumAdaptiveLayout.twoRowNavigation(350f, 1.3f))
         assertTrue(VitrumAdaptiveLayout.twoRowNavigation(393f, 2f))
         assertTrue(VitrumAdaptiveLayout.twoRowNavigation(280f, 1f))
         assertFalse(VitrumAdaptiveLayout.twoRowNavigation(700f, 2f))
     }
+    @Test fun trafficDashboardAdaptsToNarrowWidthsAndTextScale() {
+        assertEquals(680, VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP)
+        assertTrue(VitrumAdaptiveLayout.stackTraffic(319f, 1f))
+        assertFalse(VitrumAdaptiveLayout.stackTraffic(320f, 1f))
+        assertFalse(VitrumAdaptiveLayout.stackTraffic(600f, 1.29f))
+        assertTrue(VitrumAdaptiveLayout.stackTraffic(600f, 1.3f))
+    }
+
     @Test fun segmentedChoicesRespectWidthCountAndFontScale() {
         assertFalse(VitrumAdaptiveLayout.stackOptions(320f, 1f, 3))
         assertTrue(VitrumAdaptiveLayout.stackOptions(250f, 1f, 3))

@@ -104,3 +104,35 @@ Two host regression tests cover collection of unpolled confirmed exits before su
 ### V13 Smart Connect evidence candidate
 
 Four additional regression cases exercise changed endpoint, exact monotonic expiry, auto-plan history isolation and permission callback ownership; existing plan identity test extended. Device acceptance: large catalog, changed probe endpoint, JSON plan refresh and strategy change during measurement or permission, denied/repeated permission, manual connection. No claim of atomic service-level start or network performance improvement.
+
+### V14 Smart Gaming candidate
+
+Five new JVM regression cases cover failed setup, failed recovery without invented attempts, measured recovery, ranking parity and complete-series history eligibility. Physical acceptance: test a reachable target, unreachable target, interrupted tunnel, cancellation, and compare rows and recommendation; HTTP measurements are not UDP game packet loss. CI pending.
+
+### V15 server comparison candidate
+
+Four regression cases cover day/week boundaries, future/invalid samples, method separation, P90 minimum count and failed samples, stale selection IDs, deduplicated reads and cancellation. Device acceptance: compare four servers, change the window, remove or refresh a selected server, use an auto plan, verify no additional network probes and check RU/EN and large-font dialog. No physical or performance claim before testing.
+
+### V16 subscription refresh journal candidate
+
+Five regression cases cover typed privacy-safe errors, fallback and partial JSON outcome, stale owner rejection, cancellation and retention limits. Device acceptance: queue multiple subscriptions, retry one, exercise fallback, DNS/TLS/timeout/unsupported and JSON failures, delete or move a pending subscription, cancel periodic work, and verify history clears after process restart. No physical acceptance claimed.
+
+### V17 Privacy Shield candidate
+
+Four regression cases cover stale/future/wrong-server clock data, IPv6/DoH evidence limits, warning priority and separation of unknowns, and evidence source labels. Device acceptance: expand all recommendations, navigate to unknown items, switch VPN session, verify expired clock evidence is not reused, compare Russian/English and large text. Direct IP comparison still requires separate consent. No leak-resistance or physical acceptance claim.
+
+### V18 performance candidate
+
+Five regression cases cover projection identity/invalidation, event-only updates, bounded journal cadence, unchanged idle speed list and resumed traffic, and date-range totals across year boundaries. Device performance acceptance remains open: compare 2.1.15 and the integrated candidate on the same physical ARM64 device, identical server/profile and OS power mode, with journal disabled/enabled, idle VPN and controlled foreground traffic. Record process CPU time, PSS, journal display delay and battery/energy observations over repeated equal-duration runs; distinguish app from Xray process. Do not compare charging/thermal states or claim energy savings from JVM assertions. Check that the existing VPN watchdog, fail-closed behavior and accounting remain unchanged.
+
+### V19 main dashboard design candidate
+
+One new adaptive traffic layout case and expanded navigation threshold tests. Visual acceptance remains open: review light/dark, Russian/English, 320/393/680dp widths, landscape, font scale 1.0/1.5/2.0, idle/connected/connecting/blocked/error states, long server names, traffic graphs and all four tab destinations. Check actual TalkBack order and screenshots, not only layout policy assertions. No visual or physical-device claim before inspection.
+
+### V20 backup MVVM candidate
+
+Five regression cases exercise picker admission and duplicate results, cancellation, wrong-password retry, explicit confirmation, active VPN refusal, dismissed confirmation, format failure and disallowed entry. Device acceptance: cancel each picker, rotate during picker and unlock, test an invalid or oversized document, verify wrong-password retry, confirm restore with VPN running and stopped, then verify restart prompt and read back a self-created backup on a disposable test profile. Do not restore or erase real user data during automated verification. Exact-head tests and physical acceptance pending.
+
+### V21 Rust qualification candidate
+
+New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.

@@ -28,6 +28,40 @@ class JournalMvvmTest {
         assertEquals(3, input.first().count)
     }
 
+    @Test fun journalProjectionReusesUnchangedLogAndOnlyRefiltersWhenNeeded() {
+        val cache = JournalProjection.Cache()
+        val traffic = listOf(entry("api.example.com", 0), entry("cdn.example.com", 0), entry("other.net", 1))
+        val events = emptyList<VpnEvent>()
+        val first = cache.build(traffic, events, settings, JournalSelection())
+        val filtered = cache.build(traffic, events, settings, JournalSelection(filter = 1))
+        assertSame(first.all, filtered.all)
+        assertSame(first.totals, filtered.totals)
+        assertEquals(1, filtered.rows.size)
+        val changedSettings = cache.build(traffic, events, settings.copy(logging = false), JournalSelection(page = 1, filter = 1))
+        assertSame(filtered.rows, changedSettings.rows)
+        assertSame(filtered.summary, changedSettings.summary)
+        val ungrouped = cache.build(traffic, events, settings, JournalSelection(group = false))
+        assertEquals(3, ungrouped.all.size)
+        assertSame(first.all, cache.build(traffic, events, settings, JournalSelection()).all)
+        val newTraffic = traffic.map { it.copy(count = 2) }
+        val updated = cache.build(newTraffic, events, settings, JournalSelection())
+        assertNotSame(first.all, updated.all)
+        assertEquals(listOf(4, 2, 0), updated.totals)
+        val cleared = cache.build(emptyList(), events, settings, JournalSelection())
+        assertTrue(cleared.all.isEmpty())
+        assertEquals(listOf(0, 0, 0), cleared.totals)
+    }
+
+    @Test fun eventChangesDoNotRebuildTrafficProjection() {
+        val cache = JournalProjection.Cache()
+        val traffic = listOf(entry("example.com", 0))
+        val first = cache.build(traffic, emptyList(), settings, JournalSelection())
+        val next = cache.build(traffic, listOf(VpnEvent(VpnEventType.NETWORK_LOST, 1000)), settings, JournalSelection())
+        assertSame(first.all, next.all)
+        assertSame(first.rows, next.rows)
+        assertEquals(1, next.summary.networkLosses)
+    }
+
     @Test fun publishedEntriesAreNotMutatedBySubsequentLogWrites() {
         ConnLog.clear()
         try {

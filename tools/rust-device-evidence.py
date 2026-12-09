@@ -65,12 +65,17 @@ def snapshot(serial, package, expected_sha, phase):
     def read(*args):
         return adb_read(serial, *args)
 
-    paths = (read("pm", "path", package) or "").splitlines()
-    if len(paths) != 1 or not re.fullmatch(r"package:/[A-Za-z0-9_./~+=-]+/base\.apk", paths[0]):
-        raise ValueError("Expected one installed base APK for the selected package")
-    digest = (read("sha256sum", paths[0][len("package:"):]) or "").split()
-    if not digest or not SHA.fullmatch(digest[0]) or digest[0].lower() != expected_sha.lower():
-        raise ValueError("Installed APK digest missing or different from the expected APK")
+    def verified_apk_path():
+        paths = (read("pm", "path", package) or "").splitlines()
+        if len(paths) != 1 or not re.fullmatch(r"package:/[A-Za-z0-9_./~+=-]+/base\.apk", paths[0]):
+            raise ValueError("Expected one installed base APK for the selected package")
+        apk = paths[0][len("package:"):]
+        digest = (read("sha256sum", apk) or "").split()
+        if not digest or not SHA.fullmatch(digest[0]) or digest[0].lower() != expected_sha.lower():
+            raise ValueError("Installed APK digest missing or different from the expected APK")
+        return apk
+
+    apk_before = verified_apk_path()
 
     arch = read("uname", "-m")
     sdk = read("getprop", "ro.build.version.sdk")
@@ -106,6 +111,10 @@ def snapshot(serial, package, expected_sha, phase):
     after = processes(read("ps", "-A", "-o", "PID,PPID,NAME"), package)
     if before != after:
         raise ValueError("Process inventory changed or became unreadable; repeat the snapshot")
+    # An update/reinstallation may keep or restart processes during the capture.
+    # Require the same installed APK path and digest at both boundaries.
+    if verified_apk_path() != apk_before:
+        raise ValueError("Installed APK path changed; repeat the snapshot")
     return {
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "package": package,
@@ -155,6 +164,34 @@ class ParserTests(unittest.TestCase):
         ]):
             with self.assertRaisesRegex(ValueError, "Process inventory changed"):
                 snapshot("test", "app.rayclient", "a" * 64, "connected")
+
+    def test_snapshot_rejects_apk_changed_during_measurement(self):
+        inventory = "PID PPID NAME\n10 1 app.rayclient"
+        prefix = ["package:/data/app/test/base.apk", "a" * 64 + "  base.apk",
+                  "aarch64", "35", "4096", inventory, None,
+                  "TOTAL PSS: 100 TOTAL RSS: 200", None, inventory]
+        for path, digest in [
+            ("package:/data/app/test/base.apk", "b" * 64),
+            ("package:/data/app/other/base.apk", "a" * 64),
+        ]:
+            with patch(__name__ + ".adb_read", side_effect=prefix + [path, digest + "  base.apk"]):
+                with self.assertRaisesRegex(ValueError, "Installed APK"):
+                    snapshot("test", "app.rayclient", "a" * 64, "connected")
+
+    def test_snapshot_accepts_same_apk_at_both_boundaries(self):
+        inventory = "PID PPID NAME\n10 1 app.rayclient"
+        path = "package:/data/app/test/base.apk"
+        digest = "a" * 64 + "  base.apk"
+        with patch(__name__ + ".adb_read", side_effect=[
+            path, digest, "aarch64", "35", "16384", inventory,
+            "1.5% 10/app.rayclient: 1% user",
+            "TOTAL PSS: 100 TOTAL RSS: 200", None, inventory, path, digest
+        ]):
+            result = snapshot("test", "app.rayclient", "a" * 64, "connected")
+            self.assertEqual(result["page_size_bytes"], 16384)
+            self.assertEqual(result["app"]["pss_kib"], 100)
+            self.assertIsNone(result["app"]["fd_count"])
+            self.assertEqual(result["observed_direct_xray_children"]["count"], 0)
 
     def test_cpu_uses_pid(self):
         raw = "  2.3% 12/app.rayclient: 2% user\n  0% 13/libxray.so: 0% user\n"

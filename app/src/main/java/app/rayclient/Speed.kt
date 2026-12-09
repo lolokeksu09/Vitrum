@@ -21,6 +21,11 @@ object Speed {
 
     @Synchronized fun add(d: Long, u: Long, sessionTotal: Long) {
         Snapshot.withMutableSnapshot {
+            // A full uniform idle window and unchanged total are already the exact next
+            // chart state. Preserve the one-second sampler and all accounting.
+            if (d == 0L && u == 0L && total == sessionTotal &&
+                down.size == WINDOW && up.size == WINDOW &&
+                down.all { it == 0L } && up.all { it == 0L }) return@withMutableSnapshot
             down.add(d); up.add(u); total = sessionTotal
             while (down.size > WINDOW) down.removeAt(0)
             while (up.size > WINDOW) up.removeAt(0)

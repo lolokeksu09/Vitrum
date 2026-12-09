@@ -167,7 +167,18 @@ internal fun MainActivity.GameDialog() {
                                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text(if (r.avg >= 0) I18n.tr("джиттер ${r.jitter} мс · потери ${r.loss}% · мин ${r.min}/макс ${r.max}") else I18n.tr("нет ответа") + if (r.note.isNotBlank()) " (${I18n.tr(r.note)})" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(when {
+                                        r.sampleCount == 0 -> I18n.tr("Нет данных")
+                                        r.avg >= 0 -> I18n.tr("джиттер ${r.jitter} мс · потери ${r.loss}% · мин ${r.min}/макс ${r.max}")
+                                        else -> I18n.tr("нет ответа")
+                                    }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(I18n.tr("Успешные ответы: ${r.successCount}/${r.sampleCount}") +
+                                        " · " + I18n.tr("Выполнено замеров: ${r.sampleCount}/${SmartGamingPolicy.SERIES_SIZE}"),
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (r.sampleCount < SmartGamingPolicy.SERIES_SIZE && r.note.isNotBlank()) {
+                                        Text(I18n.tr(r.note), style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                                 if (isSelected) {
                                     Icon(RayIcons.Check, null, Modifier.padding(end = 6.dp).size(18.dp),

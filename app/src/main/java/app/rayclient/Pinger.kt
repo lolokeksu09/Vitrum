@@ -198,7 +198,7 @@ object Pinger {
                         if (engine.current(t)) {
                             rows[t.server.id] = row
                             measured[t.server.id] = SmartGamingMeasurement(t, row)
-                            AppState.gameResults = rows.values.sortedBy { it.score }
+                            AppState.gameResults = SmartGamingPolicy.order(rows.values)
                         }
                     }
                 }
@@ -210,9 +210,9 @@ object Pinger {
                     }) { endpoint ->
                         val t = endpoint.target
                         val row = GameStats.row(t.server.id, t.server.name, Series_.run(endpoint.connector, target, SmartGamingPolicy.SERIES_SIZE, 2500, allowed = { engine.current(t) }))
-                        tasks.complete(id, t.server.id, outcome(row.avg >= 0)) {
+                        tasks.complete(id, t.server.id, outcome(SmartGamingPolicy.recordable(row) && row.avg >= 0)) {
                             publish(t, row)
-                            if (engine.current(t) && (row.note != "локальный прокси недоступен или таймаут" || row.avg >= 0))
+                            if (engine.current(t) && SmartGamingPolicy.recordable(row))
                                 Health.add(t.server.link, row.loss < 50 && row.avg >= 0, row.avg, method = HealthMethod.GAME)
                         }
                     }
