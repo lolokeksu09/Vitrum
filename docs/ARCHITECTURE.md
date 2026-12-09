@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V30 shared microinteractions
+
+VitrumMotionPolicy defines bounded 90–160 ms motion and a 0.96 decorative press scale. VitrumMotionUi reads animated colors in draw and scale in graphicsLayer; the unchanged interactive wrapper owns selection, ripple and touch bounds. Navigation haptic feedback uses the existing tap adapter only when the destination changes. No infinite animation, network request, new permission or preference. Compose platform duration-scale behavior requires device acceptance.

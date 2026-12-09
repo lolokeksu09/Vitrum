@@ -14,6 +14,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -100,10 +102,16 @@ fun RayTheme(dark: Boolean, content: @Composable () -> Unit) {
 
 /** Плашка-кнопка: видимая часть компактная, а зона нажатия не меньше 48 dp. */
 @Composable
-fun Pill(onClick: () -> Unit, background: Color, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Row(Modifier.clip(RoundedCornerShape(20.dp)).background(background).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+fun Pill(onClick: () -> Unit, background: Color, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale = pressScale(interaction)
+    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+        .clickable(interactionSource = interaction, indication = LocalIndication.current,
+            role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        Row(Modifier.motionScale(scale).clip(RoundedCornerShape(20.dp)).background(background)
+            .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, content = content)
     }
+}
 
 @Composable
 fun Tag(text: String, color: Color) = Box(Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.16f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -177,7 +185,8 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
             Column(Modifier.fillMaxWidth().selectableGroup().clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
                 options.forEachIndexed { index, label ->
                     val checked = index == selected
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(if (checked) scheme.secondaryContainer else Color.Transparent)
+                    val fill = selectionFill(checked, scheme.secondaryContainer)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).motionFill(fill)
                         .selectable(checked, role = Role.RadioButton) {
                             if (!checked) haptic.tap(HapticFeedbackType.TextHandleMove)
                             onSelect(index)
@@ -192,9 +201,10 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
                 .clip(shape).background(scheme.surfaceContainerLow).padding(4.dp)) {
                 options.forEachIndexed { i, title ->
                     val selectedOption = i == selected
+                    val fill = selectionFill(selectedOption, scheme.secondaryContainer)
                     Box(
                         Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(shape)
-                            .background(if (selectedOption) scheme.secondaryContainer else Color.Transparent)
+                            .motionFill(fill)
                             .selectable(selectedOption, role = Role.RadioButton) {
                                 if (!selectedOption) haptic.tap(HapticFeedbackType.TextHandleMove)
                                 onSelect(i)
@@ -214,6 +224,13 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 /** Native Android navigation; deterministic and readable at increased font scale. */
 @Composable
 fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val select: (Int) -> Unit = { index ->
+        if (VitrumMotionPolicy.selectionFeedback(tab, index)) {
+            haptic.tap(HapticFeedbackType.TextHandleMove)
+            onTab(index)
+        }
+    }
     val destinations = listOf(
         Triple("Главная", RayIcons.Home, RootTabs.HOME),
         Triple("Серверы", RayIcons.Globe, RootTabs.SERVERS),
@@ -231,11 +248,12 @@ fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         pair.forEach { (label, image, index) ->
                             val active = tab == index
+                            val fill = selectionFill(active, scheme.secondaryContainer)
                             val tint = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant
                             Row(Modifier.weight(1f).heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (active) scheme.secondaryContainer else Color.Transparent)
-                                .selectable(active, role = Role.Tab) { if (!active) onTab(index) }
+                                .motionFill(fill)
+                                .selectable(active, role = Role.Tab) { select(index) }
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -255,7 +273,7 @@ fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
                 destinations.forEach { (label, image, index) ->
                     NavigationBarItem(
                         selected = tab == index,
-                        onClick = { if (tab != index) onTab(index) },
+                        onClick = { select(index) },
                         icon = { Icon(image, contentDescription = null, modifier = Modifier.size(22.dp)) },
                         label = { Text(I18n.tr(label), maxLines = 2,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

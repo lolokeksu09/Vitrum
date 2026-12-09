@@ -136,3 +136,7 @@ Five regression cases exercise picker admission and duplicate results, cancellat
 ### V21 Rust qualification candidate
 
 New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.
+
+### V30 shared microinteractions candidate
+
+Three authored JVM tests cover finite motion constants, explicit still behavior and changed-destination feedback. Visual/device checks pending: press/cancel/release, rapid taps, navigation reselection, reduced animator scale, switch/segment semantics, dark/light and large fonts. Confirm that no feedback implies successful VPN connection, no action duplicates, and interactive bounds do not shrink. Benchmark resource use rather than inferring gains from draw-phase state reads.
