@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V28 visual routing
+
+RoutingFlowPolicy summarizes saved configuration without modifying rules or inferring route coverage. RoutingFlowPanel delegates navigation to existing tabs/editor and prediction to the existing RouteExplain evaluator. Rules retain their original indices and order. The preview graph represents the explanation stages, not observed traffic; UNKNOWN and excluded TUN stay distinct. No new sockets, requests, permissions, persistence or runtime routing changes.
