@@ -1,12 +1,12 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-08.  
+Last synchronized: 2026-12-09.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.14](releases/v2.1.14.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.15](releases/v2.1.15.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
 
-[2.1.15 / versionCode 300](releases/v2.1.15.md) is being prepared. The latest published signed testing pre-release is 2.1.14; no 2.1.15 APK has been produced.
+[2.1.16 / versionCode 301](releases/v2.1.16.md) is being prepared. The latest published signed testing pre-release is 2.1.15 (2026-12-08). The 2.1.16 APK does not exist yet.
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
@@ -79,6 +79,8 @@ The existing Rust runtime and release backend remain unchanged. One Linux regres
 V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
 
 ## Public releases
+
+- [2.1.15 signed testing pre-release](releases/v2.1.15.md) — published 2026-12-08; versionCode 300; source `c3fc65edad6141f37a4fe6d27bf682137ca6dc40`; official APK SHA-256 `ba3ef1fbfe0ccc96e499ea53688f9fd6974d6841a296de596ee4b1d2548c69da`. Published notes report author certificate verification; physical acceptance pending.
 
 - [2.1.14 signed testing pre-release](releases/v2.1.14.md) — published 2026-12-07; versionCode 299; source `a6de947a977e194e118bf256abfdf222fb9d7d6c`; published official APK SHA-256 `1c28600690db0ca1a94b12a70b9ccb0250c3b13fdcfa20489f6d0fe53ad71596`. Release notes report author certificate verification; physical acceptance pending.
 

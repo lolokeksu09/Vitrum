@@ -14,9 +14,9 @@
 
 **Текущий стабильный релиз:** `v2.1.1` (`versionCode 286`). Исправляет падение WorkManager при запуске проблемной предварительной версии `v2.1.0`. Устанавливайте официальный APK поверх предыдущей версии, не очищая данные. [Причина ошибки и проверки](docs/releases/v2.1.1.md).
 
-**В разработке:** [тестовый кандидат 2.1.15](docs/releases/v2.1.15.md), ещё не опубликован.
+**В разработке:** [тестовый кандидат 2.1.16](docs/releases/v2.1.16.md), ещё не опубликован.
 
-**Тестовая версия 2.1.14.** Улучшены управление VPN-сессиями, учёт трафика, журнал подключений и согласованность резервных копий. Перед обновлением сделайте резервную копию и установите подписанный APK поверх приложения. [Скачать APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.14/Vitrum-2.1.14.apk) · [Изменения, SHA-256 и проверки](docs/releases/v2.1.14.md).
+**Тестовая версия 2.1.15.** Улучшены управление VPN-сессиями, учёт трафика, журнал подключений и согласованность резервных копий. Перед обновлением сделайте резервную копию и установите подписанный APK поверх приложения. [Скачать APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.15/Vitrum-2.1.15.apk) · [Изменения, SHA-256 и проверки](docs/releases/v2.1.15.md).
 
 ## Быстрый старт
 
@@ -74,7 +74,7 @@
 - Зашифрованные резервные копии .vitrumbak, блокировка приложения и виджет.
 - Русский и английский интерфейс, поддержка увеличенного шрифта и TalkBack.
 
-[Тестовый выпуск 2.1.14](docs/releases/v2.1.14.md) · [Стабильный выпуск 2.1.1](docs/releases/v2.1.1.md) · [История изменений](CHANGELOG.md).
+[Тестовый выпуск 2.1.15](docs/releases/v2.1.15.md) · [Стабильный выпуск 2.1.1](docs/releases/v2.1.1.md) · [История изменений](CHANGELOG.md).
 
 ## Загрузка
 
@@ -83,7 +83,7 @@
 | Выпуск | Application ID | Android | Архитектура |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — стабильный](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.1.14 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.14) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.1.15 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.15) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |
