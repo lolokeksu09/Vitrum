@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +34,7 @@ internal fun ShieldDistributionPanel(distribution: ShieldDistribution, selected:
     onSelect: (St?) -> Unit, modifier: Modifier = Modifier) {
     val colors = ShieldDashboardPolicy.order.associateWith { dashboardColor(it) }
     val emptyColor = MaterialTheme.colorScheme.outlineVariant
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
@@ -55,12 +58,19 @@ internal fun ShieldDistributionPanel(distribution: ShieldDistribution, selected:
                     }
                 }
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!largeText) Column(horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.widthIn(max = 112.dp)) {
                 Text(distribution.total.toString(), style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold)
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(I18n.tr("Всего пунктов"), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
+        }
+        if (largeText) {
+            Text(distribution.total.toString(), style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(I18n.tr("Всего пунктов"), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         Text(I18n.tr("Распределение результатов, не уровень защиты."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

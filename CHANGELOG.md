@@ -1,6 +1,20 @@
 # Vitrum Changelog
 
-## Vitrum 2.1.16 — testing candidate (not published)
+## Vitrum 2.2.0 — visual modernization candidate (not published)
+
+[Release scope and gates](docs/releases/v2.2.0.md)
+
+- Orbital connection dashboard, adaptive shared design tokens and filled traffic charts.
+- Offline schematic country atlas and interactive catalog filters.
+- Smart Gaming 2.0: current HTTP measurement series and shared-scale comparison.
+- Privacy Shield 2.0: result distribution, category navigation and diagnostic history filters; move large-font totals outside the ring.
+- Visual routing configuration and existing route prediction; no routing changes.
+- Interactive daily traffic analytics with 7-day, 30-day and month-to-date periods.
+- Finite press and selection animations and navigation feedback.
+
+V31 passed combined CI (808 JVM tests, 803 passed, 5 skipped) and produced 27 synthetic Android 13 screenshots. The V32 version and accessibility correction require new CI and screenshot review. Signing and physical acceptance pending.
+
+## Vitrum 2.1.16 — signed testing pre-release (2026-12-09)
 
 [Candidate notes and release gates](docs/releases/v2.1.16.md)
 
@@ -14,7 +28,7 @@
 - Backup operations use a retained ViewModel and application-context repository; existing archive encryption, data formats and destructive confirmation remain.
 - Rust qualification adds repeated lifecycle tests and exact APK/source identity checks; the runtime and ABI remain unchanged.
 
-V13–V21 individual PRs #278–#286 passed CI. Combined integration commit `20205f93d3cc34d610a534fc0007bd116c4a3582`; combined CI, signed APK and physical acceptance remain pending.
+V13–V21 individual PRs #278–#286 and combined PR #287 passed CI. Signed pre-release published from `2ba82537a5f0665207b82adb4f04e0a148b6b4bb`; [official release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.16), APK SHA-256 `523f4d0e42578bf4abfb9f79dbc59493392f00ecd6f4d94a8b2a6d5c4952928a`. Physical acceptance remains pending.
 
 ## Vitrum 2.1.15 — signed testing pre-release (2026-12-08)
 

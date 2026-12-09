@@ -168,3 +168,7 @@ Three authored JVM tests cover finite motion constants, explicit still behavior 
 ### V31 integrated visual qualification
 
 Seven individual PRs #288–#294 passed 14 CI workflows. Combined exact-head CI remains a new gate. Existing Android 13 debug-emulator showcase is expanded to capture connecting, switching, blocked and error states and to tap the real atlas header and assert the expanded explanatory label. All existing exact-label assertions remain unchanged. Review generated PNGs for content clipping, visual hierarchy, chart readability, contrast, and navigation; synthetic screenshots are not physical VPN acceptance. V31 does not establish ARM64, reduced-motion behavior on hardware, or CPU/RAM/battery improvements. Run physical acceptance before stable promotion.
+
+### V32 release candidate
+
+V31 downloaded XML and screenshot archive verified (808 tests, 803 passed, five skipped; 27 images). Contact sheet review found overlap at font scale 2.0 in Shield's ring. Move total count and label outside the ring at font scale >= 1.3; verify normal and 200% screenshot after the change. Final release CI and physical acceptance pending.
