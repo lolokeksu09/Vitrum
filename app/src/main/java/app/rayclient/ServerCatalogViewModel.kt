@@ -53,7 +53,8 @@ internal data class CatalogUiState(
     val hasAuto: Boolean = false,
     val subscriptions: List<Sub> = emptyList(),
     val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap(),
-    val refreshHistory: Map<String, List<SubscriptionRefreshStatus>> = emptyMap()
+    val refreshHistory: Map<String, List<SubscriptionRefreshStatus>> = emptyMap(),
+    val geography: CatalogGeography = CatalogGeography()
 )
 
 internal object CatalogGroupPolicy {
@@ -78,7 +79,7 @@ internal object CatalogProjection {
         // One cancellable metadata pass: decode each flag once and count groups
         // without creating intermediate lists of all names/subscription IDs.
         val flagById = HashMap<String, String?>()
-        val countryCounts = HashMap<String, Int>()
+        val geography = CatalogGeographyBuilder()
         val counts = HashMap<String, Int>()
         val autoCounts = HashMap<String, Int>()
         var hasAuto = false
@@ -86,7 +87,7 @@ internal object CatalogProjection {
             checkActive()
             val flag = Countries.flagCode(server.name)
             flagById[server.id] = flag
-            if (flag != null) countryCounts[flag] = (countryCounts[flag] ?: 0) + 1
+            geography.add(flag, source.pings[server.id], server.id == source.selectedId)
             val auto = server.isAuto
             if (auto) hasAuto = true
             server.subId?.let { id ->
@@ -94,9 +95,9 @@ internal object CatalogProjection {
                 if (auto) autoCounts[id] = (autoCounts[id] ?: 0) + 1
             }
         }
-        val countries = countryCounts.toList()
-            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
-        val country = filters.country.takeIf { code -> countries.size >= 2 && countries.any { it.first == code } }.orEmpty()
+        val atlas = geography.build()
+        val countries = atlas.countries.map { it.code to it.count }
+        val country = filters.country.takeIf { code -> countries.any { it.first == code } }.orEmpty()
         val matching = source.servers.filter {
             checkActive()
             (filters.query.isBlank() || it.name.contains(filters.query, ignoreCase = true)) &&
@@ -139,7 +140,7 @@ internal object CatalogProjection {
             groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
             source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
             source.connected, source.routeBusy, internet, comparisonRows, hasAuto, source.subscriptions,
-            source.refreshStates, source.refreshHistory)
+            source.refreshStates, source.refreshHistory, atlas)
     }
 }
 

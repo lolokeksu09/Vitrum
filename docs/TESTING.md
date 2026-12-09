@@ -136,3 +136,7 @@ Five regression cases exercise picker admission and duplicate results, cancellat
 ### V21 Rust qualification candidate
 
 New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.
+
+### V25 offline server geography candidate
+
+Four authored JVM tests cover aggregation, missing/invalid coordinates, deterministic bounded clustering, filtered catalog independence and single-country selection. Verify no-flag-only, many countries, missing atlas code, offline, refresh while open, existing filter combinations, 320/393/680dp widths, large fonts and TalkBack. Confirm a map tap only filters; use existing server row controls to connect. Physical geolocation is not tested or inferred. Rendered review and exact-head CI pending.

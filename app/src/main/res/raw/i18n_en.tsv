@@ -1487,3 +1487,10 @@ S	Свернуть рекомендации	Collapse recommendations
 S	Показать все рекомендации	Show all recommendations
 S	Эти пункты не подтверждают ни наличие, ни отсутствие утечки.	These items establish neither the presence nor the absence of a leak.
 S	Инструменты	Tools
+S	Карта серверов	Server map
+S	Страны	Countries
+S	Схема по флагам в названиях. Маркеры не показывают реальные адреса или выходы VPN.	Schematic map based on flags in names. Markers do not show actual addresses or VPN exits.
+S	Выберите страну	Select a country
+S	Без маркера на карте	Without a map marker
+S	Последняя задержка: минимум среди имеющихся успешных замеров, не новый тест.	Last latency: minimum of existing successful measurements, not a new test.
+S	Источник координат	Coordinate source

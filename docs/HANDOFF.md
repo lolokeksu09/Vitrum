@@ -78,6 +78,10 @@ The existing Rust runtime and release backend remain unchanged. One Linux regres
 
 V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
 
+## V25 offline server geography candidate
+
+The server catalog exposes a country-label map from the existing flag metadata scan, with approximate bundled country points, adaptive non-overlapping marker cells and cluster choices. Existing successful ping values provide per-country minimum and measured count, not live geolocation or a new network test. Selection uses the existing country filter, including a single country plus unflagged servers; the full list and all-country reset remain accessible. Bundled source attribution and license are available in the app. Four JVM regressions authored; exact-head CI and screenshot/device acceptance pending. No new network calls, permissions, routing or persisted settings.
+
 ## Public releases
 
 - [2.1.15 signed testing pre-release](releases/v2.1.15.md) — published 2026-12-08; versionCode 300; source `c3fc65edad6141f37a4fe6d27bf682137ca6dc40`; official APK SHA-256 `ba3ef1fbfe0ccc96e499ea53688f9fd6974d6841a296de596ee4b1d2548c69da`. Published notes report author certificate verification; physical acceptance pending.

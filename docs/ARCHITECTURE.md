@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V25 offline server geography
+
+The existing catalog metadata scan builds aggregate counts and last positive ping summaries. The atlas uses approximate country representative points from the pinned Google DSPL sample, not the location of servers, devices, exit nodes or auto-plan outbounds. Cell clustering is bounded to 40 cells. Unknown/missing points remain visible through the existing catalog. Country choice filters rows; it does not start or switch VPN. No new external services, dependencies or stored fields. The source and BSD license are included in the application and docs.
