@@ -90,7 +90,7 @@ private val Light = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE7ECE9), surfaceContainerHighest = Color(0xFFDDE5DF))
 
 private val RayShapes = Shapes(extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(20.dp))
+    large = RoundedCornerShape(VitrumVisualTokens.PANEL_RADIUS.dp), extraLarge = RoundedCornerShape(24.dp))
 
 @Composable
 fun RayTheme(dark: Boolean, content: @Composable () -> Unit) {
@@ -116,7 +116,7 @@ fun GroupTitle(text: String, help: String? = null) {
     var show by remember { mutableStateOf(false) }
     // Text-first section header: hierarchy from typography, not all-caps decoration.
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(I18n.tr(text), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(I18n.tr(text), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         if (help != null) IconButton({ show = true }, Modifier.size(48.dp)) { Icon(RayIcons.Info, I18n.tr("Что это?"), Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (show && help != null) RayInfoDialog(
@@ -126,12 +126,13 @@ fun GroupTitle(text: String, help: String? = null) {
     )
 }
 
-/** Quiet, opaque Android surface. No glass/gradient under scroll content. */
+/** Quiet, opaque Android surface with a shared restrained outline. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.large
     Column(modifier.fillMaxWidth().clip(shape)
-        .background(MaterialTheme.colorScheme.surfaceContainerLow), content = content)
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f), shape), content = content)
 }
 
 /** Переключатель с понятным выключенным состоянием (раньше серый на сером почти не был виден). */

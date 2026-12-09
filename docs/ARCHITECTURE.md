@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V23–V24 premium dashboard candidate
+
+ConnectionHero consumes UI-only state and caller slots; a single accessible action dispatches the existing ViewModel power policy. Visual mode and status text share precedence. Ornament arcs indicate state only, not percentage or verified protection. Finite theme transitions snap when the server sheet is open; no infinite animation. Existing screen-scoped timer, traffic snapshot, networking and persistence are unchanged.

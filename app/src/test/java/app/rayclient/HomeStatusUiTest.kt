@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeStatusUiTest {
+    @Test fun orbitalStateUsesSamePrecedenceAsStatusText() {
+        assertEquals(HomeVisualMode.SELECTING, HomeStatusPolicy.mode(true, true, true, true, true, true))
+        assertEquals(HomeVisualMode.BLOCKED, HomeStatusPolicy.mode(true, true, true, true, false, true))
+        assertEquals(HomeVisualMode.ERROR, HomeStatusPolicy.mode(true, true, false, true, false, true))
+        assertEquals(HomeVisualMode.SWITCHING, HomeStatusPolicy.mode(true, true, false, false, false, true))
+        assertEquals(HomeVisualMode.CONNECTING, HomeStatusPolicy.mode(false, true, false, false, false))
+        assertEquals(HomeVisualMode.RUNNING, HomeStatusPolicy.mode(true, false, false, false, false))
+        assertEquals(HomeVisualMode.OFF, HomeStatusPolicy.mode(false, false, false, false, false))
+    }
+
     @Test fun disconnectedStateHasOneConnectAction() {
         val state = HomeStatusPolicy.from(connected = false, busy = false,
             blocked = false, error = false, selecting = false)

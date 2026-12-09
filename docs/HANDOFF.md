@@ -2,11 +2,11 @@
 
 Last synchronized: 2026-12-09.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.15](releases/v2.1.15.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.16](releases/v2.1.16.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
 
-[2.1.16 / versionCode 301](releases/v2.1.16.md) is being prepared. The latest published signed testing pre-release is 2.1.15 (2026-12-08). The 2.1.16 APK does not exist yet.
+[2.1.16 / versionCode 301](releases/v2.1.16.md) was published 2026-12-09 from `2ba82537a5f0665207b82adb4f04e0a148b6b4bb`, release workflow 48257787816 passed. Official APK SHA-256 `523f4d0e42578bf4abfb9f79dbc59493392f00ecd6f4d94a8b2a6d5c4952928a`; author certificate verification reported by release build. V23–V24 are the next unpublished candidate; physical acceptance remains open.
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
@@ -77,6 +77,10 @@ The existing Rust runtime and release backend remain unchanged. One Linux regres
 ## V22 integration candidate
 
 V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
+
+## V23–V24 premium dashboard candidate
+
+New orbital single-action connection control with semantic state palette, finite transitions, restrained shared surface outlines and adaptive size tokens. Traffic uses filled charts of actual samples and is positioned before long diagnostic details. Existing HomeActionPolicy, HomeStatusPolicy wording, permission, VPN behavior and data formats retained. No continuous decorative animation or additional requests. Two JVM policy tests authored; CI, rendered screenshots and device interaction pending. No new signed release.
 
 ## Public releases
 

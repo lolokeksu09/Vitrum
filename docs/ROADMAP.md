@@ -285,3 +285,7 @@ Next gate: [2.1.14 testing candidate](releases/v2.1.14.md), exact-head CI, maint
 ## V13–V22 functional follow-up — proposed scope after V1–V12
 
 Main app only. V13 improves the existing Smart Connect evidence freshness and permission ownership; V14 gaming quality, V15 catalog statistics, V16 subscription usability, V17 Shield explanations, V18 measured performance, V19 UI/UX, V20 remaining MVVM ownership, V21 Rust device qualification, V22 release acceptance. Each later slice requires confirmed scope and source inspection; do not infer completion. V13 candidate retains existing score weights, favorite pool, probe limits, data formats and manual connect. Exact-head tests and physical acceptance pending.
+
+## Vitrum 2.2 visual modernization — approved V23–V24 (2026-12-09)
+
+Baseline signed 2.1.16, main `2ba82537a5f0665207b82adb4f04e0a148b6b4bb`. V23 shared premium geometry and surfaces; V24 orbital dashboard and actual traffic charts, one coherent PR. Proposed subsequent stages: V25 server geography with honest unknowns, V26 Smart Gaming 2.0, V27 Shield 2.0, V28 visual routing, V29 analytics, V30 motion/haptics, V31 visual and resource acceptance, V32 signed 2.2.0 candidate. Do not silently geolocate or introduce new data sharing. No Lite/TV work. Keep Kotlin/MVVM/Rust, certificate, networking and stored data; physical acceptance still open.
