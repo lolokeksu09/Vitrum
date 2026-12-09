@@ -9,7 +9,7 @@ class HealthTest {
         Health.clear()
         val now = 2_000_000_000_000L
         try {
-            Health.add("a", true, 10, now - 7 * 24 * H, HealthMethod.HEAD)
+            Health.add("a", true, 10, now - 7 * 24 * H + 1, HealthMethod.HEAD)
             Health.add("a", true, 20, now - 24 * H, HealthMethod.HEAD)
             Health.add("a", false, 0, now, HealthMethod.HEAD)
             Health.add("a", true, 30, now, HealthMethod.GAME)
@@ -23,6 +23,10 @@ class HealthTest {
             assertEquals(HealthMethod.GAME, week.last().method)
             assertEquals(now, week.first().lastAt)
             assertEquals(2, Health.comparisonStats("a", CatalogHistoryPeriod.WEEK, now + 2).first().successes)
+            // Exercise the exact inclusive boundary independently of retention pruning.
+            val boundary = Sample(now - 7 * 24 * H, true, 10, HealthMethod.HEAD)
+            assertEquals(1, CatalogComparison.summarize(listOf(boundary), CatalogHistoryPeriod.WEEK, now).single().count)
+            assertTrue(CatalogComparison.summarize(listOf(boundary), CatalogHistoryPeriod.WEEK, now + 1).isEmpty())
         } finally { Health.clear() }
     }
 
