@@ -38,6 +38,10 @@ Collect confirmed exited children at the next spawn without discarding live or u
 
 All six patches are integrated via PR #276 at `e089054025159ed062ac43d0882e6f7f292aad52` with the same tree as combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962351), [Rust qualification](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962270), [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962544) and [post-merge checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48140606290) passed. Stage notes above are historical. The 2.1.15 preparation revision and signed APK require separate verification; no physical acceptance or measured performance improvement is claimed.
 
+## V18 performance candidate
+
+The active journal reuses grouped/ungrouped rows, totals and event summaries for unchanged immutable snapshots; projection work runs off the main dispatcher. The log reader keeps 800 ms active/error cadence and backs off successful unchanged EOF polls to at most 2400 ms. This can delay display of new journal entries by up to the polling interval; no change to VPN watchdog or probe frequency. A full zero-speed chart with unchanged total no longer writes identical state. Monthly accounting selects only the matching date range. Five focused JVM cases authored. Device CPU, PSS and energy effects are not measured; exact-head CI pending.
+
 ## Public releases
 
 - [2.1.14 signed testing pre-release](releases/v2.1.14.md) — published 2026-12-07; versionCode 299; source `a6de947a977e194e118bf256abfdf222fb9d7d6c`; published official APK SHA-256 `1c28600690db0ca1a94b12a70b9ccb0250c3b13fdcfa20489f6d0fe53ad71596`. Release notes report author certificate verification; physical acceptance pending.

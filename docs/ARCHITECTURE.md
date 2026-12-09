@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V18 performance candidate
+
+The journal projection owns a bounded cache for one current immutable traffic/event snapshot, reused until the active observer stops. No additional persistent journal store. Empty EOF polling backs off from 800 to 2400 ms, while new bytes, rotation and failures reset the interval. The service still samples traffic once per second; only identical full idle chart state avoids mutation. The existing TreeMap monthly totals use its matching key range. No change to VPN routing, watchdog, accounting schema or limits.
