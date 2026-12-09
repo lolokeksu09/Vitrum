@@ -248,6 +248,8 @@ fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
                 }
             }
         } else {
+            Column(Modifier.fillMaxWidth().background(scheme.surface)) {
+            HorizontalDivider(color = scheme.outlineVariant)
             NavigationBar(containerColor = scheme.surface, contentColor = scheme.onSurface,
                 tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
                 destinations.forEach { (label, image, index) ->
@@ -257,17 +259,19 @@ fun FloatingNav(tab: Int, onTab: (Int) -> Unit) {
                         icon = { Icon(image, contentDescription = null, modifier = Modifier.size(22.dp)) },
                         label = { Text(I18n.tr(label), maxLines = 2,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall) },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Medium) },
                         alwaysShowLabel = true,
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = scheme.onSecondaryContainer,
-                            selectedTextColor = scheme.primary,
+                            selectedTextColor = scheme.onSurface,
                             indicatorColor = scheme.secondaryContainer,
                             unselectedIconColor = scheme.onSurfaceVariant,
                             unselectedTextColor = scheme.onSurfaceVariant
                         )
                     )
                 }
+            }
             }
         }
     }

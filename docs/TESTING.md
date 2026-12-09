@@ -100,3 +100,7 @@ Two new JVM policy tests and expanded translation assertions cover header layout
 ### V12 Rust runtime qualification candidate
 
 Two host regression tests cover collection of unpolled confirmed exits before successful/failed spawn and independence of live handles. The APK verifier self-test covers malformed/truncated ELF headers, segment alignment and bounds, wrong architecture, duplicate native entries, missing libraries, fixture isolation and C rollback packaging. Require the exact-head Rust qualification, JVM and startup workflows plus physical ARM64 checks before release. No CI timing improvement or physical compatibility is inferred from source inspection.
+
+### V19 main dashboard design candidate
+
+One new adaptive traffic layout case and expanded navigation threshold tests. Visual acceptance remains open: review light/dark, Russian/English, 320/393/680dp widths, landscape, font scale 1.0/1.5/2.0, idle/connected/connecting/blocked/error states, long server names, traffic graphs and all four tab destinations. Check actual TalkBack order and screenshots, not only layout policy assertions. No visual or physical-device claim before inspection.

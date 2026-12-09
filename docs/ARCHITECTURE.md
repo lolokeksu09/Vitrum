@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V19 main dashboard design candidate
+
+The home screen uses existing Material tokens, a bounded 680dp content column and a status-accented surface, without decorative continuous animation. The Shield entry is navigation rather than an implicit protection verdict; full analysis remains in the dedicated screen. Compact traffic graphs stack and large-font server details expand. Root tab identities, selection/back behavior and existing action callbacks remain unchanged.

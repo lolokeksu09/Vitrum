@@ -38,8 +38,14 @@ internal object RootTabs {
 
 /** Use actual available width, not the device's nominal screen width. */
 internal object VitrumAdaptiveLayout {
+    const val HOME_MAX_WIDTH_DP = 680
+
     fun twoRowNavigation(widthDp: Float, fontScale: Float): Boolean =
-        widthDp < 320f || (fontScale >= 1.8f && widthDp < 600f)
+        widthDp < 320f || (fontScale >= 1.3f && widthDp < 280f * fontScale.coerceAtLeast(1f)) ||
+            (fontScale >= 1.8f && widthDp < 600f)
+
+    fun stackTraffic(widthDp: Float, fontScale: Float): Boolean =
+        widthDp < 320f || fontScale >= 1.3f
 
     fun stackActions(widthDp: Float, fontScale: Float): Boolean = widthDp < 300f || fontScale >= 1.3f
 
