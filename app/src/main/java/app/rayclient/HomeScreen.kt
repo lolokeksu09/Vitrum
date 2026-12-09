@@ -86,6 +86,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                 subtitle = I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
                 actionLabel = I18n.tr(buttonLabel),
                 enabled = power != HomePowerAction.IGNORE,
+                primaryAction = power == HomePowerAction.START || power == HomePowerAction.ADD || power == HomePowerAction.CHOOSE,
                 still = still,
                 modifier = Modifier,
                 elapsed = { HomeElapsed(screen) },

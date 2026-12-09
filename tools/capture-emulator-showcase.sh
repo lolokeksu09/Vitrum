@@ -63,17 +63,52 @@ capture() {
   adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
 }
 
+dump_ui() {
+  local name="$1"
+  adb shell uiautomator dump /sdcard/vitrum-ui.xml >/dev/null
+  adb pull /sdcard/vitrum-ui.xml "emulator-showcase/$name.xml" >/dev/null
+}
+tap_label() {
+  local name="$1" label="$2" point
+  dump_ui "$name"
+  point="$(python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" tap "$label")"
+  adb shell input tap ${point}
+  sleep 2
+}
+assert_label() {
+  dump_ui "$1"
+  python3 tools/showcase-ui-assert.py "emulator-showcase/$1.xml" assert "$2" | tee -a emulator-showcase/navigation.txt
+}
+
 for screen in home servers routing shield settings game; do
   capture "$screen" "$screen" dark en
 done
 capture home-connected home dark en --es vitrum_state connected
+assert_label home-connected "Disconnect"
 capture home-empty home light en --es vitrum_state empty
+assert_label home-empty "Add server"
+tap_label home-empty-action "Add server"
+assert_label home-empty-destination "Link"
+adb shell input keyevent 4
+sleep 2
+assert_label home-empty-return "Add server"
 capture home-connecting home dark en --es vitrum_state connecting
+assert_label home-connecting "Cancel connection"
 capture home-switching home dark en --es vitrum_state switching
+assert_label home-switching "Disconnect"
 capture home-blocked home light en --es vitrum_state blocked
+assert_label home-blocked "Disconnect"
 capture home-error home light en --es vitrum_state error
+assert_label home-error "Connect"
 capture home-selecting home dark en --es vitrum_state selecting
+assert_label home-selecting "Selecting…"
 capture home-unselected home dark en --es vitrum_state unselected
+assert_label home-unselected "Select server"
+tap_label home-unselected-action "Select server"
+assert_label home-unselected-destination "Search by name"
+adb shell input keyevent 4
+sleep 2
+assert_label home-unselected-return "Select server"
 capture game-results game-results dark en
 capture diagnostics settings:diagnostics light en
 # Verify large-font screenshots without permanently changing the runner setting.
@@ -90,6 +125,7 @@ trap restore_home_profile EXIT
 for width in 320 360 411 600; do
   adb shell wm density "$((pixel_width * 160 / width))"
   adb shell settings put system font_scale 1.0
+  printf 'Home target width=%s dp; %s; font scale=%s\n' "$width" "$(adb shell wm density | tr -d '\r' | tr '\n' ' ')" "$(adb shell settings get system font_scale | tr -d '\r')" >> emulator-showcase/verification.txt
   capture "home-width-$width" home dark en --es vitrum_state long-server
 done
 adb shell wm density "$((pixel_width * 160 / 320))"
@@ -111,41 +147,8 @@ adb shell settings put system font_scale 1.0
 # Exercise real bottom-tab navigation with synthetic disconnected data.
 # The XML hierarchy is not a real user's data and never triggers a network test.
 capture navigation-home home dark en
-dump_ui() {
-  local name="$1"
-  adb shell uiautomator dump /sdcard/vitrum-ui.xml >/dev/null
-  adb pull /sdcard/vitrum-ui.xml "emulator-showcase/$name.xml" >/dev/null
-}
-tap_label() {
-  local name="$1" label="$2" point
-  dump_ui "$name"
-  point="$(python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" tap "$label")"
-  adb shell input tap ${point}
-  sleep 2
-}
-assert_label() {
-  dump_ui "$1"
-  python3 tools/showcase-ui-assert.py "emulator-showcase/$1.xml" assert "$2" | tee -a emulator-showcase/navigation.txt
-}
 # Verify primary labels and actual navigation from the redesigned Home.
 # No tap starts a VPN or triggers a measurement.
-capture home-action-unselected home dark en --es vitrum_state unselected
-assert_label home-action-unselected "Select server"
-capture home-action-selecting home dark en --es vitrum_state selecting
-assert_label home-action-selecting "Selecting…"
-capture home-action-empty home light en --es vitrum_state empty
-assert_label home-action-empty "Add server"
-capture home-action-connected home dark en --es vitrum_state connected
-assert_label home-action-connected "Disconnect"
-capture home-action-connecting home dark en --es vitrum_state connecting
-assert_label home-action-connecting "Cancel connection"
-capture home-action-blocked home light en --es vitrum_state blocked
-assert_label home-action-blocked "Disconnect"
-capture home-action-error home light en --es vitrum_state error
-assert_label home-action-error "Connect"
-capture home-action-switching home dark en --es vitrum_state switching
-assert_label home-action-switching "Disconnect"
-capture home-action-idle home dark en
 assert_label home-action-idle "Connect"
 tap_label home-server-entry "Germany · Frankfurt"
 assert_label home-server-destination "Search by name"

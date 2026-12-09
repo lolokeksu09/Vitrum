@@ -49,6 +49,7 @@ internal fun ConnectionHero(
     subtitle: String,
     actionLabel: String,
     enabled: Boolean,
+    primaryAction: Boolean,
     still: Boolean,
     modifier: Modifier = Modifier,
     elapsed: @Composable () -> Unit,
@@ -87,7 +88,7 @@ internal fun ConnectionHero(
             elapsed()
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = VitrumVisualTokens.INLINE_GAP.dp)) {
                 val diameter = VitrumVisualTokens.orbDiameter(maxWidth.value, LocalDensity.current.fontScale).dp
-                val primary = enabled && (mode == HomeVisualMode.OFF || mode == HomeVisualMode.ERROR)
+                val primary = enabled && primaryAction
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp))
                     .clickable(interactionSource = interaction, indication = LocalIndication.current,
                         enabled = enabled, role = Role.Button) {
