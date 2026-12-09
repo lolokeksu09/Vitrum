@@ -1444,3 +1444,24 @@ S	История будет очищена. Уже запущенные пров
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.{2}	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.{2}
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.
 S	Система (UID 0)	System (UID 0)
+S	Настройки предусматривают обработку IPv6 в туннеле. Фактический маршрут IPv6 и отсутствие утечек не подтверждены.	Settings provide for IPv6 handling in the tunnel. The actual IPv6 route and absence of leaks have not been verified.
+S	DoH включён в настройках. Фактический маршрут DNS зависит от правил и не подтверждён этой настройкой.	DoH is enabled in settings. Actual DNS routing depends on rules and is not verified by this setting.
+S	DoH выключен. Маршрут обычных DNS-запросов зависит от правил; после изменения настроек проверьте подключение.	DoH is disabled. Ordinary DNS routing depends on rules; check connectivity after changing settings.
+S	Автоматическая дата и время включены. Точность часов этой настройкой не проверяется.	Automatic date and time are enabled. This setting does not verify clock accuracy.
+S	Разница часов телефона и сервера: {0} с. Это не гарантирует успешное TLS-соединение.	Phone and server clock difference: {0} seconds. This does not guarantee a successful TLS connection.
+S	Ограниченная сетевая проверка	Limited network check
+S	Анализ настроек DNS	DNS settings analysis
+S	Фактический маршрут не проверен	Actual route not verified
+S	Системные данные или свежий сетевой замер	System data or a fresh network measurement
+S	Локальные данные устройства	Local device data
+S	Настройки приложения и системы	App and system settings
+S	Проверьте правила DNS и исключения маршрутизации. Прямой маршрут по настройкам не доказывает утечку.	Review DNS rules and routing exclusions. A configured direct route does not prove a leak.
+S	Откройте раздел DNS и выполните анализ настроек. Он не подтверждает фактические DNS-утечки.	Open DNS and inspect the settings. This does not verify actual DNS leaks.
+S	Запустите проверку подключения и портов.	Run the connection and port check.
+S	Открытые порты сами по себе не доказывают утечку. Проверьте, какие локальные службы вам необходимы.	Open ports alone do not prove a leak. Review which local services you need.
+S	Откройте раздел IP. Сравнение с прямым IP выполняется только с отдельного согласия.	Open the IP section. Direct IP comparison requires separate consent.
+S	Проверьте выбранный сервер и правила маршрутизации. Сравнение IP не доказывает отсутствие утечек.	Review the selected server and routing rules. Comparing IPs does not prove the absence of leaks.
+S	Проверка доступности IPv6 через Xray не доказывает маршрут других приложений.	IPv6 reachability through Xray does not establish other apps' routes.
+S	Свернуть рекомендации	Collapse recommendations
+S	Показать все рекомендации	Show all recommendations
+S	Эти пункты не подтверждают ни наличие, ни отсутствие утечки.	These items establish neither the presence nor the absence of a leak.

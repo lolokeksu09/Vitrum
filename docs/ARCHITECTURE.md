@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V17 Privacy Shield presentation candidate
+
+A single current network observation is reused for IP, ports and time. The presentation layer distinguishes settings, limited observations and unknown actual routes; prioritizes critical and protection-related warnings; and provides manual paths to existing details. Unknown IPv6 has zero weight. No change to numeric scoring formula, network endpoints, consent, routing or persisted settings.

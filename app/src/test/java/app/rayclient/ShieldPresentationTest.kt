@@ -16,6 +16,26 @@ class ShieldPresentationTest {
         assertEquals(St.INFO, ShieldPresentation.status(emptyList()))
     }
 
+    @Test fun recommendationsPrioritizeProtectionAndKeepUnknownSeparate() {
+        val ports = Check("synthetic", St.WARN, "", key = "ports")
+        val kill = Check("synthetic", St.WARN, "", key = "kill")
+        val dns = Check("synthetic", St.WARN, "", key = "dnsAudit")
+        val unknown = Check("synthetic", St.UNKNOWN, "", key = "ip")
+        val critical = Check("synthetic", St.BAD, "", key = "build")
+        val checks = listOf(ports, dns, unknown, kill, critical)
+        assertEquals(listOf(critical, kill, dns, ports), ShieldPresentation.attention(checks))
+        assertEquals(listOf(unknown), ShieldPresentation.unverified(checks))
+        assertTrue(ShieldPresentation.advice(unknown).contains("согласия"))
+        assertTrue(ShieldPresentation.advice(dns).contains("не доказывает"))
+    }
+
+    @Test fun evidenceLabelsDistinguishSettingsFromMeasurements() {
+        fun label(key: String) = ShieldPresentation.evidenceLabel(Check("", St.UNKNOWN, "", key = key))
+        assertNotEquals(label("dnsAudit"), label("ip"))
+        assertNotEquals(label("ipv6"), label("kill"))
+        assertNotEquals(label("signature"), label("ports"))
+    }
+
     @Test fun allExistingChecksHaveReachableCategories() {
         val expected = mapOf(
             ShieldCategory.CONNECTION to listOf("kill", "alwayson", "reconnect", "transport", "subs"),
