@@ -136,3 +136,7 @@ Five regression cases exercise picker admission and duplicate results, cancellat
 ### V21 Rust qualification candidate
 
 New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.
+
+### V26 Smart Gaming 2.0 candidate
+
+Four authored JVM cases cover copied and absent series, actual response counts, common chart scale and bounded comparison. UI acceptance: disconnected/mode off, live with empty/single/failed/mixed samples, large font and narrow layout, in-progress/partial/complete/expired results, target draft changed, comparison toggle and reset on new batch. Confirm selecting a row uses the old guarded action and comparison never changes the connection. Verify common chart scale and no interpolated response across failed requests. HTTP measurements are not UDP game latency or packet loss. CI and screenshots pending.

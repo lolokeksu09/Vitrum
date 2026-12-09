@@ -1487,3 +1487,15 @@ S	Свернуть рекомендации	Collapse recommendations
 S	Показать все рекомендации	Show all recommendations
 S	Эти пункты не подтверждают ни наличие, ни отсутствие утечки.	These items establish neither the presence nor the absence of a leak.
 S	Инструменты	Tools
+S	HTTP-задержка	HTTP latency
+S	Без HTTP-ответа	No HTTP response
+S	Сводка серии	Batch overview
+S	Полные серии	Complete series
+S	Сравнение HTTP-замеров	Compare HTTP measurements
+S	Единая шкала	Shared scale
+S	Среднее	Average
+S	Подробные замеры недоступны	Detailed measurements unavailable
+S	× — нет HTTP-ответа; пустые позиции не измерялись. Числа в мс.	× means no HTTP response; empty positions were not measured. Values are in ms.
+S	Результаты относятся к сохранённой цели.	Results refer to the saved target.
+S	В сравнении	In comparison
+S	Сравнить	Compare

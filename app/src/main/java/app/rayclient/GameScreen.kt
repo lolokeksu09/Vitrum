@@ -63,6 +63,8 @@ internal fun MainActivity.GameDialog() {
     val probeTasks by model.probeTasks.collectAsStateWithLifecycle()
     val live = ui.live
     val res = ui.results
+    var comparedIds by remember(ui.target, ui.busy) { mutableStateOf(emptyList<String>()) }
+    val compared = remember(comparedIds, res) { GameAnalysisPolicy.comparison(comparedIds, res) }
     var targetDraft by remember(ui.target) { mutableStateOf(ui.target) }
     val targetValid = DiagnosticPresentation.validGameTarget(targetDraft)
     val targetChanged = targetDraft.trim() != ui.target
@@ -72,6 +74,8 @@ internal fun MainActivity.GameDialog() {
             EdgeToEdgeDialog()
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 PageHeader(I18n.tr("Игровой режим"), { AppState.showGame = false })
+                Text("Smart Gaming 2.0", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Panel(Modifier.padding(top = 4.dp)) {
                     SwitchRow(I18n.tr("Включить"), I18n.tr("Живой пинг, джиттер и потери через туннель (идут и в уведомление). UDP разрешён даже при «Только TCP», на соединении с сервером включён TCP NoDelay (небольшой выигрыш)."), ui.mode) { on ->
                         model.setMode(on) }
@@ -84,18 +88,20 @@ internal fun MainActivity.GameDialog() {
                                 Text(I18n.tr("HTTP через Xray"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 val enoughJitter = DiagnosticPresentation.hasJitter(live.samples)
                                 val metrics: @Composable (Modifier) -> Unit = { modifier ->
-                                    GameMetric(modifier, "Пинг", if (live.last >= 0) "${live.last} мс" else "—", if (live.last >= 0) col(live.last) else Pal.Gray)
+                                    GameMetric(modifier, "HTTP-задержка", if (live.last >= 0) "${live.last} мс" else "—", if (live.last >= 0) col(live.last) else Pal.Gray)
                                 }
-                                if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+                                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                if (VitrumAdaptiveLayout.stackTraffic(maxWidth.value, androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
                                     metrics(Modifier.fillMaxWidth())
                                     GameMetric(Modifier.fillMaxWidth(), "Джиттер", if (enoughJitter) "${live.jitter} мс" else "—", MaterialTheme.colorScheme.onSurface)
-                                    GameMetric(Modifier.fillMaxWidth(), "Потери", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
+                                    GameMetric(Modifier.fillMaxWidth(), "Без HTTP-ответа", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
                                 } else {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         metrics(Modifier.weight(1f))
                                         GameMetric(Modifier.weight(1f), "Джиттер", if (enoughJitter) "${live.jitter} мс" else "—", MaterialTheme.colorScheme.onSurface)
-                                        GameMetric(Modifier.weight(1f), "Потери", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
+                                        GameMetric(Modifier.weight(1f), "Без HTTP-ответа", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
                                     }
+                                }
                                 }
                                 Text(
                                     I18n.tr(if (live.avg >= 0) "Среднее: ${live.avg} мс" else "Нет ответов"),
@@ -103,26 +109,13 @@ internal fun MainActivity.GameDialog() {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                val sm = live.samples; val ok = sm.filter { it >= 0 }; val top = maxOf(100, (ok.maxOrNull() ?: 100)).toFloat()
-                                val lineCol = col(live.avg)
-                                val gridColor = MaterialTheme.colorScheme.outlineVariant
-                                Text(I18n.tr("История HTTP-замеров") + " · " + I18n.tr("{0} мс".replace("{0}", top.toInt().toString())), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Canvas(Modifier.fillMaxWidth().height(84.dp)) {
-                                    for (k in 1..3) drawLine(gridColor, Offset(0f, size.height * k / 4), Offset(size.width, size.height * k / 4), 1f)
-                                    if (sm.size >= 2) {
-                                        val dx = size.width / (sm.size - 1)
-                                        var prev: Offset? = null
-                                        sm.forEachIndexed { i, v ->
-                                            if (v < 0) { drawCircle(Pal.Red, 3.dp.toPx(), Offset(i * dx, size.height - 3.dp.toPx())); prev = null }
-                                            else {
-                                                val p = Offset(i * dx, size.height - 6.dp.toPx() - (v / top) * (size.height - 12.dp.toPx()))
-                                                prev?.let { drawLine(lineCol, it, p, 2.dp.toPx(), StrokeCap.Round) }
-                                                prev = p
-                                            }
-                                        }
-                                        prev?.let { drawCircle(lineCol, 3.dp.toPx(), it) }
-                                    }
-                                }
+                                val sm = live.samples
+                                val top = GameAnalysisPolicy.chartScale(listOf(sm))
+                                Text(I18n.tr("История HTTP-замеров") + " · " + I18n.tr("{0} мс".replace("{0}", top.toString())),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                GameSeriesChart(sm, sm.size, top)
+                                Text(I18n.tr("× — нет HTTP-ответа; пустые позиции не измерялись. Числа в мс."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
 
                         }
@@ -147,12 +140,28 @@ internal fun MainActivity.GameDialog() {
                         ProbeTaskNotice(probeTasks, setOf(ProbeKind.GAME), model::cancelProbe)
                         val recommended = ui.recommendation.takeUnless { targetChanged || ui.busy }
                         recommended?.let { best ->
-                            Text(I18n.tr("Рекомендован для текущей HTTP-цели"), style = MaterialTheme.typography.titleSmall)
-                            Text(I18n.tr("Успешные ответы: ${best.successCount}/${best.sampleCount}"), style = MaterialTheme.typography.bodySmall)
+                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(I18n.tr("Рекомендован для текущей HTTP-цели"), style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(best.name, style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(I18n.tr("${best.avg} мс") + " · " + I18n.tr("джиттер ${best.jitter} мс · потери ${best.loss}% · мин ${best.min}/макс ${best.max}"),
+                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(I18n.tr("Успешные ответы: ${best.successCount}/${best.sampleCount}"),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
                         }
+                        if (res.isNotEmpty()) GameBatchOverviewPanel(GameAnalysisPolicy.overview(res))
+                        if (targetChanged && res.isNotEmpty()) Text(I18n.tr("Результаты относятся к сохранённой цели."),
+                            style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                        if (!ui.busy && compared.isNotEmpty()) GameComparisonPanel(compared)
                         Text(I18n.tr("Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         res.forEach { r ->
                             val isSelected = ui.selectedId == r.id
+                            val isCompared = compared.any { it.id == r.id }
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .semantics { selected = isSelected }
@@ -186,6 +195,12 @@ internal fun MainActivity.GameDialog() {
                                 }
                                 Text(if (r.avg >= 0) I18n.tr("${r.avg} мс") else "—", color = col(r.avg), fontWeight = FontWeight.Bold)
                             }
+                            FilterChip(
+                                selected = isCompared,
+                                onClick = { comparedIds = GameAnalysisPolicy.toggle(comparedIds, r.id, res) },
+                                enabled = !ui.busy && (isCompared || compared.size < GameAnalysisPolicy.COMPARE_LIMIT),
+                                label = { Text(I18n.tr(if (isCompared) "В сравнении" else "Сравнить")) }
+                            )
                         }
                         recommended?.takeIf { it.id != ui.selectedId }?.let { best ->
                             TextButton({

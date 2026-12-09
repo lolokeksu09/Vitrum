@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V26 Smart Gaming 2.0 candidate
+
+GameStats.row copies at most one complete-sized current series into GameRow; GameAnalysisPolicy validates sample accounting, derives batch totals and bounds current comparison to three distinct IDs. GameSeriesChart uses a shared scale for comparison, breaks on failed HTTP responses, and does not fabricate history or future requests. The existing recommendation ownership, target validation, ranking, request count, timeout, routing, game application selection and live monitoring remain unchanged. No disk history or server addresses are added.
