@@ -82,6 +82,30 @@ V13–V21 are combined from PRs #278–#286. Each individual head passed PR chec
 
 New orbital single-action connection control with semantic state palette, finite transitions, restrained shared surface outlines and adaptive size tokens. Traffic uses filled charts of actual samples and is positioned before long diagnostic details. Existing HomeActionPolicy, HomeStatusPolicy wording, permission, VPN behavior and data formats retained. No continuous decorative animation or additional requests. Two JVM policy tests authored; CI, rendered screenshots and device interaction pending. No new signed release.
 
+## V25 offline server geography candidate
+
+The server catalog exposes a country-label map from the existing flag metadata scan, with approximate bundled country points, adaptive non-overlapping marker cells and cluster choices. Existing successful ping values provide per-country minimum and measured count, not live geolocation or a new network test. Selection uses the existing country filter, including a single country plus unflagged servers; the full list and all-country reset remain accessible. Bundled source attribution and license are available in the app. Four JVM regressions authored; exact-head CI and screenshot/device acceptance pending. No new network calls, permissions, routing or persisted settings.
+
+## V26 Smart Gaming 2.0 candidate
+
+The existing game dialog gains a dedicated HTTP measurement dashboard, recommended-server card, actual-response batch summary and comparison of up to three current rows on a common scale. Raw series are kept only with current in-memory results, bounded to twelve measured attempts; missing/legacy samples are not reconstructed. Failed HTTP responses break the chart; unattempted slots stay blank. Target-change and recommendation expiry guards remain. Four JVM regressions authored; exact-head CI and rendered/device acceptance pending. No new probes, permissions, persistence or VPN routing changes.
+
+## V27 Privacy Shield 2.0 candidate
+
+The existing overview now shows a five-state count distribution, selectable result filters, category shortcuts, and severity-labeled recommendation cards. History can filter by diagnostic kind and compare adjacent same-kind records. The ring is not a security percentage; unknown and informational observations remain separate. Existing score, consent gates, checks, report and clear semantics unchanged. Four JVM tests authored; CI and visual/device acceptance pending.
+
+## V28 visual routing candidate
+
+The existing routing tab gains a saved-settings flow with application/TUN/rule stages, separate enabled action counts, additional exception groups, default-route label and shortcuts to the existing editors and route preview. The preview renders the existing RouteExplanation verdict and reason; excluded applications do not appear in Xray and unknown remains unknown. No traffic observations or routing changes. Four JVM tests authored; CI and visual/device acceptance pending.
+
+## V29 traffic analytics candidate
+
+The existing traffic settings page adds period selection (7 days, 30 days, calendar month through today), stacked daily download/upload bars, selectable day details, and approximate mobile totals. The coherent TrafficLog overview now carries 31 immutable daily records with explicit missing days. Existing monthly limit calculation, counters, storage, app-traffic permission flow and clear confirmation are unchanged. Four JVM tests authored; CI and visual/device acceptance pending.
+
+## V30 shared microinteractions candidate
+
+Finite selection fills for segmented controls and adaptive navigation; visual-only press scale for shared Pill controls and one existing-platform haptic request on a changed navigation destination. Layout, semantic roles, touch areas, callbacks and native ripple are retained. Uses Compose animator duration scale rather than adding a settings poll or a preference. Three JVM policy tests authored; CI and visual/device acceptance pending. ConnectionHero's finite state animation from V23–V24 remains separate until combined integration.
+
 ## Public releases
 
 - [2.1.15 signed testing pre-release](releases/v2.1.15.md) — published 2026-12-08; versionCode 300; source `c3fc65edad6141f37a4fe6d27bf682137ca6dc40`; official APK SHA-256 `ba3ef1fbfe0ccc96e499ea53688f9fd6974d6841a296de596ee4b1d2548c69da`. Published notes report author certificate verification; physical acceptance pending.

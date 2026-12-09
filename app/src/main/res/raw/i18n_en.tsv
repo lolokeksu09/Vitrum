@@ -1487,3 +1487,46 @@ S	Свернуть рекомендации	Collapse recommendations
 S	Показать все рекомендации	Show all recommendations
 S	Эти пункты не подтверждают ни наличие, ни отсутствие утечки.	These items establish neither the presence nor the absence of a leak.
 S	Инструменты	Tools
+S	Карта серверов	Server map
+S	Страны	Countries
+S	Схема по флагам в названиях. Маркеры не показывают реальные адреса или выходы VPN.	Schematic map based on flags in names. Markers do not show actual addresses or VPN exits.
+S	Выберите страну	Select a country
+S	Без маркера на карте	Without a map marker
+S	Последняя задержка: минимум среди имеющихся успешных замеров, не новый тест.	Last latency: minimum of existing successful measurements, not a new test.
+S	Источник координат	Coordinate source
+S	HTTP-задержка	HTTP latency
+S	Без HTTP-ответа	No HTTP response
+S	Сводка серии	Batch overview
+S	Полные серии	Complete series
+S	Сравнение HTTP-замеров	Compare HTTP measurements
+S	Единая шкала	Shared scale
+S	Среднее	Average
+S	Подробные замеры недоступны	Detailed measurements unavailable
+S	× — нет HTTP-ответа; пустые позиции не измерялись. Числа в мс.	× means no HTTP response; empty positions were not measured. Values are in ms.
+S	Результаты относятся к сохранённой цели.	Results refer to the saved target.
+S	В сравнении	In comparison
+S	Сравнить	Compare
+S	Всего пунктов	Total items
+S	Распределение результатов, не уровень защиты.	Distribution of observations, not a protection level.
+S	Категории проверок	Check categories
+S	Нет результатов	No results
+S	Все результаты	All results
+S	Предыдущий результат	Previous result
+S	Текущий результат	Current result
+S	Копирование и очистка относятся ко всей истории.	Copy and clear apply to the entire history.
+S	Схема маршрутизации	Routing flow
+S	Сохранённые настройки, не измерение трафика.	Saved settings, not measured traffic.
+S	Включённые правила	Enabled rules
+S	Выключенные правила	Disabled rules
+S	Группы дополнительных исключений	Additional exception groups
+S	Порядок правил и исключения влияют на результат. Числа показывают настройки, не доли трафика.	Rule order and exceptions affect the result. Counts represent settings, not traffic shares.
+S	Предполагаемый маршрут	Predicted route
+S	Проверка Android TUN	Android TUN check
+S	Правила Xray	Xray rules
+S	Аналитика трафика	Traffic analytics
+S	30 дней	30 days
+S	Дни с записью	Days with records
+S	Максимум за день	Daily maximum
+S	Новые дни слева. Нажмите на день; прокрутите для остальных.	Newest days on the left. Tap a day; scroll to see the rest.
+S	Нет записи за этот день	No record for this day
+S	Счётчики приложения во время работы VPN. Пропуски не означают нулевой трафик устройства; мобильная разбивка приблизительная.	App counters while VPN is running. Gaps do not mean zero device traffic; the mobile breakdown is approximate.

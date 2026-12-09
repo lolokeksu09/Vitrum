@@ -6,7 +6,7 @@ import java.net.URL
 
 class GameLive(val last: Int, val avg: Int, val jitter: Int, val loss: Int, val samples: List<Int>)
 class GameRow(val id: String, val name: String, val avg: Int, val min: Int, val max: Int, val jitter: Int, val loss: Int, val connectMs: Int, val note: String,
-    val sampleCount: Int = 0, val successCount: Int = 0) {
+    val sampleCount: Int = 0, val successCount: Int = 0, val samples: List<Int> = emptyList()) {
     /** Shared ranking: latency, variation, failed HTTP attempts and spikes. */
     val score: Double get() = if (avg < 0) Double.POSITIVE_INFINITY
         else avg + 2.0 * jitter + 8.0 * loss + 0.25 * (max - avg).coerceAtLeast(0)
@@ -25,7 +25,8 @@ object GameStats {
 
     fun row(id: String, name: String, s: Series): GameRow {
         val l = live(s.rtts); val oks = s.rtts.filter { it >= 0 }
-        return GameRow(id, name, l.avg, oks.minOrNull() ?: -1, oks.maxOrNull() ?: -1, l.jitter, l.loss, s.connectMs, s.note, s.rtts.size, oks.size)
+        return GameRow(id, name, l.avg, oks.minOrNull() ?: -1, oks.maxOrNull() ?: -1, l.jitter, l.loss, s.connectMs, s.note, s.rtts.size, oks.size,
+            s.rtts.takeIf { it.size <= SmartGamingPolicy.SERIES_SIZE }?.toList().orEmpty())
     }
 
     /** "http://адрес/путь" или "хост[:порт]" (тогда HEAD на "/"). Замер всегда по HTTP: Xray отвечает на CONNECT сразу, не дожидаясь сервера, поэтому время самого соединения так не измерить. */

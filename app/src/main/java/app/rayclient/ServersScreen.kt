@@ -48,6 +48,7 @@ internal fun MainActivity.ServersTab() {
     var infoSub by remember { mutableStateOf<String?>(null) }
     val comparison by model.comparison.collectAsStateWithLifecycle()
     var showComparison by remember { mutableStateOf(false) }
+    var showAtlas by rememberSaveable { mutableStateOf(false) }
     val countries = ui.countries
     val countryNow = ui.effectiveCountry
     val favList = ui.favorites
@@ -72,6 +73,11 @@ internal fun MainActivity.ServersTab() {
                 label = { Text(I18n.tr("Поиск по названию")) }, leadingIcon = { Icon(RayIcons.Search, null) },
                 trailingIcon = { if (ui.filters.query.isNotEmpty()) IconButton({ model.search("") }) { Icon(RayIcons.Close, I18n.tr("Очистить")) } },
                 shape = RoundedCornerShape(10.dp))
+            if (ui.hasServers) {
+                ServerAtlasPanel(ui.geography, countryNow, showAtlas,
+                    onExpand = { showAtlas = !showAtlas },
+                    onCountry = { code -> model.selectCountry(code); showAtlas = false })
+            }
             if (!internetAvailable) {
                 RayInlineNotice(
                     I18n.tr("Нет подключения к интернету. Сохранённый список доступен; обновление и замер появятся после восстановления сети."),
@@ -108,7 +114,7 @@ internal fun MainActivity.ServersTab() {
                 second = { TextButton({ model.clearComparison() }, it.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) } }
             )
             FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (countries.size >= 2) {
+                if (countries.isNotEmpty()) {
                     var countryMenu by remember { mutableStateOf(false) }
                     Box {
                         FilledTonalButton(

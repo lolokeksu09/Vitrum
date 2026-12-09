@@ -39,14 +39,7 @@ internal fun MainActivity.SettingsTraffic() {
             Text(I18n.tr("По мобильной сети: сегодня ${size(overview.today.mobile)} · 7 дней ${size(overview.week.mobile)} · месяц ${size(overview.month.mobile)}"),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            val rows = overview.rows
-            rows.forEach { (d, rx, tx) ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(d.substring(5), Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    UsageBar(ui.rowProgress(rx, tx), Modifier.weight(1f).padding(horizontal = 8.dp), height = 6.dp)
-                    Text(size(rx + tx), Modifier.widthIn(min = 64.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
-                }
-            }
+            TrafficAnalyticsPanel(overview.daily)
             OutlinedTextField(limit.text, model::setLimit, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                 label = { Text(I18n.tr("Лимит за месяц, ГБ")) }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                 supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })

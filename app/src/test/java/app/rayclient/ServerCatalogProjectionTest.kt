@@ -177,6 +177,28 @@ class ServerCatalogProjectionTest {
         assertFalse(emptyCatalog.filteredEmpty)
     }
 
+    @Test fun atlasUsesEntireCatalogWithoutInventingLocationsOrMeasurements() {
+        val unknown = Server("unknown", "🇿🇿 Unknown", "unknown-link", null)
+        val ui = project(source.copy(servers = source.servers + unknown),
+            CatalogFilters(query = "Frankfurt"))
+        assertEquals(4, ui.geography.total)
+        assertEquals(2, ui.geography.unmapped)
+        assertEquals(CatalogCountry("DE", 1, 1, 90, false),
+            ui.geography.countries.single { it.code == "DE" })
+        assertEquals(CatalogCountry("NL", 1, 1, 30, true),
+            ui.geography.countries.single { it.code == "NL" })
+        assertNull(ui.geography.countries.single { it.code == "ZZ" }.bestLastPing)
+    }
+
+    @Test fun singleCountryCanBeSelectedWithoutLosingUnflaggedServersFromAll() {
+        val data = source.copy(servers = listOf(de, manual))
+        val filtered = project(data, CatalogFilters(country = "DE"))
+        assertEquals("DE", filtered.effectiveCountry)
+        assertEquals(listOf(de.id), filtered.favorites.map { it.server.id })
+        assertTrue(filtered.manual.isEmpty())
+        assertEquals(listOf(manual.id), project(data).manual.map { it.server.id })
+    }
+
     @Test fun metadataPassPreservesCountryAndAutoCountsWhileFiltering() {
         val auto = Server("auto", "🇩🇪 Auto", "vitrum-auto://sub/auto", "sub")
         val data = source.copy(servers = source.servers + auto)
