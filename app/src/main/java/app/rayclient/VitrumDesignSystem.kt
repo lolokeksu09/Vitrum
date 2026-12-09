@@ -19,6 +19,21 @@ internal object VitrumPalette {
     const val LIGHT_SELECTED = 0xFFDCEFE4L
 }
 
+/** Shared V23 geometry: controls use these tokens rather than per-screen radii. */
+internal object VitrumVisualTokens {
+    const val HERO_RADIUS = 30
+    const val PANEL_RADIUS = 20
+    const val ACTION_RADIUS = 16
+    const val ORB_MAX = 208
+    const val ORB_COMPACT_MAX = 156
+
+    /** Respect measured width and reserve space for larger status text. */
+    fun orbDiameter(widthDp: Float, fontScale: Float): Float =
+        widthDp.coerceAtLeast(0f).coerceAtMost(
+            if (fontScale >= 1.3f || widthDp < 256f) ORB_COMPACT_MAX.toFloat() else ORB_MAX.toFloat()
+        )
+}
+
 /** Stable legacy indices keep demo and existing state compatible. */
 internal object RootTabs {
     const val HOME = 0

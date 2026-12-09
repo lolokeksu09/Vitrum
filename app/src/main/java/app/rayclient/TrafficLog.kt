@@ -13,7 +13,8 @@ internal data class TrafficTotals(val rx: Long = 0, val tx: Long = 0, val mobile
 }
 
 internal data class TrafficOverview(val today: TrafficTotals, val week: TrafficTotals,
-                                    val month: TrafficTotals, val rows: List<Triple<String, Long, Long>>)
+                                    val month: TrafficTotals, val rows: List<Triple<String, Long, Long>>,
+                                    val daily: List<TrafficDay> = emptyList())
 
 /**
  * Трафик по дням: сколько байт получило и отправило приложение (счётчик системы для uid приложения: сюда входит и зашифрованный обмен с сервером,
@@ -89,14 +90,18 @@ object TrafficLog {
     @Synchronized internal fun overview(today: LocalDate = LocalDate.now()): TrafficOverview {
         val todayKey = today.toString()
         fun totals(a: LongArray?) = if (a == null) TrafficTotals() else TrafficTotals(a[0], a[1], a[2])
-        var week = TrafficTotals()
-        val rows = (0 until 7).map { offset ->
+        val daily = (0 until 31).map { offset ->
             val day = today.minusDays(offset.toLong()).toString()
-            val value = totals(days[day])
-            week += value
-            Triple(day, value.rx, value.tx)
+            val value = days[day]
+            TrafficDay(day, value?.let { totals(it) })
         }
-        return TrafficOverview(totals(days[todayKey]), week, monthTotals(today), rows)
+        var week = TrafficTotals()
+        val rows = daily.take(7).map { day ->
+            val value = day.totals ?: TrafficTotals()
+            week += value
+            Triple(day.date, value.rx, value.tx)
+        }
+        return TrafficOverview(totals(days[todayKey]), week, monthTotals(today), rows, daily)
     }
 
     @Synchronized fun toJson(today: LocalDate = LocalDate.now()): String {

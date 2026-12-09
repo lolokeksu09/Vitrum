@@ -391,6 +391,8 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
     val unverified = ShieldPresentation.unverified(checks)
     var showAllWarnings by rememberSaveable { mutableStateOf(false) }
     val state = ShieldPresentation.status(checks)
+    var resultFilter by rememberSaveable { mutableStateOf<St?>(null) }
+    val distribution = ShieldDashboardPolicy.distribution(checks)
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,12 +401,16 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
                 Text(I18n.tr(if (state == St.OK) "Проверенные пункты в порядке" else ShieldPresentation.statusLabel(state)), style = MaterialTheme.typography.headlineSmall, color = shieldColor(state))
             }
             ShieldHint("Состояние настроек и локальных проверок. Отсутствие утечек не подтверждено.")
-            listOf(St.BAD to checks.count { it.st == St.BAD }, St.WARN to checks.count { it.st == St.WARN }, St.UNKNOWN to unverified.size, St.OK to checks.count { it.st == St.OK }).forEach { (kind, count) ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ShieldMark(kind)
-                    Spacer(Modifier.width(8.dp))
-                    Text(I18n.tr(ShieldPresentation.statusLabel(kind)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+            ShieldDistributionPanel(distribution, resultFilter, { resultFilter = it })
+            resultFilter?.let { filter ->
+                Text(I18n.tr(ShieldPresentation.statusLabel(filter)), style = MaterialTheme.typography.titleSmall)
+                val filtered = ShieldDashboardPolicy.filtered(checks, filter)
+                if (filtered.isEmpty()) ShieldHint("Нет результатов")
+                filtered.forEach { check ->
+                    TextButton({ onOpen(ShieldPresentation.category(check.key)) },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(I18n.tr(check.title))
+                    }
                 }
             }
             ShieldRunButton(ui, onRun)
@@ -419,12 +425,19 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
             }
         }
     }
+    GroupTitle("Категории проверок")
+    ShieldCategoryTiles(ShieldDashboardPolicy.categories(checks), onOpen)
     if (warnings.isNotEmpty()) {
         GroupTitle("Рекомендации")
         (if (showAllWarnings) warnings else warnings.take(3)).forEach { ch ->
             Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShieldMark(ch.st)
+                        Spacer(Modifier.width(8.dp))
+                        Text(I18n.tr(ch.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    }
+                    ShieldHint(ShieldPresentation.statusLabel(ch.st))
                     ShieldHint(ShieldPresentation.evidenceLabel(ch))
                     ShieldHint(ShieldPresentation.advice(ch))
                     if (ch.act != Act.NONE) TextButton({ onApply(ch.act) }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(ch.actLabel)) }
@@ -466,16 +479,38 @@ private fun ShieldHistory(history: List<ShieldAuditEntry>, onRun: () -> Unit, on
             actionLabel = "Проверки", onAction = onRun)
         return
     }
+    var kind by rememberSaveable { mutableStateOf<ShieldAuditKind?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({ menu = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(I18n.tr(kind?.label ?: "Все результаты"))
+        }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(text = { Text(I18n.tr("Все результаты")) }, onClick = { kind = null; menu = false })
+            ShieldAuditKind.entries.forEach { value ->
+                DropdownMenuItem(text = { Text(I18n.tr(value.label)) }, onClick = { kind = value; menu = false })
+            }
+        }
+    }
     val fmt = remember { java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.getDefault()) }
-    history.asReversed().forEachIndexed { index, entry ->
-        key(entry.atMs, entry.kind, index) {
-            val previous = history.take(history.size - index - 1).lastOrNull { it.kind == entry.kind }
+    val rows = ShieldDashboardPolicy.history(history, kind)
+    if (rows.isEmpty()) ShieldHint("Нет результатов")
+    rows.forEach { row ->
+        val entry = row.entry
+        key(entry.atMs, entry.kind, row.index) {
+            val previous = row.previous
             Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(I18n.tr(entry.kind.label), style = MaterialTheme.typography.titleMedium)
                     Text(fmt.format(java.util.Date(entry.atMs)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ShieldHint(ShieldAuditPolicy.summary(entry))
                     previous?.let { old ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(I18n.tr("Предыдущий результат") + " · " + fmt.format(java.util.Date(old.atMs)),
+                            style = MaterialTheme.typography.labelMedium)
+                        ShieldHint(ShieldAuditPolicy.summary(old))
+                        Text(I18n.tr("Текущий результат"), style = MaterialTheme.typography.labelMedium)
+                        ShieldHint(ShieldAuditPolicy.summary(entry))
                         val changes = ShieldAuditPolicy.diff(old, entry)
                         ShieldHint(if (changes.isEmpty()) "С прошлой проверки категории результатов не изменились."
                             else I18n.tr("Изменения с прошлой проверки: {0}").replace("{0}", changes.joinToString("; ") { I18n.tr(it) }))
@@ -485,6 +520,7 @@ private fun ShieldHistory(history: List<ShieldAuditEntry>, onRun: () -> Unit, on
             }
         }
     }
+    if (kind != null) ShieldHint("Копирование и очистка относятся ко всей истории.")
     AdaptiveActionPair(
         first = { FilledTonalButton(onCopy, it.heightIn(min = 48.dp)) { Text(I18n.tr("Скопировать отчёт")) } },
         second = { TextButton(onClear, it.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить"), color = MaterialTheme.colorScheme.error) } }

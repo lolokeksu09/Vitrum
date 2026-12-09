@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -73,45 +74,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 
-/** Large, native single-action control. The label always matches the real VPN action. */
-@Composable
-internal fun MainActivity.PowerButton(
-    busy: Boolean,
-    on: Boolean,
-    desc: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val foreground = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
-    Button(
-        onClick = { haptic.tap(HapticFeedbackType.LongPress); onClick() },
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .semantics { contentDescription = I18n.tr(desc); role = Role.Button },
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (on) MaterialTheme.colorScheme.surfaceContainerHighest
-                else MaterialTheme.colorScheme.primary,
-            contentColor = foreground
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
-    ) {
-        if (busy) {
-            CircularProgressIndicator(
-                Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = foreground
-            )
-        } else {
-            Icon(RayIcons.Plug, contentDescription = null, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(I18n.tr(desc), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center)
-    }
-}
-
 /** Колонка панели скорости: крупное число и живой график за последние 40 секунд. */
 @Composable
 private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, history: List<Long>) {
@@ -119,7 +81,7 @@ private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, 
         Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = UiValuePolicy.detailLines(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1))
         Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-        Canvas(Modifier.fillMaxWidth().height(28.dp).padding(top = 6.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(46.dp).padding(top = 8.dp)) {
             if (history.size < 2) return@Canvas
             val mx = (history.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
             drawLine(color.copy(alpha = 0.18f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
@@ -129,7 +91,14 @@ private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, 
                 val x = k * dx; val y = size.height - (v.coerceAtLeast(0L) / mx).coerceIn(0f, 1f) * size.height
                 if (k == 0) line.moveTo(x, y) else line.lineTo(x, y)
             }
-            drawPath(line, color, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+            val area = Path().apply {
+                addPath(line)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.02f))))
+            drawPath(line, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
     }
 }
@@ -139,7 +108,7 @@ private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, 
 private fun QuickAction(mod: Modifier, text: String, enabled: Boolean = true, onClick: () -> Unit) {
     FilledTonalButton(
         onClick = onClick, enabled = enabled, modifier = mod.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp),
         contentPadding = PaddingValues(horizontal = 10.dp)
     ) {
         Text(I18n.tr(text), textAlign = TextAlign.Center,
@@ -167,12 +136,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
         sel == null -> "Выбрать сервер"
         else -> presentation.action
     }
-    val statusTint = when {
-        err || blocked -> Pal.Red
-        busy || switching -> Pal.Amber
-        connected -> Pal.Green
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val visualMode = HomeStatusPolicy.mode(connected, busy, blocked, err, connection.selecting, switching)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()
         .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = LocalTabBottom.current + 16.dp)) {
@@ -188,64 +152,28 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
             }
 
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = androidx.compose.foundation.BorderStroke(1.dp, statusTint.copy(alpha = 0.38f))
-        ) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(24.dp))
-                        .background(statusTint.copy(alpha = 0.10f))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(statusTint))
-                    Spacer(Modifier.width(8.dp))
-                    Text(I18n.tr("Состояние соединения"), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-                }
-                Text(
-                    I18n.tr(presentation.title),
-                    Modifier.padding(top = 14.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.headlineLarge,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
-                    Modifier.padding(top = 5.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = if (err || blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HomeElapsed(screen)
-                if (source.hint.isNotBlank()) {
-                    Text(
-                        source.hint,
-                        Modifier.padding(top = 10.dp),
-                        color = Pal.Amber,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Spacer(Modifier.height(17.dp))
-                PowerButton(
-                    busy = busy || switching,
-                    on = connected || blocked || switching,
-                    desc = buttonLabel,
-                    enabled = !connection.selecting
-                ) {
-                    when (model.powerAction()) {
-                        HomePowerAction.START, HomePowerAction.STOP -> toggle()
-                        HomePowerAction.ADD -> model.requestAdd()
-                        HomePowerAction.CHOOSE -> openServers()
-                        HomePowerAction.IGNORE -> Unit
-                    }
+        ConnectionHero(
+            mode = visualMode,
+            title = I18n.tr(presentation.title),
+            subtitle = I18n.tr(if (err) source.status.removePrefix("Ошибка: ") else presentation.subtitle),
+            actionLabel = I18n.tr(buttonLabel),
+            enabled = !connection.selecting,
+            still = still,
+            modifier = Modifier.padding(top = 16.dp, bottom = 12.dp),
+            elapsed = { HomeElapsed(screen) },
+            hint = {
+                if (source.hint.isNotBlank()) Text(source.hint, Modifier.padding(top = 8.dp),
+                    color = Pal.Amber, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+            },
+            onAction = {
+                when (model.powerAction()) {
+                    HomePowerAction.START, HomePowerAction.STOP -> toggle()
+                    HomePowerAction.ADD -> model.requestAdd()
+                    HomePowerAction.CHOOSE -> openServers()
+                    HomePowerAction.IGNORE -> Unit
                 }
             }
-        }
+        )
 
         if (!source.hasServers) {
             WelcomePanel()
@@ -268,7 +196,7 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
                     ) {
                         val (flag, nm) = splitFlag(sel?.name ?: "")
                         Box(
-                            Modifier.size(40.dp).clip(MaterialTheme.shapes.medium)
+                            Modifier.size(48.dp).clip(RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
@@ -312,12 +240,11 @@ internal fun MainActivity.HomeTab(toggle: () -> Unit, quick: () -> Unit, still: 
             }
         }
 
-        // Manual HTTP evidence only; never imply device-wide leak protection.
-        if (connected && !busy && !blocked && !switching) {
-            HomeEvidencePanel(screen, model::checkAccess) { model.applyRecommendation(it, openServers) }
-        }
+        // Put live, locally measured traffic above the longer diagnostic details.
         if (connected && !switching && !busy && !blocked) {
             HomeTrafficPanel(screen)
+            // Manual HTTP evidence only; never imply device-wide leak protection.
+            HomeEvidencePanel(screen, model::checkAccess) { model.applyRecommendation(it, openServers) }
         }
         // Secondary entry points stay below the connection action and server choice.
         GroupTitle("Инструменты")

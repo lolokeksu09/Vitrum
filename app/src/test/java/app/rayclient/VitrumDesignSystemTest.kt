@@ -30,6 +30,14 @@ class VitrumDesignSystemTest {
             assertContrast(LIGHT_ON_ACCENT, LIGHT_ACCENT)
         }
     }
+    @Test fun orbitalControlRespectsMeasuredWidthAndLargeText() {
+        assertEquals(208f, VitrumVisualTokens.orbDiameter(320f, 1f), 0f)
+        assertEquals(156f, VitrumVisualTokens.orbDiameter(240f, 1f), 0f)
+        assertEquals(156f, VitrumVisualTokens.orbDiameter(600f, 1.5f), 0f)
+        assertEquals(100f, VitrumVisualTokens.orbDiameter(100f, 2f), 0f)
+        assertEquals(0f, VitrumVisualTokens.orbDiameter(0f, 1f), 0f)
+    }
+
     @Test fun actionPairsStackForNarrowWidthOrLargeFonts() {
         assertFalse(VitrumAdaptiveLayout.stackActions(320f, 1f))
         assertTrue(VitrumAdaptiveLayout.stackActions(280f, 1f))

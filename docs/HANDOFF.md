@@ -2,11 +2,13 @@
 
 Last synchronized: 2026-12-09.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.15](releases/v2.1.15.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.16](releases/v2.1.16.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
 
-[2.1.16 / versionCode 301](releases/v2.1.16.md) is being prepared. The latest published signed testing pre-release is 2.1.15 (2026-12-08). The 2.1.16 APK does not exist yet.
+[V32 / 2.2.0 / versionCode 302](releases/v2.2.0.md) is prepared on PR #295, not yet published. V31 exact tested tree `61604ef7e86aaf12fd0a77ed868bef0321860a01` passed three CI workflows; verified JVM XML archive 16331959459: 808 tests, 803 passed, five skipped, no failures or errors; SHA-256 `2ef145ed2b6c1657fa0807f4ebfb77c27c08eb88636df2d9595ec554d5ad4c96`. Verified showcase archive 16334595361 SHA-256 `2708f4c6eb2f9c575299909b6478bbb2932680e2aa1101f6c04086f3f75098d7`: 27 screenshots, navigation assertions passed. Visual review found the Shield ring label crossing its stroke at 200% font scale; V32 places large-text totals outside the ring. New exact-head CI and screenshot review required. No physical acceptance or new APK yet.
+
+[2.1.16 / versionCode 301](releases/v2.1.16.md) was published 2026-12-09 from `2ba82537a5f0665207b82adb4f04e0a148b6b4bb`, release workflow 48257787816 passed. Official APK SHA-256 `523f4d0e42578bf4abfb9f79dbc59493392f00ecd6f4d94a8b2a6d5c4952928a`; author certificate verification reported by release build. V23–V32 form the next unpublished candidate; physical acceptance remains open.
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 
@@ -77,6 +79,38 @@ The existing Rust runtime and release backend remain unchanged. One Linux regres
 ## V22 integration candidate
 
 V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
+
+## V31 integrated visual qualification candidate
+
+V23–V30 are combined in one tree with all seven original PR heads preserved as parents. Individual PRs #288–#294 each passed PR checks and Android 13 startup smoke (14 successful runs). Combined verification is required separately. V31 reuses press motion for the orbital artwork without shrinking its action bounds; caches decorative ring directions; extends isolated debug-emulator capture with four more home states and expanded atlas interaction. Exact-head tests, screenshot inspection, physical ARM64 and resource acceptance remain pending. No new release or main merge.
+
+## V23–V24 premium dashboard candidate
+
+New orbital single-action connection control with semantic state palette, finite transitions, restrained shared surface outlines and adaptive size tokens. Traffic uses filled charts of actual samples and is positioned before long diagnostic details. Existing HomeActionPolicy, HomeStatusPolicy wording, permission, VPN behavior and data formats retained. No continuous decorative animation or additional requests. Two JVM policy tests authored; CI, rendered screenshots and device interaction pending. No new signed release.
+
+## V25 offline server geography candidate
+
+The server catalog exposes a country-label map from the existing flag metadata scan, with approximate bundled country points, adaptive non-overlapping marker cells and cluster choices. Existing successful ping values provide per-country minimum and measured count, not live geolocation or a new network test. Selection uses the existing country filter, including a single country plus unflagged servers; the full list and all-country reset remain accessible. Bundled source attribution and license are available in the app. Four JVM regressions authored; exact-head CI and screenshot/device acceptance pending. No new network calls, permissions, routing or persisted settings.
+
+## V26 Smart Gaming 2.0 candidate
+
+The existing game dialog gains a dedicated HTTP measurement dashboard, recommended-server card, actual-response batch summary and comparison of up to three current rows on a common scale. Raw series are kept only with current in-memory results, bounded to twelve measured attempts; missing/legacy samples are not reconstructed. Failed HTTP responses break the chart; unattempted slots stay blank. Target-change and recommendation expiry guards remain. Four JVM regressions authored; exact-head CI and rendered/device acceptance pending. No new probes, permissions, persistence or VPN routing changes.
+
+## V27 Privacy Shield 2.0 candidate
+
+The existing overview now shows a five-state count distribution, selectable result filters, category shortcuts, and severity-labeled recommendation cards. History can filter by diagnostic kind and compare adjacent same-kind records. The ring is not a security percentage; unknown and informational observations remain separate. Existing score, consent gates, checks, report and clear semantics unchanged. Four JVM tests authored; CI and visual/device acceptance pending.
+
+## V28 visual routing candidate
+
+The existing routing tab gains a saved-settings flow with application/TUN/rule stages, separate enabled action counts, additional exception groups, default-route label and shortcuts to the existing editors and route preview. The preview renders the existing RouteExplanation verdict and reason; excluded applications do not appear in Xray and unknown remains unknown. No traffic observations or routing changes. Four JVM tests authored; CI and visual/device acceptance pending.
+
+## V29 traffic analytics candidate
+
+The existing traffic settings page adds period selection (7 days, 30 days, calendar month through today), stacked daily download/upload bars, selectable day details, and approximate mobile totals. The coherent TrafficLog overview now carries 31 immutable daily records with explicit missing days. Existing monthly limit calculation, counters, storage, app-traffic permission flow and clear confirmation are unchanged. Four JVM tests authored; CI and visual/device acceptance pending.
+
+## V30 shared microinteractions candidate
+
+Finite selection fills for segmented controls and adaptive navigation; visual-only press scale for shared Pill controls and one existing-platform haptic request on a changed navigation destination. Layout, semantic roles, touch areas, callbacks and native ripple are retained. Uses Compose animator duration scale rather than adding a settings poll or a preference. Three JVM policy tests authored; CI and visual/device acceptance pending. ConnectionHero's finite state animation from V23–V24 remains separate until combined integration.
 
 ## Public releases
 

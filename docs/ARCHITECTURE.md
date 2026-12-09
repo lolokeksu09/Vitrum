@@ -138,3 +138,35 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V23–V24 premium dashboard candidate
+
+ConnectionHero consumes UI-only state and caller slots; a single accessible action dispatches the existing ViewModel power policy. Visual mode and status text share precedence. Ornament arcs indicate state only, not percentage or verified protection. Finite theme transitions snap when the server sheet is open; no infinite animation. Existing screen-scoped timer, traffic snapshot, networking and persistence are unchanged.
+
+### V25 offline server geography
+
+The existing catalog metadata scan builds aggregate counts and last positive ping summaries. The atlas uses approximate country representative points from the pinned Google DSPL sample, not the location of servers, devices, exit nodes or auto-plan outbounds. Cell clustering is bounded to 40 cells. Unknown/missing points remain visible through the existing catalog. Country choice filters rows; it does not start or switch VPN. No new external services, dependencies or stored fields. The source and BSD license are included in the application and docs.
+
+### V26 Smart Gaming 2.0 candidate
+
+GameStats.row copies at most one complete-sized current series into GameRow; GameAnalysisPolicy validates sample accounting, derives batch totals and bounds current comparison to three distinct IDs. GameSeriesChart uses a shared scale for comparison, breaks on failed HTTP responses, and does not fabricate history or future requests. The existing recommendation ownership, target validation, ranking, request count, timeout, routing, game application selection and live monitoring remain unchanged. No disk history or server addresses are added.
+
+### V27 Privacy Shield 2.0
+
+ShieldDashboardPolicy derives count distributions and category summaries from existing presentation checks, with zero impact on weighted scoring. History filtering is read-only and uses previous same-kind records in recording order rather than wall-clock sorting. No new diagnostic requests, storage, permissions, protection assertions or automatic settings changes.
+
+### V28 visual routing
+
+RoutingFlowPolicy summarizes saved configuration without modifying rules or inferring route coverage. RoutingFlowPanel delegates navigation to existing tabs/editor and prediction to the existing RouteExplain evaluator. Rules retain their original indices and order. The preview graph represents the explanation stages, not observed traffic; UNKNOWN and excluded TUN stay distinct. No new sockets, requests, permissions, persistence or runtime routing changes.
+
+### V29 traffic analytics
+
+TrafficLog.overview copies up to 31 daily records within its existing synchronized read; missing entries remain null. The same records supply the existing weekly rows. TrafficAnalyticsPolicy derives bounded period charts locally without a new timer, collector, query, file format or permission. Calendar-month chart is through the snapshot date; the existing monthly limit retains its previous semantics. The chart represents application UID accounting while VPN runs, not operator billing or other applications' actual routes.
+
+### V30 shared microinteractions
+
+VitrumMotionPolicy defines bounded 90–160 ms motion and a 0.96 decorative press scale. VitrumMotionUi reads animated colors in draw and scale in graphicsLayer; the unchanged interactive wrapper owns selection, ripple and touch bounds. Navigation haptic feedback uses the existing tap adapter only when the destination changes. No infinite animation, network request, new permission or preference. Compose platform duration-scale behavior requires device acceptance.
+
+### V31 integrated visual qualification
+
+The integrated source retains seven stage parents. Shared Ui.kt changes, documentation and translation additions are combined by base-relative edits; duplicate new identical translations are not repeated. The orbital artwork now shares pressScale and motionScale with other controls, honors its existing still input and remembers the 48 static ring directions. No network behavior, data format or signing changes.

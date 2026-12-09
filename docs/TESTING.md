@@ -136,3 +136,39 @@ Five regression cases exercise picker admission and duplicate results, cancellat
 ### V21 Rust qualification candidate
 
 New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.
+
+### V23–V24 premium dashboard candidate
+
+Two JVM policy cases cover status precedence and orbital sizing. Screenshot and interaction acceptance pending: all seven service states, no-server and no-selection actions, short landscape, 320/393/680dp widths, font scale 1.0/1.5/2.0, light/dark, Russian/English, TalkBack and reduced system animation scale. Tap the single orbital control to verify existing start/stop/add/choose behavior. Compare filled traffic charts against actual sample values; no visual acceptance inferred from compilation. Physical VPN acceptance and energy measurements remain independent.
+
+### V25 offline server geography candidate
+
+Four authored JVM tests cover aggregation, missing/invalid coordinates, deterministic bounded clustering, filtered catalog independence and single-country selection. Verify no-flag-only, many countries, missing atlas code, offline, refresh while open, existing filter combinations, 320/393/680dp widths, large fonts and TalkBack. Confirm a map tap only filters; use existing server row controls to connect. Physical geolocation is not tested or inferred. Rendered review and exact-head CI pending.
+
+### V26 Smart Gaming 2.0 candidate
+
+Four authored JVM cases cover copied and absent series, actual response counts, common chart scale and bounded comparison. UI acceptance: disconnected/mode off, live with empty/single/failed/mixed samples, large font and narrow layout, in-progress/partial/complete/expired results, target draft changed, comparison toggle and reset on new batch. Confirm selecting a row uses the old guarded action and comparison never changes the connection. Verify common chart scale and no interpolated response across failed requests. HTTP measurements are not UDP game latency or packet loss. CI and screenshots pending.
+
+### V27 Privacy Shield 2.0 candidate
+
+Four authored JVM cases cover all five result states, category severity and unknown DNS, same-kind history filtering with clock changes, and unchanged observations. Visual/device checks pending: empty and populated history, five filters, zero-count categories, large text, light/dark, TalkBack, category navigation and unchanged existing consent. Verify copying and clearing still apply to the complete history. The count ring is not an estimate of protection or leak freedom.
+
+### V28 visual routing candidate
+
+Four authored JVM cases cover saved counts, disabled rules and separate exceptions, default actions including unknown, excluded applications and unknown verdicts. Verify shortcuts, editable/read-only profiles, rule order and scroll target, no rules, all app modes, large font, dark/light, preview invalidation when input changes, and unchanged confirmation on existing mutations. CI, screenshots and physical interaction pending.
+
+### V29 traffic analytics candidate
+
+Four authored JVM cases cover coherent copied daily records, absent vs recorded zero, date boundaries and exclusion of future days, chart scale, and selection fallback. Visual/device checks pending: empty history, one day, mixed RX/TX, month start/end, horizontal scroll and TalkBack, 320/393/680dp widths, large fonts, light/dark, midnight refresh, clear confirmation and unchanged traffic limit. No claim of device accuracy or energy improvement without device evidence.
+
+### V30 shared microinteractions candidate
+
+Three authored JVM tests cover finite motion constants, explicit still behavior and changed-destination feedback. Visual/device checks pending: press/cancel/release, rapid taps, navigation reselection, reduced animator scale, switch/segment semantics, dark/light and large fonts. Confirm that no feedback implies successful VPN connection, no action duplicates, and interactive bounds do not shrink. Benchmark resource use rather than inferring gains from draw-phase state reads.
+
+### V31 integrated visual qualification
+
+Seven individual PRs #288–#294 passed 14 CI workflows. Combined exact-head CI remains a new gate. Existing Android 13 debug-emulator showcase is expanded to capture connecting, switching, blocked and error states and to tap the real atlas header and assert the expanded explanatory label. All existing exact-label assertions remain unchanged. Review generated PNGs for content clipping, visual hierarchy, chart readability, contrast, and navigation; synthetic screenshots are not physical VPN acceptance. V31 does not establish ARM64, reduced-motion behavior on hardware, or CPU/RAM/battery improvements. Run physical acceptance before stable promotion.
+
+### V32 release candidate
+
+V31 downloaded XML and screenshot archive verified (808 tests, 803 passed, five skipped; 27 images). Contact sheet review found overlap at font scale 2.0 in Shield's ring. Move total count and label outside the ring at font scale >= 1.3; verify normal and 200% screenshot after the change. Final release CI and physical acceptance pending.

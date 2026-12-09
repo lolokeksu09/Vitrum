@@ -33,6 +33,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
@@ -40,6 +43,9 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     val ui by model.state.collectAsStateWithLifecycle()
     val editing by model.editing.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableIntStateOf(0) }
+    val sectionScroll = rememberScrollState()
+    var rulesOffset by remember(ui.profile) { mutableIntStateOf(0) }
+    val scrollScope = rememberCoroutineScope()
     val appsEditing by model.appsEditing.collectAsStateWithLifecycle()
     var routePreview by remember { mutableStateOf(false) }
     var routeQuery by remember { mutableStateOf("") }
@@ -49,6 +55,22 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var routeProtocol by remember { mutableStateOf("tcp") }
     var routeResult by remember(ui) { mutableStateOf<RouteExplanation?>(null) }
     var routeApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    val openRoutePreview: () -> Unit = {
+        routeQuery = ""
+        routeCandidate = null
+        routeTarget = ""
+        routePort = ""
+        routeProtocol = "tcp"
+        routeResult = null
+        routeApps = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            PackageManager.MATCH_ALL
+        ).map { item ->
+            val pkg = item.activityInfo.packageName
+            (item.loadLabel(packageManager)?.toString() ?: pkg) to pkg
+        }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+        routePreview = true
+    }
     var askDefault by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var profDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmProfDel by remember { mutableStateOf<RoutingProfileLabel?>(null) }
@@ -67,7 +89,8 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         if (!embedded) RayScreenHeader("Маршрутизация", Modifier.padding(top = 12.dp))
         Segmented(listOf("Правила", "Программы", "Дополнительно").map(I18n::tr), section) { section = it }
         key(section) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        val scroll = if (section == 0) sectionScroll else rememberScrollState()
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
         when (section) {
         0 -> {
         GroupTitle("Профиль")
@@ -121,32 +144,12 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 }
             }
         }
-        // итог одной панелью: что происходит с трафиком и сколько правил ведёт его через VPN, напрямую и в блок
-        val enabledRules = ui.rules.filter { it.enabled }
-        val direct = enabledRules.count { it.action == 1 } + ui.presets.size + (if (ui.exceptRu) 1 else 0) + (if (ui.useWhitelist) 1 else 0)
-        Panel(Modifier.padding(top = 12.dp)) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(I18n.tr(when (ui.appMode) {
-                    1 -> "В VPN попадают только выбранные приложения, остальные идут мимо него."
-                    2 -> "Выбранные приложения идут напрямую; остальные подчиняются правилам и настройке прочего трафика."
-                    else -> when (ui.defaultAction) {
-                        1 -> "Трафик по правилам; прочий трафик идёт напрямую, мимо VPN."
-                        2 -> "Трафик по правилам; прочий трафик блокируется."
-                        else -> "Трафик по правилам; прочий трафик идёт через VPN."
-                    }
-                }), style = MaterialTheme.typography.titleSmall)
-                Text(I18n.tr("Активные правила и исключения"), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf("Через VPN" to enabledRules.count { it.action == 0 },
-                    "Напрямую" to direct,
-                    "Блокировать" to enabledRules.count { it.action == 2 }).forEach { (label, count) ->
-                    AdaptiveLabelValue(
-                        label = { Text(I18n.tr(label), it, style = MaterialTheme.typography.bodySmall) },
-                        value = { Text(count.toString(), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")) }
-                    )
-                }
-            }
-        }
+        val flow = remember(ui) { RoutingFlowPolicy.summarize(ui.rules, ui.presets,
+            ui.exceptRu, ui.useWhitelist, ui.appMode, ui.apps, ui.defaultAction) }
+        val direct = flow.direct + flow.otherDirect
+        RoutingFlowPanel(flow, onApps = { section = 1 },
+            onRules = { scrollScope.launch { sectionScroll.animateScrollTo(rulesOffset.coerceAtLeast(0)) } },
+            onExtras = { section = 2 }, onPreview = openRoutePreview)
         if (direct > 0 || ui.appMode != 0 || ui.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
             Column(Modifier.padding(14.dp)) {
                 Text(I18n.tr("Часть соединений может идти мимо VPN"), color = Pal.Amber,
@@ -156,6 +159,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        Spacer(Modifier.height(1.dp).onGloballyPositioned { rulesOffset = it.positionInParent().y.toInt() })
         if (editable) {
         GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
         if (ruleAudit.conflicts.isNotEmpty()) Text(I18n.tr("Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика."),
@@ -228,22 +232,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 Text(I18n.tr(listOf("Приложения не исключаются из Android VPN. Маршрут определяется правилами.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ui.appMode != 0) FilledTonalButton({ model.openApps() }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
-                OutlinedButton({
-                    routeQuery = ""
-                    routeCandidate = null
-                    routeTarget = ""
-                    routePort = ""
-                    routeProtocol = "tcp"
-                    routeResult = null
-                    routeApps = packageManager.queryIntentActivities(
-                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-                        PackageManager.MATCH_ALL
-                    ).map { item ->
-                        val pkg = item.activityInfo.packageName
-                        (item.loadLabel(packageManager)?.toString() ?: pkg) to pkg
-                    }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
-                    routePreview = true
-                }, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
+                OutlinedButton(openRoutePreview, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
                     Text(I18n.tr("Проверить маршрут приложения"))
                 }
                 FilledTonalButton({
@@ -445,23 +434,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = routeTarget.isNotBlank() && validPort) {
                         Text(I18n.tr("Проверить маршрут"))
                     }
-                    routeResult?.let { result ->
-                        val name = when (result.verdict) {
-                            RouteVerdict.VPN -> "Через VPN"
-                            RouteVerdict.DIRECT -> "Напрямую"
-                            RouteVerdict.BLOCK -> "Блокировать"
-                            RouteVerdict.EXCLUDED -> "Вне Android VPN"
-                            RouteVerdict.UNKNOWN -> "UNKNOWN · маршрут не определён"
-                        }
-                        Panel { Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(I18n.tr("Предполагаемый маршрут: {0}".replace("{0}", name)),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (result.verdict == RouteVerdict.DIRECT || result.verdict == RouteVerdict.EXCLUDED ||
-                                result.verdict == RouteVerdict.UNKNOWN) Pal.Amber else MaterialTheme.colorScheme.onSurface)
-                        Text(I18n.tr(result.reason), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } }
-                    }
+                    routeResult?.let { result -> RouteExplanationFlow(result) }
                     Text(I18n.tr("DNS IPv4: UNKNOWN · DNS IPv6: UNKNOWN · реальный трафик: UNKNOWN"),
                         style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                     Text(I18n.tr("Геобазы, DNS-разрешение, sniffing, правила на сервере и фактическая сеть не проверены. Результат только по текущим сохранённым настройкам; при активном VPN изменения могут ещё не примениться."),

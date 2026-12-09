@@ -68,6 +68,10 @@ for screen in home servers routing shield settings game; do
 done
 capture home-connected home dark en --es vitrum_state connected
 capture home-empty home light en --es vitrum_state empty
+capture home-connecting home dark en --es vitrum_state connecting
+capture home-switching home dark en --es vitrum_state switching
+capture home-blocked home light en --es vitrum_state blocked
+capture home-error home light en --es vitrum_state error
 capture game-results game-results dark en
 capture diagnostics settings:diagnostics light en
 # Verify large-font screenshots without permanently changing the runner setting.
@@ -101,6 +105,16 @@ assert_label() {
   dump_ui "$1"
   python3 tools/showcase-ui-assert.py "emulator-showcase/$1.xml" assert "$2" | tee -a emulator-showcase/navigation.txt
 }
+# Expand the existing offline atlas via its actual visible accessibility node.
+capture atlas-before servers dark en
+dump_ui atlas-before
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-before.xml tap-contains "Server map")"
+adb shell input tap ${point}
+sleep 2
+dump_ui atlas-expanded
+python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml assert-contains "Schematic map based on flags in names." | tee -a emulator-showcase/navigation.txt
+adb exec-out screencap -p > emulator-showcase/captures/atlas-expanded-android13-demo.png
+adb shell pidof app.rayclient >/dev/null
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
@@ -133,7 +147,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "atlas-expanded", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
@@ -147,7 +161,7 @@ for path in paths:
         raise SystemExit(f"Duplicate screenshot: {path}")
     digests.add(digest)
     print(f"OK {path} | {width}x{height} | {len(raw)} bytes | SHA-256 {digest}")
-print("PASS: Twenty distinct real Android emulator screenshots captured")
+print(f"PASS: {len(paths)} distinct real Android emulator screenshots captured")
 PY
 
 # The debug-only source edits are local; only screenshots and evidence are publishable.
