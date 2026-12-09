@@ -1444,3 +1444,17 @@ S	История будет очищена. Уже запущенные пров
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.{2}	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.{2}
 S	Найдены локальные TCP-порты: {0}. Владелец неизвестен: это не доказывает утечку или ошибку {1}.	Local TCP ports found: {0}. The owner is unknown: this does not prove a leak or a fault in {1}.
 S	Система (UID 0)	System (UID 0)
+S	В очереди обновления	Queued for refresh
+S	История обновлений	Refresh history
+S	До 8 последних попыток. История сбрасывается после перезапуска приложения.	Up to 8 recent attempts. History resets after the app restarts.
+S	Использован запасной адрес	Backup address used
+S	Не удалось сохранить обновление подписки.	Could not save the subscription update.
+S	Сервис подписки вернул ошибку HTTP.	The subscription service returned an HTTP error.
+S	Вместо списка серверов получена HTML-страница. Проверьте адрес подписки.	An HTML page was returned instead of a server list. Check the subscription address.
+S	В подписке нет поддерживаемых серверов (JSON-ответ). Проверьте формат подписки.	No supported servers in the subscription (JSON response). Check the subscription format.
+S	В подписке нет поддерживаемых серверов. Проверьте формат подписки.	No supported servers in the subscription. Check the subscription format.
+S	Не удалось найти адрес сервера подписки. Проверьте DNS и сеть.	Could not resolve the subscription server. Check DNS and network.
+S	Превышено время ожидания ответа подписки.	The subscription response timed out.
+S	Не удалось установить защищённое HTTPS-соединение. Проверьте сертификат и дату устройства.	Could not establish a secure HTTPS connection. Check the certificate and device date.
+S	Не удалось подключиться к серверу подписки.	Could not connect to the subscription server.
+S	Не удалось загрузить подписку. Проверьте адрес и доступность сервера.	Could not download the subscription. Check the address and server availability.

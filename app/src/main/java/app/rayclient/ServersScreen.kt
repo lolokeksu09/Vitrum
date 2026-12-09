@@ -45,7 +45,7 @@ internal fun MainActivity.ServersTab() {
     val ui by model.state.collectAsStateWithLifecycle()
     val internetAvailable = ui.internetAvailable
     var confirmDel by remember { mutableStateOf<Sub?>(null) }
-    var infoSub by remember { mutableStateOf<Sub?>(null) }
+    var infoSub by remember { mutableStateOf<String?>(null) }
     val comparison by model.comparison.collectAsStateWithLifecycle()
     var showComparison by remember { mutableStateOf(false) }
     val countries = ui.countries
@@ -254,9 +254,9 @@ internal fun MainActivity.ServersTab() {
                                     Icon(RayIcons.More, I18n.tr("Меню подписки") + ": " + sub.name)
                                 }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; model.refresh(sub.id) }, enabled = internetAvailable && ui.subBusy == 0)
+                                    DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; model.refresh(sub.id) }, enabled = internetAvailable && group.refresh?.phase?.inProgress != true)
                                     DropdownMenuItem({ Text(I18n.tr(if (sub.json) "Авто-серверы (JSON): выключить" else "Авто-серверы (JSON): включить")) }, { menu = false; model.setJson(sub.id, !sub.json) }, enabled = sub.json || internetAvailable)
-                                    DropdownMenuItem({ Text(I18n.tr("Сведения и поддержка")) }, { menu = false; infoSub = sub })
+                                    DropdownMenuItem({ Text(I18n.tr("Сведения и поддержка")) }, { menu = false; infoSub = sub.id })
                                     DropdownMenuItem({ Text(I18n.tr("Копировать адрес")) }, { menu = false; copy(sub.url) })
                                     DropdownMenuItem({ Text(I18n.tr("Удалить подписку"), color = Pal.Red) }, { menu = false; confirmDel = sub })
                                 }
@@ -321,12 +321,39 @@ internal fun MainActivity.ServersTab() {
             onDismiss = { confirmDel = null }
         )
     }
-    infoSub?.let { s ->
+    ui.subscriptions.firstOrNull { it.id == infoSub }?.let { s ->
         RayDialogFrame(
             title = s.name,
             onDismiss = { infoSub = null },
             content = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val current = ui.refreshStates[s.id]
+                    if (current?.phase?.inProgress == true) {
+                        Text(subscriptionRefreshLabel(current.phase), style = MaterialTheme.typography.titleSmall)
+                        if (current.usedFallback) Text(I18n.tr("Использован запасной адрес"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    FilledTonalButton({ model.refresh(s.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = internetAvailable && current?.phase?.inProgress != true) {
+                        Text(I18n.tr("Обновить"))
+                    }
+                    Text(I18n.tr("История обновлений"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
+                    Text(I18n.tr("До 8 последних попыток. История сбрасывается после перезапуска приложения."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val attempts = ui.refreshHistory[s.id].orEmpty()
+                    if (attempts.isEmpty()) Text(I18n.tr("Нет данных"), style = MaterialTheme.typography.bodySmall)
+                    attempts.forEach { attempt ->
+                        val time = java.text.DateFormat.getDateTimeInstance(
+                            java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, I18n.locale
+                        ).format(java.util.Date(attempt.at))
+                        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                        Text(subscriptionRefreshLabel(attempt.phase), style = MaterialTheme.typography.labelLarge)
+                        Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (attempt.usedFallback) Text(I18n.tr("Использован запасной адрес"), style = MaterialTheme.typography.bodySmall)
+                        attempt.reason?.let { reason ->
+                            Text(I18n.tr(SubscriptionErrorText.reasonText(reason)), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
                     Text(I18n.tr(s.announce.trim().ifBlank { "Объявлений от сервиса нет." }), style = MaterialTheme.typography.bodyMedium)
                     val dateFmt = java.text.SimpleDateFormat("d MMM yyyy", I18n.locale)
                     if (s.refill > 0) Text(I18n.tr("Сброс трафика: {0}".replace("{0}", dateFmt.format(java.util.Date(s.refill * 1000)))), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -505,6 +532,8 @@ internal fun MainActivity.AddDialog(onClose: () -> Unit) {
 // ================================================================ Маршруты
 
 private fun subscriptionRefreshLabel(phase: SubscriptionRefreshPhase): String = I18n.tr(when (phase) {
+    SubscriptionRefreshPhase.QUEUED -> "В очереди обновления"
+    SubscriptionRefreshPhase.CANCELLED -> "Отменено"
     SubscriptionRefreshPhase.DOWNLOADING -> "Обновление подписок…"
     SubscriptionRefreshPhase.JSON -> "Загрузка авто-серверов"
     SubscriptionRefreshPhase.DONE -> "Обновление завершено"

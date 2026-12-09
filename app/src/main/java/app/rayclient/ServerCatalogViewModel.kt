@@ -48,7 +48,10 @@ internal data class CatalogUiState(
     val routeBusy: Boolean,
     val internetAvailable: Boolean,
     val comparisonRows: List<CatalogRow> = emptyList(),
-    val hasAuto: Boolean = false
+    val hasAuto: Boolean = false,
+    val subscriptions: List<Sub> = emptyList(),
+    val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap(),
+    val refreshHistory: Map<String, List<SubscriptionRefreshStatus>> = emptyMap()
 )
 
 internal object CatalogGroupPolicy {
@@ -133,7 +136,8 @@ internal object CatalogProjection {
             if (filters.favoritesOnly) emptyList() else rows.filter { it.server.subId == null && !it.favorite },
             groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
             source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
-            source.connected, source.routeBusy, internet, comparisonRows, hasAuto)
+            source.connected, source.routeBusy, internet, comparisonRows, hasAuto, source.subscriptions,
+            source.refreshStates, source.refreshHistory)
     }
 }
 

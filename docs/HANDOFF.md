@@ -38,6 +38,10 @@ Collect confirmed exited children at the next spawn without discarding live or u
 
 All six patches are integrated via PR #276 at `e089054025159ed062ac43d0882e6f7f292aad52` with the same tree as combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962351), [Rust qualification](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962270), [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962544) and [post-merge checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48140606290) passed. Stage notes above are historical. The 2.1.15 preparation revision and signed APK require separate verification; no physical acceptance or measured performance improvement is claimed.
 
+## V16 subscription refresh journal candidate
+
+The existing refresh lease now publishes queued, running and terminal states. A bounded process-only journal retains up to eight terminal attempts per subscription, for up to 128 completed subscription histories; fallback and typed failure categories are retained without URLs, response content or exception messages. Release retires an unfinished lease as cancelled; stale generations cannot publish after invalidation. The existing information dialog resolves the current subscription by ID and exposes history and per-subscription retry through the existing queue. No new network requests, persistent data format or route changes. Five new JVM cases authored; exact-head CI and device acceptance pending.
+
 ## Public releases
 
 - [2.1.14 signed testing pre-release](releases/v2.1.14.md) — published 2026-12-07; versionCode 299; source `a6de947a977e194e118bf256abfdf222fb9d7d6c`; published official APK SHA-256 `1c28600690db0ca1a94b12a70b9ccb0250c3b13fdcfa20489f6d0fe53ad71596`. Release notes report author certificate verification; physical acceptance pending.

@@ -26,7 +26,8 @@ internal data class CatalogSource(
     val pingBusy: Boolean,
     val connected: Boolean,
     val routeBusy: Boolean,
-    val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap()
+    val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap(),
+    val refreshHistory: Map<String, List<SubscriptionRefreshStatus>> = emptyMap()
 )
 
 internal interface ServerCatalogRepository {
@@ -72,7 +73,7 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
         when { AppState.sortRating -> CatalogSort.RATING; AppState.sortPing -> CatalogSort.PING; else -> CatalogSort.DEFAULT },
         HealthUi.version, AppState.subBusy, AppState.pingBusy, RayVpnService.connected,
         RayVpnService.switching || RayVpnService.busy || RayVpnService.blocked || AppState.quickBusy,
-        SubscriptionRefreshUi.states.toMap()
+        SubscriptionRefreshUi.states.toMap(), SubscriptionRefreshUi.history.toMap()
     )
 
     override fun initialFilters() = CatalogFilters(AppState.query, AppState.countryFilter, AppState.onlyFav)

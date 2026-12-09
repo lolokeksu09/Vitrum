@@ -46,6 +46,15 @@ class SubscriptionErrorTextTest {
         }
     }
 
+    @Test fun typedReasonsDoNotRetainUntrustedStrings() {
+        assertEquals(SubscriptionFailure.DNS, SubscriptionErrorText.downloadReason(UnknownHostException("secret")))
+        assertEquals(SubscriptionFailure.TIMEOUT, SubscriptionErrorText.downloadReason(SocketTimeoutException("secret")))
+        assertEquals(SubscriptionFailure.TLS, SubscriptionErrorText.downloadReason(SSLHandshakeException("secret")))
+        assertEquals(SubscriptionFailure.HTML, SubscriptionErrorText.unsupportedReason("text/html; token=secret"))
+        assertEquals(SubscriptionFailure.JSON_FORMAT, SubscriptionErrorText.unsupportedReason("application/json"))
+        assertEquals(SubscriptionFailure.DOWNLOAD, SubscriptionErrorText.downloadReason(IOException("secret")))
+    }
+
     @Test fun failureCategoriesRemainActionable() {
         assertEquals("Не удалось найти адрес сервера подписки. Проверьте DNS и сеть.",
             SubscriptionErrorText.downloadFailure(UnknownHostException("secret")))

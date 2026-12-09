@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V16 subscription refresh journal candidate
+
+SubscriptionRefreshJournal is the process-local projection of the existing serialized lease owner. A terminal outcome retires its key once; release cancels only a remaining owner. The history is capped at eight attempts per subscription and 128 completed subscription histories. Only typed failure categories, timestamps, phases and fallback flags are retained. The existing catalog repository and ViewModel expose the current subscription data and journal. Deletion, URL move and JSON-mode invalidation clear the corresponding journal. No disk migration or extra probes.
