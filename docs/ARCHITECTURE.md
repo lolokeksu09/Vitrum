@@ -138,3 +138,7 @@ The backup vertical slice owns operation state in BackupViewModel, uses a reposi
 ### V21 Rust qualification candidate
 
 No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.
+
+### V27 Privacy Shield 2.0
+
+ShieldDashboardPolicy derives count distributions and category summaries from existing presentation checks, with zero impact on weighted scoring. History filtering is read-only and uses previous same-kind records in recording order rather than wall-clock sorting. No new diagnostic requests, storage, permissions, protection assertions or automatic settings changes.

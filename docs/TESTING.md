@@ -136,3 +136,7 @@ Five regression cases exercise picker admission and duplicate results, cancellat
 ### V21 Rust qualification candidate
 
 New tests: one Linux process ownership regression, one opt-in ARM64 synthetic FD lifecycle regression (six rounds), two mocked Python snapshot identity regressions. CI runs host/parser tests and compiles the device kit, but does not execute physical instrumentation. Use SOURCE_COMMIT and SHA256SUMS to identify the exact tested artifacts. Retain the C rollback and existing pending promotion record. Physical 4/16 KiB, real TUN, reconnect, failover, kill switch, network transition, cleanup and resource comparison are not established by these checks.
+
+### V27 Privacy Shield 2.0 candidate
+
+Four authored JVM cases cover all five result states, category severity and unknown DNS, same-kind history filtering with clock changes, and unchanged observations. Visual/device checks pending: empty and populated history, five filters, zero-count categories, large text, light/dark, TalkBack, category navigation and unchanged existing consent. Verify copying and clearing still apply to the complete history. The count ring is not an estimate of protection or leak freedom.
