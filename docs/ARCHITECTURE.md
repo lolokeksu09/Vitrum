@@ -102,3 +102,7 @@ The shared header, notice and message-dialog primitives retain caller-owned call
 ### V12 Rust runtime qualification candidate
 
 The process registry collects confirmed exits on spawn in addition to handle polling. Live and uncertain child ownership remains unchanged. The APK verifier examines packaged Rust ELF program headers, segment bounds and alignment; it does not prove execution on 16 KiB Android. Existing JNI names, release backend selection and rollback remain unchanged.
+
+### V21 Rust qualification candidate
+
+No changes to native runtime ownership, process ABI, Xray, TUN or routing. The qualification artifacts carry source and APK digests; synthetic tests exercise repeated lifecycle recovery and the read-only evidence tool rejects observed APK identity changes during capture. No new telemetry, permissions, device data or persisted settings.

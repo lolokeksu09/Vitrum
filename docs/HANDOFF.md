@@ -38,6 +38,10 @@ Collect confirmed exited children at the next spawn without discarding live or u
 
 All six patches are integrated via PR #276 at `e089054025159ed062ac43d0882e6f7f292aad52` with the same tree as combined head `4d635e95fab2136ffa56c8ddda3307db3f205d8f`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962351), [Rust qualification](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962270), [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/48130962544) and [post-merge checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48140606290) passed. Stage notes above are historical. The 2.1.15 preparation revision and signed APK require separate verification; no physical acceptance or measured performance improvement is claimed.
 
+## V21 Rust qualification candidate
+
+The existing Rust runtime and release backend remain unchanged. One Linux regression exercises repeated failed and successful child starts/stops with a live peer. One additional opt-in ARM64 instrumentation case repeats synthetic descriptor inheritance and invalid-descriptor recovery six times. The qualification workflow records exact source and APK hashes and runs the evidence parser self-test; the resource snapshot rechecks installed APK identity at both boundaries. Two new Python tests cover APK changes and stable capture. All eleven physical promotion gates remain pending; no device run, runtime improvement or production acceptance is claimed. Exact-head CI pending.
+
 ## Public releases
 
 - [2.1.14 signed testing pre-release](releases/v2.1.14.md) — published 2026-12-07; versionCode 299; source `a6de947a977e194e118bf256abfdf222fb9d7d6c`; published official APK SHA-256 `1c28600690db0ca1a94b12a70b9ccb0250c3b13fdcfa20489f6d0fe53ad71596`. Release notes report author certificate verification; physical acceptance pending.
