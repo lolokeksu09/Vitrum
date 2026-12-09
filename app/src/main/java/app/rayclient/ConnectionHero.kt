@@ -8,12 +8,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +66,8 @@ internal fun ConnectionHero(
     val intensity by animateFloatAsState(if (mode == HomeVisualMode.OFF) 0.28f else 1f,
         animationSpec = if (still) snap() else tween(320), label = "connection emphasis")
     val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val artworkScale = pressScale(interaction, still = still || !enabled)
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(VitrumVisualTokens.HERO_RADIUS.dp),
         color = scheme.surfaceContainerLow, border = BorderStroke(1.dp, tint.copy(alpha = 0.34f))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
@@ -83,12 +88,13 @@ internal fun ConnectionHero(
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 val diameter = VitrumVisualTokens.orbDiameter(maxWidth.value, LocalDensity.current.fontScale).dp
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(VitrumVisualTokens.PANEL_RADIUS.dp))
-                    .clickable(enabled = enabled, role = Role.Button) {
+                    .clickable(interactionSource = interaction, indication = LocalIndication.current,
+                        enabled = enabled, role = Role.Button) {
                         haptic.tap(HapticFeedbackType.LongPress)
                         onAction()
                     }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(diameter).motionScale(artworkScale), contentAlignment = Alignment.Center) {
                         OrbitArtwork(tint, scheme.surfaceContainerHighest, intensity, mode, Modifier.fillMaxSize())
                         Icon(RayIcons.Plug, contentDescription = null, modifier = Modifier.size(diameter * 0.24f),
                             tint = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
@@ -109,17 +115,20 @@ internal fun ConnectionHero(
 @Composable
 private fun OrbitArtwork(tint: Color, centerColor: Color, intensity: Float, mode: HomeVisualMode,
                          modifier: Modifier = Modifier) {
+    val directions = remember { List(48) { i ->
+        val angle = i * Math.PI / 24
+        Offset(cos(angle).toFloat(), sin(angle).toFloat())
+    } }
     Canvas(modifier) {
         val r = size.minDimension / 2f
         if (r <= 0f) return@Canvas
         drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.18f * intensity), Color.Transparent),
             center = center, radius = r), radius = r)
-        for (i in 0 until 48) {
-            val angle = i * Math.PI / 24
+        for ((i, direction) in directions.withIndex()) {
             val inner = r * if (i % 4 == 0) 0.82f else 0.87f
             val outer = r * 0.92f
-            val dx = cos(angle).toFloat()
-            val dy = sin(angle).toFloat()
+            val dx = direction.x
+            val dy = direction.y
             drawLine(tint.copy(alpha = if (i % 4 == 0) 0.44f else 0.19f),
                 Offset(center.x + dx * inner, center.y + dy * inner),
                 Offset(center.x + dx * outer, center.y + dy * outer),

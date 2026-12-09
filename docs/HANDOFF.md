@@ -78,6 +78,10 @@ The existing Rust runtime and release backend remain unchanged. One Linux regres
 
 V13–V21 are combined from PRs #278–#286. Each individual head passed PR checks and Android 13 startup smoke; V21 additionally passed Rust qualification (48251597035). The combined revision requires its own CI and physical acceptance. No stable promotion or APK publication is authorized by these results.
 
+## V31 integrated visual qualification candidate
+
+V23–V30 are combined in one tree with all seven original PR heads preserved as parents. Individual PRs #288–#294 each passed PR checks and Android 13 startup smoke (14 successful runs). Combined verification is required separately. V31 reuses press motion for the orbital artwork without shrinking its action bounds; caches decorative ring directions; extends isolated debug-emulator capture with four more home states and expanded atlas interaction. Exact-head tests, screenshot inspection, physical ARM64 and resource acceptance remain pending. No new release or main merge.
+
 ## V23–V24 premium dashboard candidate
 
 New orbital single-action connection control with semantic state palette, finite transitions, restrained shared surface outlines and adaptive size tokens. Traffic uses filled charts of actual samples and is positioned before long diagnostic details. Existing HomeActionPolicy, HomeStatusPolicy wording, permission, VPN behavior and data formats retained. No continuous decorative animation or additional requests. Two JVM policy tests authored; CI, rendered screenshots and device interaction pending. No new signed release.

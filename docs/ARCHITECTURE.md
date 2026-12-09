@@ -166,3 +166,7 @@ TrafficLog.overview copies up to 31 daily records within its existing synchroniz
 ### V30 shared microinteractions
 
 VitrumMotionPolicy defines bounded 90–160 ms motion and a 0.96 decorative press scale. VitrumMotionUi reads animated colors in draw and scale in graphicsLayer; the unchanged interactive wrapper owns selection, ripple and touch bounds. Navigation haptic feedback uses the existing tap adapter only when the destination changes. No infinite animation, network request, new permission or preference. Compose platform duration-scale behavior requires device acceptance.
+
+### V31 integrated visual qualification
+
+The integrated source retains seven stage parents. Shared Ui.kt changes, documentation and translation additions are combined by base-relative edits; duplicate new identical translations are not repeated. The orbital artwork now shares pressScale and motionScale with other controls, honors its existing still input and remembers the 48 static ring directions. No network behavior, data format or signing changes.

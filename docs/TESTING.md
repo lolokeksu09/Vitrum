@@ -164,3 +164,7 @@ Four authored JVM cases cover coherent copied daily records, absent vs recorded 
 ### V30 shared microinteractions candidate
 
 Three authored JVM tests cover finite motion constants, explicit still behavior and changed-destination feedback. Visual/device checks pending: press/cancel/release, rapid taps, navigation reselection, reduced animator scale, switch/segment semantics, dark/light and large fonts. Confirm that no feedback implies successful VPN connection, no action duplicates, and interactive bounds do not shrink. Benchmark resource use rather than inferring gains from draw-phase state reads.
+
+### V31 integrated visual qualification
+
+Seven individual PRs #288–#294 passed 14 CI workflows. Combined exact-head CI remains a new gate. Existing Android 13 debug-emulator showcase is expanded to capture connecting, switching, blocked and error states and to tap the real atlas header and assert the expanded explanatory label. All existing exact-label assertions remain unchanged. Review generated PNGs for content clipping, visual hierarchy, chart readability, contrast, and navigation; synthetic screenshots are not physical VPN acceptance. V31 does not establish ARM64, reduced-motion behavior on hardware, or CPU/RAM/battery improvements. Run physical acceptance before stable promotion.

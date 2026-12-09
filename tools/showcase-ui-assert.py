@@ -6,13 +6,17 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("xml")
-parser.add_argument("mode", choices=["assert", "tap", "absent"])
+parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains"])
 parser.add_argument("label")
 args = parser.parse_args()
 root = ET.parse(args.xml).getroot()
 matches = []
 for node in root.iter("node"):
-    if node.get("text") != args.label and node.get("content-desc") != args.label:
+    values = (node.get("text", ""), node.get("content-desc", ""))
+    if args.mode.endswith("-contains"):
+        if not any(args.label in value for value in values):
+            continue
+    elif args.label not in values:
         continue
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if bounds is None:
@@ -27,7 +31,7 @@ if args.mode == "absent":
     raise SystemExit(0)
 if not matches:
     raise SystemExit(f"Visible UI label missing: {args.label}")
-if args.mode == "tap":
+if args.mode in ("tap", "tap-contains"):
     # Bottom-most matching element is the navigation label if a page title duplicates it.
     x1, y1, x2, y2 = max(matches, key=lambda b: b[1])
     print((x1+x2)//2, (y1+y2)//2)
