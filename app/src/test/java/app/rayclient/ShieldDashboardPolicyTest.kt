@@ -14,6 +14,15 @@ class ShieldDashboardPolicyTest {
         assertEquals(0, ShieldDashboardPolicy.distribution(emptyList()).total)
     }
 
+    @Test fun emptyOrVanishedStatusDoesNotKeepAStaleFilter() {
+        val unknown = Check("synthetic", St.UNKNOWN, "", key = "ip")
+        val distribution = ShieldDashboardPolicy.distribution(listOf(unknown))
+        assertEquals(St.UNKNOWN, ShieldDashboardPolicy.availableFilter(distribution, St.UNKNOWN))
+        assertNull(ShieldDashboardPolicy.availableFilter(distribution, St.OK))
+        assertNull(ShieldDashboardPolicy.availableFilter(distribution, null))
+        assertNull(ShieldDashboardPolicy.availableFilter(ShieldDashboardPolicy.distribution(emptyList()), St.UNKNOWN))
+    }
+
     @Test fun categoryCardsShareExistingSeverityAndKeepDnsUnknown() {
         val rows = ShieldPresentation.overviewChecks(listOf(
             Check("synthetic", St.OK, "", key = "kill"),

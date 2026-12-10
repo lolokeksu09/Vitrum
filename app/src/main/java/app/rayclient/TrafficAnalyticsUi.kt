@@ -32,25 +32,24 @@ internal fun TrafficAnalyticsPanel(daily: List<TrafficDay>, modifier: Modifier =
     val selected = TrafficAnalyticsPolicy.select(chart, selectedDate)
     val scheme = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = scheme.surfaceContainer) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(I18n.tr("Аналитика трафика"), style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
-            Segmented(TrafficAnalyticsPeriod.entries.map { I18n.tr(it.title) }, period.ordinal) {
-                period = TrafficAnalyticsPeriod.entries[it]
+            val periods = listOf(TrafficAnalyticsPeriod.TODAY, TrafficAnalyticsPeriod.WEEK,
+                TrafficAnalyticsPeriod.DAYS_30, TrafficAnalyticsPeriod.MONTH)
+            Segmented(periods.map { I18n.tr(it.title) }, periods.indexOf(period)) {
+                period = periods[it]
                 selectedDate = null
             }
-            Text(size(chart.totals.total), style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold)
             Text(I18n.tr("Дни с записью") + ": " + chart.recorded + "/" + chart.days.size,
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            AdaptiveActionPair(
-                first = { m -> TrafficMetric(m, "Загрузка", size(chart.totals.rx), scheme.primary) },
-                second = { m -> TrafficMetric(m, "Отдача", size(chart.totals.tx), Pal.Blue) }
-            )
-            Text(I18n.tr("Мобильная сеть") + " · ≈ " + size(chart.totals.mobile),
-                style = MaterialTheme.typography.bodyMedium)
-            if (chart.days.isNotEmpty()) {
-                Text(I18n.tr("Максимум за день") + ": " + size(chart.days.maxOfOrNull { it.totals?.total ?: 0L } ?: 0L),
+            if (!chart.hasRecords) {
+                Text(I18n.tr("За этот период данных нет."), style = MaterialTheme.typography.titleMedium)
+            } else {
+                Text(I18n.tr(size(chart.totals.total)), style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold)
+
+                Text(I18n.tr("Максимум за день") + ": " + I18n.tr(size(chart.days.maxOfOrNull { it.totals?.total ?: 0L } ?: 0L)),
                     style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 key(period) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
@@ -65,12 +64,22 @@ internal fun TrafficAnalyticsPanel(daily: List<TrafficDay>, modifier: Modifier =
                 }
                 Text(I18n.tr("Новые дни слева. Нажмите на день; прокрутите для остальных."),
                     style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(9.dp).background(scheme.primary, CircleShape))
                     Text(I18n.tr("Загрузка"), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(9.dp).background(Pal.Blue, CircleShape))
                     Text(I18n.tr("Отдача"), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
+                AdaptiveActionPair(
+                    first = { m -> TrafficMetric(m, "Загрузка", I18n.tr(size(chart.totals.rx)), scheme.primary) },
+                    second = { m -> TrafficMetric(m, "Отдача", I18n.tr(size(chart.totals.tx)), Pal.Blue) }
+                )
+                Text(I18n.tr("Мобильная сеть") + " · ≈ " + I18n.tr(size(chart.totals.mobile)),
+                    style = MaterialTheme.typography.bodyMedium)
                 selected?.let { day ->
                     HorizontalDivider(color = scheme.outlineVariant)
                     Text(day.date, style = MaterialTheme.typography.titleSmall)
@@ -79,16 +88,16 @@ internal fun TrafficAnalyticsPanel(daily: List<TrafficDay>, modifier: Modifier =
                     else {
                         AdaptiveLabelValue(
                             label = { Text(I18n.tr("Загрузка"), it) },
-                            value = { Text(size(value.rx)) })
+                            value = { Text(I18n.tr(size(value.rx))) })
                         AdaptiveLabelValue(
                             label = { Text(I18n.tr("Отдача"), it) },
-                            value = { Text(size(value.tx)) })
+                            value = { Text(I18n.tr(size(value.tx))) })
                         AdaptiveLabelValue(
                             label = { Text(I18n.tr("Мобильная сеть"), it) },
-                            value = { Text("≈ " + size(value.mobile)) })
+                            value = { Text("≈ " + I18n.tr(size(value.mobile))) })
                     }
                 }
-            } else Text(I18n.tr("Нет данных"), color = scheme.onSurfaceVariant)
+            }
             Text(I18n.tr("Счётчики приложения во время работы VPN. Пропуски не означают нулевой трафик устройства; мобильная разбивка приблизительная."),
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
@@ -112,8 +121,8 @@ private fun TrafficDayBar(day: TrafficDay, chart: TrafficAnalyticsSnapshot, sele
     val upload = Pal.Blue
     val muted = scheme.outline
     val value = day.totals
-    val label = day.date + " · " + (value?.let { I18n.tr("Загрузка") + " " + size(it.rx) + " · " +
-        I18n.tr("Отдача") + " " + size(it.tx) } ?: I18n.tr("Нет записи за этот день"))
+    val label = day.date + " · " + (value?.let { I18n.tr("Загрузка") + " " + I18n.tr(size(it.rx)) + " · " +
+        I18n.tr("Отдача") + " " + I18n.tr(size(it.tx)) } ?: I18n.tr("Нет записи за этот день"))
     Column(Modifier.widthIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
         .background(if (selected) scheme.primaryContainer else Color.Transparent)
         .selectable(selected, role = Role.Tab, onClick = onSelect)

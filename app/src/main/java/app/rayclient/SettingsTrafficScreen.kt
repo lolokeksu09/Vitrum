@@ -23,28 +23,21 @@ internal fun MainActivity.SettingsTraffic() {
     val diagnostic = diagnosticViewModel
     val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
     var confirmTrafficClear by remember { mutableStateOf(false) }
-    GroupTitle("Статистика трафика", "Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней.")
+    TrafficAnalyticsPanel(ui.overview.daily)
+    Text(I18n.tr("Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней."), Modifier.padding(vertical = 8.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    HomeSectionHeading("Лимит трафика")
     Panel {
-        val overview = ui.overview
         val limit = ui.limit
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Сегодня" to overview.today, "7 дней" to overview.week, "Этот месяц" to overview.month).forEach { (label, v) ->
-                AdaptiveLabelValue(
-                    label = { Text(I18n.tr(label), it, style = MaterialTheme.typography.bodyLarge) },
-                    value = { Text("↓ ${size(v.rx)}  ↑ ${size(v.tx)}  = ${size(v.total)}",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                )
-            }
-            Text(I18n.tr("По мобильной сети: сегодня ${size(overview.today.mobile)} · 7 дней ${size(overview.week.mobile)} · месяц ${size(overview.month.mobile)}"),
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            TrafficAnalyticsPanel(overview.daily)
+        Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+            verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
             OutlinedTextField(limit.text, model::setLimit, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                 label = { Text(I18n.tr("Лимит за месяц, ГБ")) }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                 supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })
             if (limit.enabled) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.settings.mobileOnly) { model.setMobileOnly(it) }
             if (limit.enabled) {
+                Text(I18n.tr("Использовано") + ": " + I18n.tr(size(limit.used)) + " / " + I18n.tr(size(limit.bytes)),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                 UsageBar(limit.progress, Modifier.fillMaxWidth(), color = when (limit.level) { 100 -> Pal.Red; 80 -> Pal.Amber; else -> Pal.Green }, height = 6.dp)
             }
             TextButton({ confirmTrafficClear = true }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }
@@ -73,10 +66,10 @@ internal fun MainActivity.SettingsTraffic() {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(row.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                                Text(size(row.total), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                                Text(I18n.tr(size(row.total)), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                             }
                             UsageBar(row.total.toFloat() / peak, Modifier.fillMaxWidth(), height = 4.dp)
-                            Text(if (r.mobileKnown) I18n.tr("Wi-Fi ${size(row.wifi)} · мобильная ${size(row.mobile)}") else "Wi-Fi ${size(row.wifi)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (r.mobileKnown) I18n.tr("Wi-Fi ${size(row.wifi)} · мобильная ${size(row.mobile)}") else "Wi-Fi " + I18n.tr(size(row.wifi)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (!r.mobileKnown) Text(I18n.tr("Мобильную сеть система не отдала: показан только Wi-Fi."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)

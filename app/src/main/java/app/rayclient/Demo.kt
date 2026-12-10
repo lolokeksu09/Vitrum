@@ -19,6 +19,25 @@ object Demo {
     /** UI fixtures may mutate in-memory state, but must never persist it to a real user profile. */
     @Volatile var active = false
     @Volatile var networkUnavailable = false
+    private var trafficFixture = ""
+
+    // Immutable debug-only display fixture; never writes the real TrafficLog or settings.
+    internal fun trafficOverview(date: java.time.LocalDate): TrafficOverview? {
+        if (!active || trafficFixture !in setOf("sample", "empty")) return null
+        val daily = (0 until 31).map { offset ->
+            val totals = if (trafficFixture != "sample") null else when (offset) {
+                0 -> TrafficTotals(20_000_000L, 3_000_000L, 4_000_000L)
+                2 -> TrafficTotals(8_000_000L, 1_000_000L, 0L)
+                5 -> TrafficTotals(12_000_000L, 2_000_000L, 2_000_000L)
+                else -> null
+            }
+            TrafficDay(date.minusDays(offset.toLong()).toString(), totals)
+        }
+        val week = TrafficAnalyticsPolicy.project(daily, TrafficAnalyticsPeriod.WEEK).totals
+        val month = TrafficAnalyticsPolicy.project(daily, TrafficAnalyticsPeriod.MONTH).totals
+        return TrafficOverview(daily.first().totals ?: TrafficTotals(), week, month,
+            daily.take(7).map { Triple(it.date, it.totals?.rx ?: 0L, it.totals?.tx ?: 0L) }, daily)
+    }
     val allowsPersistence: Boolean get() = !active
 
     /** Запущено в демо-режиме для снимков: блокировку приложения не включаем. */
@@ -27,6 +46,7 @@ object Demo {
 
     fun apply(act: MainActivity, i: Intent?) {
         active = requested(act, i)
+        trafficFixture = if (active) i?.getStringExtra("vitrum_traffic").orEmpty() else ""
         networkUnavailable = active && i?.getBooleanExtra("vitrum_offline", false) == true
         if (!active) return
         val intent = i ?: return

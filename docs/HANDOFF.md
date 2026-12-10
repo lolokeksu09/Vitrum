@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V37 Privacy Shield and traffic dashboard candidate: compact evidence distribution, recommendation priority, period-first traffic analytics, explicit missing states and separate limit. See TESTING.md. No network, accounting, storage or release changes; exact-head CI and visual review pending.
+
 V36 Smart Gaming candidate follows V35: complete test/results/advanced settings hierarchy, explicit HTTP measurement semantics and missing-data handling, preserved recommendation and selection guards. See TESTING.md. Exact-head tests and screenshot review pending; no VPN, storage, signature or version changes.
 
 V35 catalog/atlas candidate follows V33–V34 Home. Compact catalog and fullscreen offline country map use Natural Earth land shapes, with original country-label and selection semantics preserved. Tests authored, exact-head CI and screenshot acceptance pending; no VPN, storage, signing or version change. See TESTING.md.

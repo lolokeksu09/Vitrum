@@ -285,8 +285,29 @@ adb shell settings put system font_scale 1.0
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
 python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "Root features" | tee -a emulator-showcase/navigation.txt
-capture settings-traffic settings:traffic light en
+capture settings-traffic settings:traffic light en --es vitrum_traffic sample
 assert_label settings-traffic "Traffic statistics"
+assert_label settings-traffic "Traffic analytics"
+assert_game_label traffic-today-entry "Today"
+tap_label traffic-today-entry "Today"
+assert_game_label traffic-today-selected "Days with records: 1/1"
+adb exec-out screencap -p > emulator-showcase/captures/traffic-today-android13-demo.png
+capture traffic-empty settings:traffic dark en --es vitrum_traffic empty
+assert_game_label traffic-empty "No data for this period."
+assert_game_label traffic-reset-entry "Reset statistics"
+tap_label traffic-reset-entry "Reset statistics"
+assert_label traffic-reset-confirm "Clear"
+adb shell input keyevent 4
+sleep 2
+assert_game_label traffic-reset-cancel "Reset statistics"
+capture shield-navigation shield dark en
+tap_label shield-checks-entry "Checks"
+assert_game_label shield-checks "Check connection and ports"
+tap_label shield-history-entry "History"
+assert_label shield-history "Diagnostic history"
+adb exec-out screencap -p > emulator-showcase/captures/shield-history-android13-demo.png
+tap_label shield-overview-return "Overview"
+assert_game_label shield-overview-return "Total items"
 adb shell settings put system font_scale 2.0
 capture settings-diagnostics-200 settings:diagnostics dark en
 assert_label settings-diagnostics-200 "Speed test"
@@ -313,7 +334,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "traffic-today", "traffic-empty", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
