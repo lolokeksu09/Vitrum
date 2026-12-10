@@ -1592,3 +1592,6 @@ S	{0} сут.	{0} d
 S	{0} ч	{0} h
 S	{0} мин	{0} min
 S	Минимальный интервал — 15 минут.	Minimum interval is 15 minutes.
+S	Дополнительные параметры	Additional settings
+S	Включено: {0}/4	Enabled: {0}/4
+S	Выбрано сервисов: {0}	Selected services: {0}

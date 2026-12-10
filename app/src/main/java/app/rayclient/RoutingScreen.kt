@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,12 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     val ui by model.state.collectAsStateWithLifecycle()
     val editing by model.editing.collectAsStateWithLifecycle()
     var section by rememberSaveable { mutableIntStateOf(0) }
+    var advancedOpen by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun toggleAdvanced(id: String) {
+        advancedOpen = ArrayList(advancedOpen).apply {
+            if (!remove(id)) add(id)
+        }
+    }
     val sectionScroll = rememberScrollState()
     var rulesOffset by remember(ui.profile) { mutableIntStateOf(0) }
     val scrollScope = rememberCoroutineScope()
@@ -249,98 +256,117 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         GroupTitle("Режим для РФ", "Российские сайты и сервисы открываются напрямую, без VPN: так они работают быстрее и не видят IP сервера. Всё остальное идёт через VPN. Правило работает по адресам и доменам (.ru, .su, .рф и известные российские сервисы).")
         Panel { SwitchRow("Все, кроме РФ", "Российские сайты и сервисы (.ru, Яндекс, VK, банки, госуслуги, российские IP) идут напрямую, всё остальное через VPN.", ui.exceptRu) { model.flag(RoutingFlag.EXCEPT_RU, it) } }
         }
-        GroupTitle("Фильтры и сеть", "Это общие настройки для всех профилей маршрутизации.")
-        Panel {
-            SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", ui.blockAds) { model.flag(RoutingFlag.ADS, it) }
-            Divider()
-            SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", ui.bypassLan) { model.flag(RoutingFlag.LAN, it) }
-            Divider()
-            SwitchRow("Определять адрес назначения", "По первым байтам соединения (http, tls, quic) определяется сайт, чтобы работали правила по доменам, например «Все, кроме РФ». Если выключить, правила по доменам будут срабатывать только для запросов, которые приложение прислало по имени, и часть сайтов пойдёт не так, как задано.", ui.sniff) { model.flag(RoutingFlag.SNIFF, it) }
-            Divider()
-            SwitchRow("Не использовать IPv6", "Xray запрашивает IPv4 вместо IPv6 и блокирует прямые IPv6-адреса внутри своей маршрутизации. Android VPN по-прежнему содержит маршрут ::/0. Отсутствие утечек требует отдельной проверки устройства.", ui.blockV6) { model.flag(RoutingFlag.IPV6, it) }
-        }
-        if (editable) Column {
-        GroupTitle("Игры мимо VPN")
-        Panel {
-            PRESETS.forEachIndexed { i, p ->
-                SwitchRow(p.title, p.desc, p.id in ui.presets) { on -> model.preset(p.id, on)
-                    if (on && p.asns.isNotEmpty()) Thread { val e = AsnPrefixes.refresh(this@RoutingTab, AppState.presets.toSet(), force = false); if (e != null) AppState.message = I18n.tr("Не удалось скачать подсети: $e") }.start() }
-                if (i < PRESETS.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            }
-        }
-        Panel(Modifier.padding(top = 8.dp)) {
-            val ctx = this@RoutingTab
-            val v = AsnUi.version
-            val withAsn = PRESETS.filter { it.asns.isNotEmpty() }
-            val enabled = withAsn.filter { it.id in ui.presets }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(I18n.tr("Подсети игровых серверов"), style = MaterialTheme.typography.titleSmall)
-                Text(I18n.tr("У матчей нет доменов: они идут по UDP на IP-адреса. Для Steam, Riot и Battle.net приложение скачивает подсети компаний (RIPEstat, без вшитых данных) и пускает их напрямую. Обновляется раз в сутки."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (enabled.isEmpty()) Text(I18n.tr("Включите Steam, Riot или Battle.net выше."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-                else {
-                    val parts = remember(v, enabled.map { it.id }) { enabled.joinToString(" · ") { p -> "${p.title}: ${AsnPrefixes.count(ctx, p.id)}" } }
-                    val at = remember(v) { AsnPrefixes.newest(ctx) }
-                    Text(parts, style = MaterialTheme.typography.bodySmall)
-                    Text(I18n.tr(if (at == 0L) "Подсети ещё не скачаны" else "Обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(at))), style = MaterialTheme.typography.labelSmall, color = if (at == 0L) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton({
-                        AppState.asnBusy = true
-                        Thread { val e = AsnPrefixes.refresh(ctx, AppState.presets.toSet(), force = true); AppState.asnBusy = false
-                            AppState.message = I18n.tr(if (e == null) "Подсети обновлены. Применятся при следующем подключении" else "Не удалось скачать подсети: $e") }.start()
-                    }, enabled = !AppState.asnBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(if (AppState.asnBusy) "Скачиваю…" else "Обновить подсети")) }
-                }
-            }
-        }
+        if (editable) {
         GroupTitle("Белый список", "Список адресов, которые на мобильном интернете в России открываются даже при ограничениях. Включённый список пускает эти адреса напрямую, а не через VPN. Список подтягивается с GitHub раз в сутки.")
         Panel { SwitchRow("Белый список мобильного интернета", "Эти домены идут напрямую. Список обновляется сам раз в сутки.", ui.useWhitelist) { model.flag(RoutingFlag.WHITELIST, it) } }
-        GroupTitle("Базы для России", "Свежий geoip.dat проекта runetfreedom (≈18 МБ). В нём есть метка «белых» IP мобильных сетей и более точные российские адреса. Файл проверяется по контрольной сумме из релиза и пробным запуском Xray; если он не подойдёт, останется встроенная база.")
-        Panel {
-            val ctx = this@RoutingTab
-            var askGeo by remember { mutableStateOf(false) }
-            SwitchRow("Свежая база IP для России", if (AppState.ruGeoBusy) "Скачиваю и проверяю…" else if (AppState.ruGeo && AppState.ruGeoAt > 0) "Включена. Обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(AppState.ruGeoAt)) + ". Обновляется раз в сутки по Wi-Fi." else "Выключена: используется встроенная база Xray.", AppState.ruGeo) { on ->
-                if (on) askGeo = true else { AppState.ruGeo = false; AppState.save() } }
-            if (AppState.ruGeo) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                Row(Modifier.padding(horizontal = 8.dp)) {
-                    TextButton({ GeoData.update(ctx) }, enabled = !AppState.ruGeoBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Обновить сейчас")) }
-                    TextButton({ AppState.ruGeo = false; GeoData.delete(ctx); AppState.save() }, enabled = !AppState.ruGeoBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Удалить файл")) }
+        }
+        GroupTitle("Дополнительные параметры")
+        RoutingAdvancedSection("Фильтры и сеть", I18n.tr("Включено: ${listOf(ui.blockAds, ui.bypassLan, ui.sniff, ui.blockV6).count { it }}/4") +
+            " · " + I18n.tr("Обход локальной сети") + ": " + I18n.tr(if (ui.bypassLan) "Включено" else "Выключено"), "filters" in advancedOpen,
+            onToggle = { toggleAdvanced("filters") }, help = "Это общие настройки для всех профилей маршрутизации.") {
+            Panel {
+                SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", ui.blockAds) { model.flag(RoutingFlag.ADS, it) }
+                Divider()
+                SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", ui.bypassLan) { model.flag(RoutingFlag.LAN, it) }
+                Divider()
+                SwitchRow("Определять адрес назначения", "По первым байтам соединения (http, tls, quic) определяется сайт, чтобы работали правила по доменам, например «Все, кроме РФ». Если выключить, правила по доменам будут срабатывать только для запросов, которые приложение прислало по имени, и часть сайтов пойдёт не так, как задано.", ui.sniff) { model.flag(RoutingFlag.SNIFF, it) }
+                Divider()
+                SwitchRow("Не использовать IPv6", "Xray запрашивает IPv4 вместо IPv6 и блокирует прямые IPv6-адреса внутри своей маршрутизации. Android VPN по-прежнему содержит маршрут ::/0. Отсутствие утечек требует отдельной проверки устройства.", ui.blockV6) { model.flag(RoutingFlag.IPV6, it) }
+            }
+        }
+        if (editable) Column {
+        RoutingAdvancedSection("Игры мимо VPN", I18n.tr("Выбрано сервисов: ${PRESETS.count { it.id in ui.presets }}"), "games" in advancedOpen,
+            onToggle = { toggleAdvanced("games") }, help = null) {
+            Panel {
+                PRESETS.forEachIndexed { i, p ->
+                    SwitchRow(p.title, p.desc, p.id in ui.presets) { on -> model.preset(p.id, on)
+                        if (on && p.asns.isNotEmpty()) Thread { val e = AsnPrefixes.refresh(this@RoutingTab, AppState.presets.toSet(), force = false); if (e != null) AppState.message = I18n.tr("Не удалось скачать подсети: $e") }.start() }
+                    if (i < PRESETS.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 }
             }
-            GeoData.attempt?.let { attempt ->
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val stage = when (attempt.stage) {
-                        GeoData.Stage.DOWNLOAD -> I18n.tr("Загрузка базы")
-                        GeoData.Stage.CONTENT -> I18n.tr("Проверка содержимого")
-                        GeoData.Stage.XRAY -> I18n.tr("Проверка Xray")
-                        GeoData.Stage.PUBLISH -> I18n.tr("Установка базы")
-                        GeoData.Stage.DONE -> I18n.tr("Базы для России обновлены")
+            Panel(Modifier.padding(top = 8.dp)) {
+                val ctx = this@RoutingTab
+                val v = AsnUi.version
+                val withAsn = PRESETS.filter { it.asns.isNotEmpty() }
+                val enabled = withAsn.filter { it.id in ui.presets }
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(I18n.tr("Подсети игровых серверов"), style = MaterialTheme.typography.titleSmall)
+                    Text(I18n.tr("У матчей нет доменов: они идут по UDP на IP-адреса. Для Steam, Riot и Battle.net приложение скачивает подсети компаний (RIPEstat, без вшитых данных) и пускает их напрямую. Обновляется раз в сутки."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (enabled.isEmpty()) Text(I18n.tr("Включите Steam, Riot или Battle.net выше."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                    else {
+                        val parts = remember(v, enabled.map { it.id }) { enabled.joinToString(" · ") { p -> "${p.title}: ${AsnPrefixes.count(ctx, p.id)}" } }
+                        val at = remember(v) { AsnPrefixes.newest(ctx) }
+                        Text(parts, style = MaterialTheme.typography.bodySmall)
+                        Text(I18n.tr(if (at == 0L) "Подсети ещё не скачаны" else "Обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(at))), style = MaterialTheme.typography.labelSmall, color = if (at == 0L) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton({
+                            AppState.asnBusy = true
+                            Thread { val e = AsnPrefixes.refresh(ctx, AppState.presets.toSet(), force = true); AppState.asnBusy = false
+                                AppState.message = I18n.tr(if (e == null) "Подсети обновлены. Применятся при следующем подключении" else "Не удалось скачать подсети: $e") }.start()
+                        }, enabled = !AppState.asnBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr(if (AppState.asnBusy) "Скачиваю…" else "Обновить подсети")) }
                     }
-                    Text(stage, style = MaterialTheme.typography.titleSmall)
-                    attempt.reason?.let { reason ->
-                        val title = reason.substringBefore(": ")
-                        val detail = reason.substringAfter(": ", "")
-                        Text(I18n.tr(title) + if (detail.isEmpty()) "" else ": " + detail,
-                            color = Pal.Amber, style = MaterialTheme.typography.bodyMedium)
-                        Text(I18n.tr("Кандидат не установлен. Рабочая база сохранена."),
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(attempt.at)), style = MaterialTheme.typography.labelSmall)
-                    attempt.digest?.let { Text("SHA-256: " + it, style = MaterialTheme.typography.labelSmall) }
                 }
             }
-            if (askGeo) RayConfirmDialog(
-                title = I18n.tr("Скачать базу IP для России?"),
-                message = I18n.tr("Будет скачано около 18 МБ с github.com. Если вы на мобильном интернете, это расходует трафик. Применится при следующем подключении."),
-                confirmLabel = I18n.tr("Скачать"),
-                onConfirm = { askGeo = false; GeoData.update(ctx, enableAfter = true) },
-                onDismiss = { askGeo = false }
-            )
+        }
+        RoutingAdvancedSection("Базы для России", I18n.tr(when {
+                AppState.ruGeoBusy -> "Скачиваю и проверяю…"
+                GeoData.attempt?.reason != null -> "Кандидат не установлен. Рабочая база сохранена."
+                AppState.ruGeo -> "Включено"
+                else -> "Выключено"
+            }), "geo" in advancedOpen,
+            onToggle = { toggleAdvanced("geo") }, help = "Свежий geoip.dat проекта runetfreedom (≈18 МБ). В нём есть метка «белых» IP мобильных сетей и более точные российские адреса. Файл проверяется по контрольной сумме из релиза и пробным запуском Xray; если он не подойдёт, останется встроенная база.") {
+            Panel {
+                val ctx = this@RoutingTab
+                var askGeo by remember { mutableStateOf(false) }
+                SwitchRow("Свежая база IP для России", if (AppState.ruGeoBusy) "Скачиваю и проверяю…" else if (AppState.ruGeo && AppState.ruGeoAt > 0) "Включена. Обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(AppState.ruGeoAt)) + ". Обновляется раз в сутки по Wi-Fi." else "Выключена: используется встроенная база Xray.", AppState.ruGeo) { on ->
+                    if (on) askGeo = true else { AppState.ruGeo = false; AppState.save() } }
+                if (AppState.ruGeo) {
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    Row(Modifier.padding(horizontal = 8.dp)) {
+                        TextButton({ GeoData.update(ctx) }, enabled = !AppState.ruGeoBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Обновить сейчас")) }
+                        TextButton({ AppState.ruGeo = false; GeoData.delete(ctx); AppState.save() }, enabled = !AppState.ruGeoBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Удалить файл")) }
+                    }
+                }
+                GeoData.attempt?.let { attempt ->
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val stage = when (attempt.stage) {
+                            GeoData.Stage.DOWNLOAD -> I18n.tr("Загрузка базы")
+                            GeoData.Stage.CONTENT -> I18n.tr("Проверка содержимого")
+                            GeoData.Stage.XRAY -> I18n.tr("Проверка Xray")
+                            GeoData.Stage.PUBLISH -> I18n.tr("Установка базы")
+                            GeoData.Stage.DONE -> I18n.tr("Базы для России обновлены")
+                        }
+                        Text(stage, style = MaterialTheme.typography.titleSmall)
+                        attempt.reason?.let { reason ->
+                            val title = reason.substringBefore(": ")
+                            val detail = reason.substringAfter(": ", "")
+                            Text(I18n.tr(title) + if (detail.isEmpty()) "" else ": " + detail,
+                                color = Pal.Amber, style = MaterialTheme.typography.bodyMedium)
+                            Text(I18n.tr("Кандидат не установлен. Рабочая база сохранена."),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(attempt.at)), style = MaterialTheme.typography.labelSmall)
+                        attempt.digest?.let { Text("SHA-256: " + it, style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+                if (askGeo) RayConfirmDialog(
+                    title = I18n.tr("Скачать базу IP для России?"),
+                    message = I18n.tr("Будет скачано около 18 МБ с github.com. Если вы на мобильном интернете, это расходует трафик. Применится при следующем подключении."),
+                    confirmLabel = I18n.tr("Скачать"),
+                    onConfirm = { askGeo = false; GeoData.update(ctx, enableAfter = true) },
+                    onDismiss = { askGeo = false }
+                )
+            }
         }
         if (ui.hasAuto) {
-            GroupTitle("Стратегия балансировщика", "Только для авто-серверов (JSON-подписки): как Xray выбирает сервер из группы. «Как в панели» оставляет настройку панели. «Быстрый» выбирает по задержке и работает, только если панель передала проверку серверов; иначе остаётся настройка панели. Применится при следующем подключении.")
+        RoutingAdvancedSection("Стратегия балансировщика", I18n.tr(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").getOrElse(ui.balancerStrategy) { "—" }), "balancer" in advancedOpen,
+            onToggle = { toggleAdvanced("balancer") }, help = "Только для авто-серверов (JSON-подписки): как Xray выбирает сервер из группы. «Как в панели» оставляет настройку панели. «Быстрый» выбирает по задержке и работает, только если панель передала проверку серверов; иначе остаётся настройка панели. Применится при следующем подключении.") {
             Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").map(I18n::tr), ui.balancerStrategy) { model.balancerStrategy(it) } } }
         }
-        GroupTitle("Стратегия доменов", "Как Xray выбирает маршрут, когда адрес записан доменом. AsIs: по имени, без запроса IP (быстрее). IPIfNonMatch: если по имени правило не нашлось, узнаёт IP и сверяет с правилами по IP (рекомендуется). IPOnDemand: всегда узнаёт IP.")
-        Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), ui.domainStrategy) { model.domainStrategy(it) } } }
+        }
+        RoutingAdvancedSection("Стратегия доменов", listOf("AsIs", "IPIfNonMatch", "IPOnDemand").getOrElse(ui.domainStrategy) { "—" }, "domain" in advancedOpen,
+            onToggle = { toggleAdvanced("domain") }, help = "Как Xray выбирает маршрут, когда адрес записан доменом. AsIs: по имени, без запроса IP (быстрее). IPIfNonMatch: если по имени правило не нашлось, узнаёт IP и сверяет с правилами по IP (рекомендуется). IPOnDemand: всегда узнаёт IP.") {
+            Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), ui.domainStrategy) { model.domainStrategy(it) } } }
+        }
         }
         }
         }
@@ -560,3 +586,39 @@ internal fun AppPickerContent(draft: RoutingAppsDraft, list: List<Pair<String, S
 
 // ================================================================ Настройки
 
+
+/** Presentation-only disclosure. Opening a group never invokes a routing action. */
+@Composable
+private fun RoutingAdvancedSection(title: String, summary: String, expanded: Boolean,
+                                   onToggle: () -> Unit, help: String? = null,
+                                   content: @Composable () -> Unit) {
+    var showHelp by remember { mutableStateOf(false) }
+    Panel(Modifier.padding(bottom = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
+                .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
+                .clickable(role = Role.Button, onClick = onToggle)
+                .padding(horizontal = VitrumVisualTokens.CONTENT_PADDING.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(I18n.tr(title), style = MaterialTheme.typography.titleSmall)
+                    Text(summary, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(RayIcons.Chevron, null, Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (help != null) IconButton({ showHelp = true }, Modifier.size(48.dp)) {
+                Icon(RayIcons.Info, I18n.tr("Что это?"), Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (expanded) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            content()
+        }
+    }
+    if (showHelp && help != null) RayInfoDialog(
+        title = I18n.tr(title), message = I18n.tr(help), onDismiss = { showHelp = false })
+}

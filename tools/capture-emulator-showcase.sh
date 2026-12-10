@@ -382,6 +382,40 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+# Disclosure-only navigation; never toggle a routing switch or request a download.
+capture routing-advanced-entry routing dark en
+tap_label routing-advanced-entry "Advanced"
+assert_label routing-advanced-main "All except RU"
+assert_game_label routing-advanced-whitelist "Mobile internet whitelist"
+assert_game_label routing-advanced-filters "Filters and network"
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-advanced-filters.xml absent "Block ads" | tee -a emulator-showcase/navigation.txt
+adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-android13-demo.png
+tap_label routing-advanced-filters "Filters and network"
+assert_game_label routing-filters-expanded "Block ads"
+adb exec-out screencap -p > emulator-showcase/captures/routing-filters-expanded-android13-demo.png
+capture routing-games-entry routing light en
+tap_label routing-games-entry "Advanced"
+assert_game_label routing-games-entry "Games direct"
+tap_label routing-games-entry "Games direct"
+assert_game_label routing-games-expanded "Valve: Steam and CS2"
+adb exec-out screencap -p > emulator-showcase/captures/routing-games-expanded-android13-demo.png
+capture routing-geo-entry routing dark en
+tap_label routing-geo-entry "Advanced"
+assert_game_label routing-geo-entry "Russia databases"
+tap_label routing-geo-entry "Russia databases"
+assert_game_label routing-geo-expanded "Fresh IP database for Russia"
+capture routing-strategy-entry routing light en
+tap_label routing-strategy-entry "Advanced"
+assert_game_label routing-domain-entry "Domain strategy"
+tap_label routing-domain-entry "Domain strategy"
+assert_game_label routing-domain-expanded "IPIfNonMatch"
+adb exec-out screencap -p > emulator-showcase/captures/routing-domain-expanded-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture routing-advanced-large-entry routing dark ru
+tap_label routing-advanced-large-entry "Дополнительно"
+assert_game_label routing-advanced-large "Фильтры и сеть"
+adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-large-android13-demo.png
+adb shell settings put system font_scale 1.0
 capture settings-connect settings:connect dark en
 assert_label settings-connect "When the app opens"
 assert_label settings-connect "When the phone starts"
@@ -572,7 +606,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
