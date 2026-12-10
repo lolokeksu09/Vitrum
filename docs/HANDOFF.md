@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V42 first connection reliability slice: monotonic watcher interval accounting, unchanged thresholds and session ownership. Separate stacked PR on the V41 branch, not merged into #318. Four JVM regression cases authored; physical clock-change/network-transition acceptance pending.
+
 V41 energy block: avoid date resolution for empty traffic samples and reuse unchanged traffic JSON within the same day. Existing sampling, save and limit-check cadence preserved. All five planned source blocks are now present in #318; four additional regression cases authored. Final CI and physical CPU/PSS/startup/energy measurements pending.
 
 V41 startup block: remove root dialog's eager full diagnostic subscription; observe only owned report, preserving generation invalidation and global report delivery. Four focused tests authored. Exact CI and measured startup improvement pending.

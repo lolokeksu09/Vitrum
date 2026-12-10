@@ -616,7 +616,8 @@ class RayVpnService : VpnService() {
 
     private fun watchLoop(g: Int, name0: String) {
         var name = name0
-        var restarts = 0; var lastStart = System.currentTimeMillis(); var lastCheck = lastStart
+        var restarts = 0
+        val timing = ConnectionWatchTiming(android.os.SystemClock::elapsedRealtime)
         val wd = OwnedFailoverWatch()
         val advisory = SmartFailoverWatch()
         while (g == gen && pid > 0) {
@@ -635,7 +636,7 @@ class RayVpnService : VpnService() {
                 val nextName = manualSwitch(g, requested, name)
                 if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null) || nextName == null) return
                 name = nextName
-                lastStart = System.currentTimeMillis(); lastCheck = lastStart; restarts = 0
+                timing.restarted(resetCheck = true); restarts = 0
                 wd.reset()
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
@@ -661,7 +662,7 @@ class RayVpnService : VpnService() {
                         if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log")) else { ConnLog.stopReader(); ConnLog.clear() }
                     }) return
                     if (!relaunch(g)) return
-                    Thread.sleep(1500); lastStart = System.currentTimeMillis()
+                    Thread.sleep(1500); timing.restarted()
                     if (!confirmRelaunch(g, cur.name)) return
                 }
                 continue
@@ -675,7 +676,7 @@ class RayVpnService : VpnService() {
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
                 if (!restartCurrentRoute(g, name, "Смена сети…")) return
-                lastStart = System.currentTimeMillis()
+                timing.restarted()
                 continue
             }
             val checkedPid = pid
@@ -691,19 +692,19 @@ class RayVpnService : VpnService() {
                     logTail = raw.takeLast(1500)
                     hint = if (listOf("i/o timeout", "connection refused", "REALITY", "no such host").any { it in raw.takeLast(800) }) friendly(raw.takeLast(800)) else ""
                 }) return
-                val now = System.currentTimeMillis()
-                if (now - lastStart > 60_000) restarts = 0
-                if (connected && HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, now - lastStart)) {
+                val now = timing.now()
+                if (timing.stable(now)) restarts = 0
+                if (connected && HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
                     // Hysteria2 по таймеру: Xray перезапускается, туннель остаётся открытым
                     wd.reset()
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
                     if (!restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…")) return
-                    lastStart = System.currentTimeMillis()
+                    timing.restarted()
                     continue
                 }
-                if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && now - lastStart > 12_000 && now - lastCheck >= 10_000) {
-                    lastCheck = now
+                if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && timing.probeDue(now)) {
+                    timing.checked(now)
                     val observation = synchronized(pidLock) {
                         probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() }
                     } ?: continue
@@ -730,7 +731,7 @@ class RayVpnService : VpnService() {
                             advisory.reset()
                             if (!sessions.commit(g) { failoverAdvisory = null }) return
                             name = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name
-                            lastStart = System.currentTimeMillis(); lastCheck = lastStart; restarts = 0
+                            timing.restarted(resetCheck = true); restarts = 0
                         }
                         else -> {}
                     }
@@ -745,7 +746,7 @@ class RayVpnService : VpnService() {
                 if (g != gen || pfd == null) return
                 if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return
                 if (!relaunch(g)) return
-                Thread.sleep(1500); lastStart = System.currentTimeMillis()
+                Thread.sleep(1500); timing.restarted()
                 if (!confirmRelaunch(g, name)) return
             }
         }
