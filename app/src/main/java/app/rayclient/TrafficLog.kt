@@ -26,13 +26,21 @@ object TrafficLog {
     private const val KEY = "traffic"
     // Only one immutable serialized snapshot; accessed under the existing TrafficLog monitor.
     private var serialized: Pair<LocalDate, String>? = null
+    // Independent one-entry caches under the existing monitor: calendar plan and exact data projection.
+    private var overviewDates: Pair<LocalDate, List<String>>? = null
+    private var overviewSnapshot: Pair<LocalDate, TrafficOverview>? = null
+
+    private fun invalidateProjection() {
+        serialized = null
+        overviewSnapshot = null
+    }
     private val days = java.util.TreeMap<String, LongArray>()   // "2026-10-07" → [получено, отправлено, из них по мобильной сети (всего байт)]
     var tick by mutableLongStateOf(0L)   // меняется при каждой записи: страница статистики перерисовывается
 
     /** mobile: в этот момент интернет шёл по мобильной сети (тогда эти байты ещё и считаются в «мобильных»). */
     @Synchronized fun add(day: String, rx: Long, tx: Long, mobile: Boolean = false) {
         if (rx <= 0 && tx <= 0) return
-        serialized = null
+        invalidateProjection()
         val a = days.getOrPut(day) { LongArray(3) }; a[0] += rx.coerceAtLeast(0); a[1] += tx.coerceAtLeast(0)
         if (mobile) a[2] += rx.coerceAtLeast(0) + tx.coerceAtLeast(0)
         tick++
@@ -91,20 +99,20 @@ object TrafficLog {
 
     /** One coherent read for the traffic screen, with one traversal of the month. */
     @Synchronized internal fun overview(today: LocalDate = LocalDate.now()): TrafficOverview {
-        val todayKey = today.toString()
+        overviewSnapshot?.let { if (it.first == today) return it.second }
+        val dateKeys = overviewDates?.takeIf { it.first == today }?.second
+            ?: (0 until 31).map { today.minusDays(it.toLong()).toString() }
+                .also { overviewDates = today to it }
         fun totals(a: LongArray?) = if (a == null) TrafficTotals() else TrafficTotals(a[0], a[1], a[2])
-        val daily = (0 until 31).map { offset ->
-            val day = today.minusDays(offset.toLong()).toString()
-            val value = days[day]
-            TrafficDay(day, value?.let { totals(it) })
-        }
+        val daily = dateKeys.map { day -> TrafficDay(day, days[day]?.let { totals(it) }) }
         var week = TrafficTotals()
         val rows = daily.take(7).map { day ->
             val value = day.totals ?: TrafficTotals()
             week += value
             Triple(day.date, value.rx, value.tx)
         }
-        return TrafficOverview(totals(days[todayKey]), week, monthTotals(today), rows, daily)
+        return TrafficOverview(daily.first().totals ?: TrafficTotals(), week, monthTotals(today), rows, daily)
+            .also { overviewSnapshot = today to it }
     }
 
     @Synchronized fun toJson(today: LocalDate = LocalDate.now()): String {
@@ -115,7 +123,7 @@ object TrafficLog {
     }
 
     @Synchronized fun fromJson(s: String) {
-        serialized = null
+        invalidateProjection()
         days.clear()
         runCatching {
             val o = JSONObject(s)
@@ -124,7 +132,7 @@ object TrafficLog {
         tick++
     }
 
-    @Synchronized fun clear() { serialized = null; days.clear(); tick++ }
+    @Synchronized fun clear() { invalidateProjection(); days.clear(); tick++ }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ray", Context.MODE_PRIVATE)
     fun load(ctx: Context) = fromJson(prefs(ctx).getString(KEY, "{}") ?: "{}")

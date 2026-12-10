@@ -117,6 +117,54 @@ class TrafficLogTest {
         assertEquals(first, TrafficLog.toJson(today))
     }
 
+    @Test fun overviewReusesExactSnapshotUntilDataOrDateChanges() {
+        TrafficLog.add(today.toString(), 10, 5, true)
+        val first = TrafficLog.overview(today)
+        repeat(60) {
+            TrafficLog.add(today.toString(), 0, 0)
+            assertSame(first, TrafficLog.overview(today))
+        }
+        TrafficLog.add(today.toString(), 1, 2)
+        val second = TrafficLog.overview(today)
+        assertNotSame(first, second)
+        assertEquals(TrafficTotals(11, 7, 15), second.today)
+        assertEquals(TrafficTotals(10, 5, 15), first.today)
+        val tomorrow = TrafficLog.overview(today.plusDays(1))
+        assertEquals(today.plusDays(1).toString(), tomorrow.daily.first().date)
+        assertNull(tomorrow.daily.first().totals)
+        assertEquals(second.today, tomorrow.daily[1].totals)
+        assertEquals(second, TrafficLog.overview(today))
+    }
+
+    @Test fun overviewCacheCannotSurviveClearOrImport() {
+        TrafficLog.add(today.toString(), 10, 20)
+        val first = TrafficLog.overview(today)
+        val saved = TrafficLog.toJson(today)
+        TrafficLog.clear()
+        val cleared = TrafficLog.overview(today)
+        assertNull(cleared.daily.first().totals)
+        assertNotSame(first, cleared)
+        TrafficLog.fromJson(saved)
+        assertEquals(first, TrafficLog.overview(today))
+        TrafficLog.fromJson("invalid")
+        assertNull(TrafficLog.overview(today).daily.first().totals)
+    }
+
+    @Test fun overviewKeepsMonthAndWeekSemanticsDuringActiveTraffic() {
+        val day = LocalDate.of(2026, 12, 1)
+        TrafficLog.add("2026-11-30", 2, 3, true)
+        TrafficLog.add("2026-12-31", 7, 8)
+        repeat(20) {
+            TrafficLog.add(day.toString(), 1, 2, it % 2 == 0)
+            val snapshot = TrafficLog.overview(day)
+            assertEquals(TrafficLog.lastDays(7, day), snapshot.week.rx to snapshot.week.tx)
+            assertEquals(TrafficLog.monthTotals(day), snapshot.month)
+            assertEquals(TrafficLog.byDay(7, day), snapshot.rows)
+            assertEquals(31, snapshot.daily.size)
+            assertNull(snapshot.daily[2].totals)
+        }
+    }
+
     @Test fun brokenJsonGivesEmptyLog() {
         TrafficLog.add("2026-10-07", 5, 6); TrafficLog.fromJson("не json"); assertEquals(0L to 0L, TrafficLog.lastDays(1, today))
         TrafficLog.fromJson("""{"плохая дата":[1,2],"2026-10-07":[3,4]}"""); assertEquals(3L to 4L, TrafficLog.lastDays(1, today))

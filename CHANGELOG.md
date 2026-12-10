@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V43 resource projection candidate
+
+- Reuse the Home catalog selection/alternative projection only while observing the same immutable server snapshot and selected ID.
+- Reuse calendar keys across traffic samples and the exact traffic overview until its date or data changes; keep missing observations, month limits and accounting semantics.
+- Use one captured calendar date for the Home daily-traffic cache. No changes to VPN monitoring cadence, requests, storage format or signing. Physical resource measurements pending.
+
 ## Unreleased — V42 connection timing candidate
 
 - Use monotonic elapsed time for existing connection-watcher intervals; preserve retry limits, probe conditions, history dates and session ownership.
