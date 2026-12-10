@@ -1560,3 +1560,14 @@ S	Открыть	Open
 S	Источник: GitHub	Source: GitHub
 S	Источник: пользовательский сервер	Source: custom server
 S	Открыть управление данными	Open data management
+S	Не удалось проверить подпись	Could not verify the signature
+S	Авторская подпись	Author signature
+S	Подпись отличается от авторской	Signature differs from the author key
+S	Без рекламы и аналитики	No ads or analytics
+S	Исходный код	Source code
+S	Лицензии и благодарности	Licenses and credits
+S	Лицензия приложения	App license
+S	Конфиденциальность	Privacy
+S	Открыть GitHub?	Open GitHub?
+S	Репозиторий Vitrum откроется в браузере.	The Vitrum repository will open in your browser.
+S	api.ipify.org, icanhazip.com, ifconfig.me: проверка IP в «Щите», в том числе автоматическая после подключения, если она включена. Запрос прямого IP требует отдельного согласия.	api.ipify.org, icanhazip.com, ifconfig.me: Shield IP checks, including the optional automatic check after connecting. A direct IP request requires separate consent.

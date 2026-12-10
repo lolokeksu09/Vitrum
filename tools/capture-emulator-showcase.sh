@@ -382,6 +382,53 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+capture settings-about settings:about dark en
+assert_label settings-about "Vitrum"
+assert_label settings-about "Report a problem"
+assert_label settings-about "Source code"
+assert_label settings-about "Licenses and credits"
+assert_label settings-about "Privacy"
+assert_label settings-about "App signature"
+for hidden in "Certificate SHA-256" "Xray-core" "Services the app uses" "Credits"; do
+  python3 tools/showcase-ui-assert.py emulator-showcase/settings-about.xml absent "$hidden" | tee -a emulator-showcase/navigation.txt
+done
+tap_label about-report-entry "Report a problem"
+assert_label about-report-dialog "Problem report"
+adb shell input keyevent 4
+sleep 2
+assert_label about-report-return "Source code"
+tap_label about-source-entry "Source code"
+assert_label about-source-confirm "Open GitHub?"
+adb shell input keyevent 4
+sleep 2
+assert_label about-source-return "Licenses and credits"
+tap_label about-signature-entry "App signature"
+assert_game_label about-signature-expanded "Certificate SHA-256"
+assert_game_label about-signature-copy "Copy the fingerprint"
+adb exec-out screencap -p > emulator-showcase/captures/about-signature-android13-demo.png
+capture about-licenses-entry settings:about dark en
+tap_label about-license-entry "Licenses and credits"
+assert_game_label about-app-license "App license"
+tap_label about-app-license-open "App license"
+assert_label about-license-text "GPL-3.0-only"
+adb shell input keyevent 4
+sleep 2
+assert_game_label about-component "Xray-core"
+tap_label about-component-open "Xray-core"
+assert_label about-component-dialog "Full text"
+tap_label about-component-text "Full text"
+assert_label about-component-license "MPL-2.0"
+adb shell input keyevent 4
+sleep 2
+capture about-privacy-entry settings:about light en
+tap_label about-privacy-open "Privacy"
+assert_game_label about-services "Services the app uses"
+adb exec-out screencap -p > emulator-showcase/captures/about-privacy-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture about-200 settings:about light ru
+assert_game_label about-200-source "Исходный код"
+assert_game_label about-200-licenses "Лицензии и благодарности"
+adb shell settings put system font_scale 1.0
 capture settings-protection settings:protect light en
 assert_game_label settings-protection-data "Open data management"
 tap_label settings-protection-data-entry "Open data management"
@@ -417,7 +464,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

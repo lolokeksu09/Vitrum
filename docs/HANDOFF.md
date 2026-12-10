@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+About page compact redesign: identity, support and source at top; full licenses/credits, service disclosures and signer evidence on demand. No version or network changes. See TESTING.md. CI and real screenshots pending.
+
 [V40 / 2.2.1 / versionCode 303](releases/v2.2.1.md) integrates V33–V39 and engineering PR #296 in one reviewable tree, plus observed visual corrections. Combined CI, visual acceptance and signed testing release pending. See TESTING.md.
 
 V39 head `2a1dc9e8a5289c211f132045a78208a1632ab42d`: PRs #296–#302 have 20 successful latest workflow results. Showcase synthetic merge `f108c9670873a534719a0981239466f873005abf` matches tree `4917ce9043f3cbc456a325bb71a8bead6ff02341`. Verified archive 16388728345 (`9d5b80b794e145b9c395f37049fcbc747ade513e09006cd0702aa7d8d7beed5a`): 158 JUnit XML reports, 830 tests, 825 passed, 5 skipped, 0 failures/errors. Verified showcase 16389984884 (`74e6813716b1b5e564f8c76d7d1509a3906489c02bcef26947967af6e19e2193`): 65 PNGs, 95 navigation PASS assertions, no nonempty crash logs, actual landscape 2280x1080 and portrait 1080x2280. Six contact sheets reviewed. Verified startup archive 16391284898 (`3a8e1c11bd5ada86cce84daca2b5b2c799ceb22221671d5e60a1d5adccbd6761`): debug and emulator release launch/relaunch PASS; not author-signed ARM64 acceptance. V38 packageRelease failed once without inner cause and passed one retry. These are predecessor results, not evidence for the changed integrated V40 tree.
