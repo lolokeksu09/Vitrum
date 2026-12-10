@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Protection candidate: grouped primary protection, checks/log and privacy controls; on-demand stability settings and preserved limitation/consent notices. Stacked on #312. Actual CI and visual acceptance pending.
+
 Routing Apps candidate: icon-backed full-window selection and prediction, optional package names, selected filter and preserved draft/prediction behavior. Shared picker also benefits Gaming. Stacked on #311; exact CI and visual acceptance pending.
 
 Routing Rules candidate: compact saved-setting summary with expandable existing diagram, visible bypass warning, primary rule creation and existing help. Stacked on Automation #310. CI and actual visual review pending.

@@ -1612,3 +1612,16 @@ S	Имена пакетов	Package names
 S	Выбрано приложений: {0}	Selected apps: {0}
 S	Показать выбранные	Show selected
 S	Изменить приложение	Change app
+S	Защита соединения	Connection protection
+S	Блокирует трафик при сбое VPN, пока туннель активен.	Blocks traffic if the VPN fails while the tunnel is active.
+S	Если система закроет Vitrum, встроенная защита может перестать работать.	If the system closes Vitrum, its built-in protection may stop working.
+S	Для постоянной защиты включите в Android постоянный VPN и блокировку соединений без VPN.	For continuous protection, enable Android always-on VPN and block connections without VPN.
+S	Проверки и журнал	Checks and log
+S	Проверяет IP через VPN и локальные порты. Прямой IP — только с отдельного согласия.	Checks the IP through VPN and local ports. A direct IP request needs separate consent.
+S	Требует подтверждения личности. Снимки экрана запрещены.	Requires identity confirmation. Screenshots are blocked.
+S	Скрывает имя сервера на экране блокировки.	Hides the server name on the lock screen.
+S	Запрещает снимки и запись экрана.	Blocks screenshots and screen recording.
+S	Подробнее о конфиденциальности	Privacy details
+S	Стабильность соединения	Connection stability
+S	Дополнительные параметры соединения	Advanced connection settings
+S	Включено: {0}/3	Enabled: {0}/3

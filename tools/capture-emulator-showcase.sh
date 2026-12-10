@@ -677,6 +677,27 @@ capture about-200 settings:about light ru
 assert_game_label about-200-source "Исходный код"
 assert_game_label about-200-licenses "Лицензии и благодарности"
 adb shell settings put system font_scale 1.0
+# Protection: presentation-only navigation. Do not change kill switch, app lock or screen privacy.
+capture protection-compact settings:protect dark en
+assert_label protection-compact "Kill switch"
+assert_game_label protection-system "System always-on VPN"
+assert_game_label protection-shield "Privacy Shield"
+assert_game_label protection-privacy "Privacy details"
+tap_label protection-privacy "Privacy details"
+assert_game_label protection-privacy-open "App lock"
+adb exec-out screencap -p > emulator-showcase/captures/protection-privacy-open-android13-demo.png
+capture protection-stability-entry settings:protect light en
+assert_game_label protection-stability "Advanced connection settings"
+python3 tools/showcase-ui-assert.py emulator-showcase/protection-stability.xml absent "Restart Xray for Hysteria2" | tee -a emulator-showcase/navigation.txt
+tap_label protection-stability "Advanced connection settings"
+assert_game_label protection-stability-open "Restart Xray for Hysteria2"
+assert_game_label protection-stability-switch "Server auto-switching"
+adb exec-out screencap -p > emulator-showcase/captures/protection-stability-open-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture protection-200 settings:protect dark ru
+assert_game_label protection-200 "Kill switch"
+assert_game_label protection-200-system "Системный постоянный VPN"
+adb shell settings put system font_scale 1.0
 capture settings-protection settings:protect light en
 assert_game_label settings-protection-data "Open data management"
 tap_label settings-protection-data-entry "Open data management"
@@ -712,7 +733,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "protection-compact", "protection-privacy-open", "protection-stability-open", "protection-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
