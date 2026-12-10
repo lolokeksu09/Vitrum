@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Automation candidate: compact master switches, schedule summary, expandable scenarios, trusted networks and server assignments with existing edit/permission guards. Stacked on #309. See TESTING.md; actual CI and visual acceptance pending.
+
 Routing Advanced candidate: compact primary settings and independently expandable technical sections with summaries. Existing routing actions and editable-profile guards preserved. Stacked on Connection #308; exact-head CI and visual acceptance pending.
 
 Connection settings candidate: compact background status and on-demand instructions, human-readable exact schedule summaries with existing editors; startup and history controls retained. Stacked on Network #307. See TESTING.md; CI and visual acceptance pending.

@@ -1595,3 +1595,11 @@ S	Минимальный интервал — 15 минут.	Minimum interval is
 S	Дополнительные параметры	Additional settings
 S	Включено: {0}/4	Enabled: {0}/4
 S	Выбрано сервисов: {0}	Selected services: {0}
+S	Настройки расписания	Schedule settings
+S	Окно отключения не задано	No off window configured
+S	Настроенные сети	Configured networks
+S	Сетей: {0}	Networks: {0}
+S	Параметры сценариев	Scenario settings
+S	Назначения серверов	Server assignments
+S	Назначено серверов: {0}	Assigned servers: {0}
+S	Правил: {0}	Rules: {0}

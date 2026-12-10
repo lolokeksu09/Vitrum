@@ -418,6 +418,42 @@ tap_label routing-advanced-large-entry "Дополнительно"
 assert_game_label routing-advanced-large "Фильтры и сеть"
 adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-large-android13-demo.png
 adb shell settings put system font_scale 1.0
+# Automation disclosures: keep existing assignments and permission actions reachable without enabling them.
+capture settings-auto settings:auto dark en
+assert_label settings-auto "Turn the VPN off on a schedule"
+assert_game_label automation-network "Automatic server selection by network"
+assert_game_label automation-assignments "Server assignments"
+python3 tools/showcase-ui-assert.py emulator-showcase/automation-assignments.xml absent "Default Wi-Fi" | tee -a emulator-showcase/navigation.txt
+tap_label automation-assignments "Server assignments"
+assert_game_label automation-wifi "Default Wi-Fi"
+assert_game_label automation-open-wifi "Open Wi-Fi"
+adb exec-out screencap -p > emulator-showcase/captures/automation-assignments-android13-demo.png
+capture automation-wifi-rules-entry settings:auto light en
+assert_game_label automation-rules "Per-network Wi-Fi rules"
+tap_label automation-rules "Per-network Wi-Fi rules"
+assert_game_label automation-rules-empty "There are no per-network Wi-Fi rules yet."
+adb exec-out screencap -p > emulator-showcase/captures/automation-wifi-rules-android13-demo.png
+# Demo setting mutations bypass the scheduler, service sync and persistence.
+capture automation-schedule-entry settings:auto dark en
+tap_label automation-schedule-entry "Turn the VPN off on a schedule"
+assert_game_label automation-schedule-summary "Schedule settings"
+tap_label automation-schedule-summary "Schedule settings"
+assert_game_label automation-schedule-from "Turn off at (HH:MM)"
+assert_game_label automation-schedule-to "Turn on at (HH:MM)"
+adb exec-out screencap -p > emulator-showcase/captures/automation-schedule-android13-demo.png
+capture automation-scenarios-entry settings:auto dark en
+assert_game_label automation-scenarios-entry "Scenarios by network type"
+tap_label automation-scenarios-entry "Scenarios by network type"
+assert_game_label automation-scenarios-group "Scenario settings"
+assert_game_label automation-scenario-mobile "Mobile network"
+tap_label automation-scenario-mobile "Mobile network"
+assert_game_label automation-scenario-profile "Routing profile"
+adb exec-out screencap -p > emulator-showcase/captures/automation-scenarios-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture automation-200 settings:auto light ru
+assert_game_label automation-200 "Автовыбор сервера по сети"
+assert_game_label automation-200-assignments "Назначения серверов"
+adb shell settings put system font_scale 1.0
 capture settings-connect settings:connect dark en
 assert_label settings-connect "When the app opens"
 assert_label settings-connect "When the phone starts"
@@ -608,7 +644,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
