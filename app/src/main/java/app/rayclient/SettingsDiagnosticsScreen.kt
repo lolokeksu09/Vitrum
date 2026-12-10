@@ -120,7 +120,7 @@ internal fun MainActivity.SettingsDiagnostics() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton({ confirmLogClear = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить журнал Xray")) }
             if (ui.xrayLog == "info" || ui.xrayLog == "debug")
-                Text(I18n.tr("В журнале будут адреса и домены ваших соединений. Включайте на время поиска сбоя. Журнал можно посмотреть ниже в «Диагностике»."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                Text(I18n.tr("В журнале будут адреса и домены ваших соединений. Включайте подробную запись только на время поиска сбоя."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
             TextButton({ showLog = !showLog }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(if (showLog) I18n.tr("Скрыть лог Xray") else I18n.tr("Показать лог Xray")) }
             if (showLog) Text(diagnostics.logTail.ifBlank { I18n.tr("Пока пусто") }, style = MaterialTheme.typography.bodySmall)
         }

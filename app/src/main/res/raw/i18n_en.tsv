@@ -1628,3 +1628,4 @@ S	Включено: {0}/3	Enabled: {0}/3
 S	Проверка соединения	Connection check
 S	Настройки теста скорости	Speed test settings
 S	Уровень журнала	Log level
+S	В журнале будут адреса и домены ваших соединений. Включайте подробную запись только на время поиска сбоя.	The log will contain addresses and domains of your connections. Enable detailed logging only while troubleshooting.
