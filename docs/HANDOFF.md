@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Network and DNS candidate: primary DNS/DoH/traffic settings, advanced controls on demand with current summaries; existing settings effects unchanged. Stacked on Help #306; exact-head qualification pending.
+
 Help page candidate: compact categorized glossary, bilingual search, on-demand explanations; all 16 original definitions retained. Stacked on About #305. See TESTING.md. CI and visual acceptance pending.
 
 About page compact redesign: identity, support and source at top; full licenses/credits, service disclosures and signer evidence on demand. No version or network changes. See TESTING.md. CI and real screenshots pending.

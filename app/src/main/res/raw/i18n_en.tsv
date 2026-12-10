@@ -1574,3 +1574,9 @@ S	api.ipify.org, icanhazip.com, ifconfig.me: проверка IP в «Щите»
 S	Поиск по справке	Search help
 S	Терминов: {0}	Terms: {0}
 S	Найдено терминов: {0}	Terms found: {0}
+S	Включено	On
+S	Размер пакета (MTU)	Packet size (MTU)
+S	Расширенные настройки сети	Advanced network settings
+S	Дополнительные параметры DNS	Advanced DNS settings
+S	Поддельный DNS включён	Fake DNS on
+S	Поддельный DNS выключен	Fake DNS off
