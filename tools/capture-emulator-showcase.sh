@@ -386,10 +386,10 @@ assert_label settings-search-reset-result "Connection and network"
 capture routing-advanced-entry routing dark en
 tap_label routing-advanced-entry "Advanced"
 assert_label routing-advanced-main "All except RU"
+adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-android13-demo.png
 assert_game_label routing-advanced-whitelist "Mobile internet whitelist"
 assert_game_label routing-advanced-filters "Filters and network"
 python3 tools/showcase-ui-assert.py emulator-showcase/routing-advanced-filters.xml absent "Block ads" | tee -a emulator-showcase/navigation.txt
-adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-android13-demo.png
 tap_label routing-advanced-filters "Filters and network"
 assert_game_label routing-filters-expanded "Block ads"
 adb exec-out screencap -p > emulator-showcase/captures/routing-filters-expanded-android13-demo.png
@@ -409,6 +409,8 @@ tap_label routing-strategy-entry "Advanced"
 assert_game_label routing-domain-entry "Domain strategy"
 tap_label routing-domain-entry "Domain strategy"
 assert_game_label routing-domain-expanded "IPIfNonMatch"
+assert_game_label routing-domain-options "IPOnDemand"
+assert_game_label routing-domain-options-start "AsIs"
 adb exec-out screencap -p > emulator-showcase/captures/routing-domain-expanded-android13-demo.png
 adb shell settings put system font_scale 2.0
 capture routing-advanced-large-entry routing dark ru

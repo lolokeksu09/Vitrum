@@ -264,7 +264,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         RoutingAdvancedSection("Фильтры и сеть", I18n.tr("Включено: ${listOf(ui.blockAds, ui.bypassLan, ui.sniff, ui.blockV6).count { it }}/4") +
             " · " + I18n.tr("Обход локальной сети") + ": " + I18n.tr(if (ui.bypassLan) "Включено" else "Выключено"), "filters" in advancedOpen,
             onToggle = { toggleAdvanced("filters") }, help = "Это общие настройки для всех профилей маршрутизации.") {
-            Panel {
+            Column(Modifier.fillMaxWidth()) {
                 SwitchRow("Блокировать рекламу", "Домены рекламы и трекеров из списка geosite:category-ads-all блокируются. Работает по доменам: рекламу в самом приложении, которое ходит на тот же домен, что и нужный сервис, не отличить. Если что-то сломалось, выключите. Свои правила выше этого фильтра сильнее.", ui.blockAds) { model.flag(RoutingFlag.ADS, it) }
                 Divider()
                 SwitchRow("Обход локальной сети", "Адреса домашней сети (192.168.x.x, 10.x.x.x и подобные) идут напрямую: принтер, телевизор, роутер доступны. Если выключить, такие адреса уйдут на сервер и локальные устройства перестанут открываться.", ui.bypassLan) { model.flag(RoutingFlag.LAN, it) }
@@ -277,14 +277,15 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         if (editable) Column {
         RoutingAdvancedSection("Игры мимо VPN", I18n.tr("Выбрано сервисов: ${PRESETS.count { it.id in ui.presets }}"), "games" in advancedOpen,
             onToggle = { toggleAdvanced("games") }, help = null) {
-            Panel {
+            Column(Modifier.fillMaxWidth()) {
                 PRESETS.forEachIndexed { i, p ->
                     SwitchRow(p.title, p.desc, p.id in ui.presets) { on -> model.preset(p.id, on)
                         if (on && p.asns.isNotEmpty()) Thread { val e = AsnPrefixes.refresh(this@RoutingTab, AppState.presets.toSet(), force = false); if (e != null) AppState.message = I18n.tr("Не удалось скачать подсети: $e") }.start() }
                     if (i < PRESETS.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 }
             }
-            Panel(Modifier.padding(top = 8.dp)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.fillMaxWidth()) {
                 val ctx = this@RoutingTab
                 val v = AsnUi.version
                 val withAsn = PRESETS.filter { it.asns.isNotEmpty() }
@@ -314,7 +315,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 else -> "Выключено"
             }), "geo" in advancedOpen,
             onToggle = { toggleAdvanced("geo") }, help = "Свежий geoip.dat проекта runetfreedom (≈18 МБ). В нём есть метка «белых» IP мобильных сетей и более точные российские адреса. Файл проверяется по контрольной сумме из релиза и пробным запуском Xray; если он не подойдёт, останется встроенная база.") {
-            Panel {
+            Column(Modifier.fillMaxWidth()) {
                 val ctx = this@RoutingTab
                 var askGeo by remember { mutableStateOf(false) }
                 SwitchRow("Свежая база IP для России", if (AppState.ruGeoBusy) "Скачиваю и проверяю…" else if (AppState.ruGeo && AppState.ruGeoAt > 0) "Включена. Обновлено " + java.text.SimpleDateFormat("d MMM, HH:mm", I18n.locale).format(java.util.Date(AppState.ruGeoAt)) + ". Обновляется раз в сутки по Wi-Fi." else "Выключена: используется встроенная база Xray.", AppState.ruGeo) { on ->
@@ -360,12 +361,12 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         if (ui.hasAuto) {
         RoutingAdvancedSection("Стратегия балансировщика", I18n.tr(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").getOrElse(ui.balancerStrategy) { "—" }), "balancer" in advancedOpen,
             onToggle = { toggleAdvanced("balancer") }, help = "Только для авто-серверов (JSON-подписки): как Xray выбирает сервер из группы. «Как в панели» оставляет настройку панели. «Быстрый» выбирает по задержке и работает, только если панель передала проверку серверов; иначе остаётся настройка панели. Применится при следующем подключении.") {
-            Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").map(I18n::tr), ui.balancerStrategy) { model.balancerStrategy(it) } } }
+            Column(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Segmented(listOf("Как в панели", "Случайный", "По очереди", "Быстрый").map(I18n::tr), ui.balancerStrategy) { model.balancerStrategy(it) } } }
         }
         }
         RoutingAdvancedSection("Стратегия доменов", listOf("AsIs", "IPIfNonMatch", "IPOnDemand").getOrElse(ui.domainStrategy) { "—" }, "domain" in advancedOpen,
             onToggle = { toggleAdvanced("domain") }, help = "Как Xray выбирает маршрут, когда адрес записан доменом. AsIs: по имени, без запроса IP (быстрее). IPIfNonMatch: если по имени правило не нашлось, узнаёт IP и сверяет с правилами по IP (рекомендуется). IPOnDemand: всегда узнаёт IP.") {
-            Panel { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), ui.domainStrategy) { model.domainStrategy(it) } } }
+            Column(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Segmented(listOf("AsIs", "IPIfNonMatch", "IPOnDemand"), ui.domainStrategy) { model.domainStrategy(it) } } }
         }
         }
         }
