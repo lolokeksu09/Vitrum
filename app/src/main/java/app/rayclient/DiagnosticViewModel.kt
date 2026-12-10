@@ -24,7 +24,8 @@ internal class DiagnosticStateStreams(
     private val current: () -> DiagnosticUiState,
     private val snapshots: Flow<DiagnosticUiState>,
     private val currentTraffic: () -> DiagnosticAppTrafficState,
-    private val trafficSnapshots: Flow<DiagnosticAppTrafficState>
+    private val trafficSnapshots: Flow<DiagnosticAppTrafficState>,
+    val reports: Flow<String?>
 ) {
     val full: StateFlow<DiagnosticUiState> by lazy {
         snapshots.stateIn(scope, SharingStarted.WhileSubscribed(0), current())
@@ -36,7 +37,8 @@ internal class DiagnosticStateStreams(
 
 internal class DiagnosticViewModel(private val repository: DiagnosticRepository) : ViewModel() {
     private val streams = DiagnosticStateStreams(viewModelScope, repository::current, repository.snapshots,
-        repository::currentAppTraffic, repository.appTrafficSnapshots)
+        repository::currentAppTraffic, repository.appTrafficSnapshots, repository.reports)
+    val reports get() = streams.reports
     val state get() = streams.full
     val appTrafficState get() = streams.traffic
     private val speedRunning = MutableStateFlow(false)

@@ -85,4 +85,21 @@ class DiagnosticMvvmPolicyTest {
         assertFalse(DiagnosticRequestPolicy.sameSession(original, current))
     }
 
+
+    @Test fun absentOrDemoReportNeedsNoSessionLookup() {
+        assertNull(visibleDiagnosticReport(null, null, false) { error("no report") })
+        assertNull(visibleDiagnosticReport("unowned", null, false) { error("no owner") })
+        assertEquals("demo", visibleDiagnosticReport("demo", null, true) { error("demo") })
+    }
+
+    @Test fun visibleReportRequiresExactSessionAndLinkEvenOffline() {
+        val original = ProbeSession("a", 0, 7, "", false, "fixture")
+        val owner = DiagnosticOwner(original, original.link)
+        fun report(current: ProbeSession) = visibleDiagnosticReport("completed", owner, false) { current }
+        assertEquals("completed", report(original))
+        assertNull(report(original.copy(link = "different")))
+        assertNull(report(original.copy(token = 8)))
+        assertNull(report(original.copy(serverId = "b")))
+        assertNull(report(original.copy(ready = true)))
+    }
 }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -29,7 +30,7 @@ class DiagnosticStateStreamsTest {
         val traffic = MutableStateFlow(DiagnosticAppTrafficState(null, false))
         val fullUpdates = MutableStateFlow(full())
         val streams = DiagnosticStateStreams(scope, { fullReads++; fullUpdates.value },
-            flow { fullCollections++; fullUpdates.collect { emit(it) } }, { traffic.value }, traffic)
+            flow { fullCollections++; fullUpdates.collect { emit(it) } }, { traffic.value }, traffic, flowOf(null))
         assertEquals(0, fullReads)
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { streams.traffic.collect {} }
         try {
@@ -54,7 +55,7 @@ class DiagnosticStateStreamsTest {
         val fullUpdates = MutableStateFlow(full())
         val traffic = MutableStateFlow(DiagnosticAppTrafficState(null, false))
         val streams = DiagnosticStateStreams(scope, { fullReads++; fullUpdates.value }, fullUpdates,
-            { trafficReads++; traffic.value }, traffic)
+            { trafficReads++; traffic.value }, traffic, flowOf(null))
         assertEquals(0, fullReads)
         assertSame(streams.full, streams.full)
         assertEquals(1, fullReads)
@@ -78,7 +79,7 @@ class DiagnosticStateStreamsTest {
             finally { stopped.complete(Unit) }
         }
         val streams = DiagnosticStateStreams(scope, { error("full diagnostics not requested") },
-            flow { error("full stream not requested") }, { traffic.value }, upstream)
+            flow { error("full stream not requested") }, { traffic.value }, upstream, flowOf(null))
         val collector = launch(start = CoroutineStart.UNDISPATCHED) { streams.traffic.collect {} }
         try {
             withTimeout(5000) { started.await() }
@@ -90,5 +91,46 @@ class DiagnosticStateStreamsTest {
                 assertSame(report, streams.traffic.first { it.appTraffic === report }.appTraffic)
             }
         } finally { collector.cancelAndJoin(); scope.cancel() }
+    }
+
+    @Test fun rootReportDoesNotInitializeOrCollectFullDiagnosticsOrAppTraffic() = runBlocking<Unit> {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val pending = MutableStateFlow<String?>(null)
+        val streams = DiagnosticStateStreams(scope, { error("full diagnostics not requested") },
+            flow { error("full diagnostics not collected") },
+            { error("app traffic not requested") }, flow { error("app traffic not collected") }, pending)
+        val observed = MutableStateFlow<String?>(null)
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) { streams.reports.collect { observed.value = it } }
+        try {
+            withTimeout(5000) {
+                pending.value = "completed after leaving settings"
+                assertEquals(pending.value, observed.first { it != null })
+                pending.value = null
+                observed.first { it == null }
+                pending.value = "new report"
+                assertEquals("new report", observed.first { it != null })
+            }
+        } finally { collector.cancelAndJoin(); scope.cancel() }
+    }
+
+    @Test fun rootReportRechecksGenerationAndRejectsObsoleteOwner() = runBlocking<Unit> {
+        val generation = EvidenceGeneration()
+        val original = session.copy(token = generation.token, link = "fixture")
+        val owner = DiagnosticOwner(original, original.link)
+        val observed = MutableStateFlow<String?>(null)
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            generation.observe {
+                flowOf(visibleDiagnosticReport("fixture report", owner, false) {
+                    original.copy(token = generation.token)
+                })
+            }.collect { observed.value = it }
+        }
+        try {
+            withTimeout(5000) {
+                assertEquals("fixture report", observed.first { it != null })
+                generation.advance()
+                observed.first { it == null }
+            }
+        } finally { collector.cancelAndJoin() }
     }
 }

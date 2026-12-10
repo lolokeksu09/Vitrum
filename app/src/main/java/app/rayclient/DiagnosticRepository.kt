@@ -33,6 +33,15 @@ internal class DiagnosticOwner(private val session: ProbeSession, private val li
         active && !frozen && !demo && transport == current
 }
 
+/** The root dialog only needs a validated report. An absent report requires no catalog/session read. */
+internal fun visibleDiagnosticReport(report: String?, owner: DiagnosticOwner?, demo: Boolean,
+                                     current: () -> ProbeSession): String? {
+    if (report == null || demo) return report
+    if (owner == null) return null
+    val session = current()
+    return report.takeIf { owner.matches(session, session.link) }
+}
+
 internal fun requireDiagnosticActive(allowed: () -> Boolean) {
     if (!allowed()) throw java.util.concurrent.CancellationException("diagnostic no longer current")
 }
@@ -51,6 +60,7 @@ internal object DiagnosticRequestPolicy {
 internal interface DiagnosticRepository {
     val snapshots: Flow<DiagnosticUiState>
     fun current(): DiagnosticUiState
+    val reports: Flow<String?>
     val appTrafficSnapshots: Flow<DiagnosticAppTrafficState>
     fun currentAppTraffic(): DiagnosticAppTrafficState
     suspend fun run(kind: DiagnosticKind, server: Server?, owner: DiagnosticOwner): String
@@ -82,6 +92,10 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
     override val appTrafficSnapshots = snapshotFlow { currentAppTraffic() }
     @Volatile private var speedSession: ProbeSession? = null
     private var reportOwner by androidx.compose.runtime.mutableStateOf<DiagnosticOwner?>(null)
+    // Keep generation invalidation even if observable Compose fields do not change.
+    override val reports = ConnectionEvidence.observe {
+        snapshotFlow { visibleDiagnosticReport(AppState.diag, reportOwner, Demo.active, ::session) }
+    }
     override fun current(): DiagnosticUiState {
         val current = session()
         val result = SpeedTest.last.takeIf { speedSession?.let { DiagnosticRequestPolicy.sameSession(it, current) } == true }
