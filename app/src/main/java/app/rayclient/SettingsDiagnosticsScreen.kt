@@ -4,13 +4,19 @@ package app.rayclient
 
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -29,12 +35,31 @@ internal fun MainActivity.SettingsDiagnostics() {
     var showLog by remember { mutableStateOf(false) }
     var confirmLogClear by remember { mutableStateOf(false) }
     var showChoiceBlocked by remember { mutableStateOf(false) }
+    var speedSettings by rememberSaveable { mutableStateOf(false) }
+    var logSettings by rememberSaveable { mutableStateOf(false) }
+    GroupTitle("Проверка соединения")
+    Panel {
+        Column(Modifier.padding(16.dp)) {
+            val selSv = diagnostics.selected
+            Text(selSv?.let { I18n.tr("Выбран: ${it.name}") } ?: I18n.tr("Выберите сервер на главном экране"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton({ diagnostic.diagnose(DiagnosticKind.WIZARD) },
+                Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), enabled = !diagnostics.diagnosticBusy) { Text(if (diagnostics.diagnosticBusy) I18n.tr("Проверка…") else I18n.tr("Почему не подключается")) }
+            FilledTonalButton({ diagnostic.diagnose(DiagnosticKind.SERVER) },
+                Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), enabled = selSv != null && !diagnostics.diagnosticBusy) { Text(if (diagnostics.diagnosticBusy) I18n.tr("Проверка…") else I18n.tr("Проверить выбранный сервер")) }
+            FilledTonalButton({ directCheck = DiagnosticKind.PORTS },
+                Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), enabled = !diagnostics.diagnosticBusy) { Text(I18n.tr("Проверка портов и IP")) }
+            TextButton({ directCheck = DiagnosticKind.ALL_PORTS },
+                enabled = !diagnostics.diagnosticBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Полное сканирование портов (до минуты)")) }
+            if (diagnostics.diagnosticBusy) TextButton(diagnostic::dismissReport, enabled = !diagnosticCancelling, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(I18n.tr(if (diagnosticCancelling) "Останавливаю замер…" else "Отмена"))
+            }
+        }
+    }
     GroupTitle("Тест скорости", "Скачивает тестовый файл через VPN и показывает скорость загрузки в Мбит/с. Запускается только по кнопке, качает не больше 20 МБ и не дольше 8 секунд: на мобильной сети это тратит трафик. Работает только при подключении. Файл по умолчанию на стороннем сервере (speedtest.tele2.net), его доступность я не проверял; если не отвечает, укажите свой адрес файла по http. Скорость зависит от сервера, сети и времени суток, одно измерение это ориентир.")
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(ui.speedUrl, { model.setSpeedUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
             val can = diagnostics.session.ready && !speedBusy
-            FilledTonalButton({ diagnostic.measureSpeed(ui.speedUrl) }, enabled = can, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (speedBusy) I18n.tr("Измеряю…") else I18n.tr("Измерить скорость через VPN")) }
+            FilledTonalButton({ diagnostic.measureSpeed(ui.speedUrl) }, enabled = can, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (speedBusy) I18n.tr("Измеряю…") else I18n.tr("Измерить скорость через VPN")) }
             if (speedBusy) TextButton(diagnostic::cancelSpeed, enabled = !speedCancelling, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(I18n.tr(if (speedCancelling) "Останавливаю замер…" else "Отмена"))
             }
@@ -45,11 +70,20 @@ internal fun MainActivity.SettingsDiagnostics() {
                     Text(I18n.tr("Получено ${size(r.bytes)} за ${"%.1f".format(r.ms / 1000.0)} с. Ответ сервера через ${r.ttfbMs} мс."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else Text(r.note.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = Pal.Amber)
             }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        DiagnosticSettingsDisclosure("Настройки теста скорости", speedSettings, { speedSettings = !speedSettings })
+        if (speedSettings) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(ui.speedUrl, { model.setSpeedUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла для теста (http)")) })
+        }
+    }
+    GroupTitle("Сравнение серверов")
+    Panel {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var askAll by remember { mutableStateOf(false) }
             val cands = diagnostics.candidates
             var confirmedCandidates by remember { mutableStateOf<List<Server>>(emptyList()) }
-            FilledTonalButton({ confirmedCandidates = cands.toList(); askAll = true }, enabled = !diagnostics.speedAllBusy && cands.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text(if (diagnostics.speedAllBusy) I18n.tr("Проверяю серверы…") else I18n.tr("Скорость всех серверов")) }
+            FilledTonalButton({ confirmedCandidates = cands.toList(); askAll = true }, enabled = !diagnostics.speedAllBusy && cands.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (diagnostics.speedAllBusy) I18n.tr("Проверяю серверы…") else I18n.tr("Скорость всех серверов")) }
             Text(I18n.tr("Серверы проверяются по очереди без подключения к VPN: до ${cands.size} (избранные и лучшие по рейтингу), каждому не больше ${SpeedTest.ALL_MAX_BYTES / 1024 / 1024} МБ."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ProbeTaskNotice(probeTasks, setOf(ProbeKind.SPEED), diagnostic::cancelProbe)
             val ranked = SpeedTest.rank(diagnostics.speedResults)
@@ -84,31 +118,18 @@ internal fun MainActivity.SettingsDiagnostics() {
     GroupTitle("Журнал Xray", "Уровень записи в журнал ядра. error: только ошибки. warning: ошибки и предупреждения (по умолчанию). info: ещё и сведения о соединениях. debug: подробно, для поиска причины сбоя. На info и debug в журнал попадают адреса и домены, к которым вы обращаетесь; журнал лежит только в закрытой папке приложения и очищается при следующем подключении. Верните warning, когда разберётесь.")
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Segmented(listOf("error", "warning", "info", "debug"), XrayLog.LEVELS.indexOf(ui.xrayLog).coerceAtLeast(1)) { model.setXrayLog(XrayLog.LEVELS[it]) }
             TextButton({ confirmLogClear = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить журнал Xray")) }
             if (ui.xrayLog == "info" || ui.xrayLog == "debug")
                 Text(I18n.tr("В журнале будут адреса и домены ваших соединений. Включайте на время поиска сбоя. Журнал можно посмотреть ниже в «Диагностике»."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-            Text(I18n.tr("Если VPN включён, туннель перезапустится."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    GroupTitle("Диагностика")
-    Panel {
-        Column(Modifier.padding(16.dp)) {
-            val selSv = diagnostics.selected
-            Text(selSv?.let { I18n.tr("Выбран: ${it.name}") } ?: I18n.tr("Выберите сервер на главном экране"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton({ diagnostic.diagnose(DiagnosticKind.WIZARD) },
-                Modifier.padding(top = 8.dp).heightIn(min = 48.dp), enabled = !diagnostics.diagnosticBusy) { Text(if (diagnostics.diagnosticBusy) I18n.tr("Проверка…") else I18n.tr("Почему не подключается")) }
-            FilledTonalButton({ diagnostic.diagnose(DiagnosticKind.SERVER) },
-                Modifier.padding(top = 8.dp).heightIn(min = 48.dp), enabled = selSv != null && !diagnostics.diagnosticBusy) { Text(if (diagnostics.diagnosticBusy) I18n.tr("Проверка…") else I18n.tr("Проверить выбранный сервер")) }
-            FilledTonalButton({ directCheck = DiagnosticKind.PORTS },
-                Modifier.padding(top = 8.dp).heightIn(min = 48.dp), enabled = !diagnostics.diagnosticBusy) { Text(I18n.tr("Проверка портов и IP")) }
-            TextButton({ directCheck = DiagnosticKind.ALL_PORTS },
-                enabled = !diagnostics.diagnosticBusy, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Полное сканирование портов (до минуты)")) }
-            if (diagnostics.diagnosticBusy) TextButton(diagnostic::dismissReport, enabled = !diagnosticCancelling, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(I18n.tr(if (diagnosticCancelling) "Останавливаю замер…" else "Отмена"))
-            }
             TextButton({ showLog = !showLog }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(if (showLog) I18n.tr("Скрыть лог Xray") else I18n.tr("Показать лог Xray")) }
             if (showLog) Text(diagnostics.logTail.ifBlank { I18n.tr("Пока пусто") }, style = MaterialTheme.typography.bodySmall)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        DiagnosticSettingsDisclosure("Уровень журнала", logSettings, { logSettings = !logSettings },
+            subtitle = ui.xrayLog)
+        if (logSettings) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Segmented(listOf("error", "warning", "info", "debug"), XrayLog.LEVELS.indexOf(ui.xrayLog).coerceAtLeast(1)) { model.setXrayLog(XrayLog.LEVELS[it]) }
+            Text(I18n.tr("Если VPN включён, туннель перезапустится."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (confirmLogClear) RayConfirmDialog(
@@ -125,4 +146,22 @@ internal fun MainActivity.SettingsDiagnostics() {
         )
     }
     if (showChoiceBlocked) ServerChoiceBlockedDialog { showChoiceBlocked = false }
+}
+
+@Composable
+private fun DiagnosticSettingsDisclosure(title: String, expanded: Boolean, onClick: () -> Unit,
+                                         subtitle: String? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
+        .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(I18n.tr(title), style = MaterialTheme.typography.titleSmall)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(RayIcons.Chevron, null, Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

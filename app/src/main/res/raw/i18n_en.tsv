@@ -1625,3 +1625,6 @@ S	Подробнее о конфиденциальности	Privacy details
 S	Стабильность соединения	Connection stability
 S	Дополнительные параметры соединения	Advanced connection settings
 S	Включено: {0}/3	Enabled: {0}/3
+S	Проверка соединения	Connection check
+S	Настройки теста скорости	Speed test settings
+S	Уровень журнала	Log level

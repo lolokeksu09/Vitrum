@@ -322,7 +322,8 @@ assert_game_label traffic-200 "Аналитика трафика"
 adb shell settings put system font_scale 1.0
 adb shell settings put system font_scale 2.0
 capture settings-diagnostics-200 settings:diagnostics dark en
-assert_label settings-diagnostics-200 "Speed test"
+assert_label settings-diagnostics-200 "Connection check"
+assert_game_label settings-diagnostics-200-speed "Speed test"
 adb shell settings put system font_scale 1.0
 capture settings-search settings dark en --es vitrum_settings_query backup
 assert_label settings-search "Search results"
@@ -677,6 +678,25 @@ capture about-200 settings:about light ru
 assert_game_label about-200-source "Исходный код"
 assert_game_label about-200-licenses "Лицензии и благодарности"
 adb shell settings put system font_scale 1.0
+# Diagnostics disclosure navigation only: no diagnostic request, log mutation or measurement.
+capture diagnostics-compact settings:diagnostics dark en
+assert_label diagnostics-compact "Why it does not connect"
+assert_game_label diagnostics-speed-settings "Speed test settings"
+python3 tools/showcase-ui-assert.py emulator-showcase/diagnostics-speed-settings.xml absent "Test file address (http)" | tee -a emulator-showcase/navigation.txt
+tap_label diagnostics-speed-settings "Speed test settings"
+assert_game_label diagnostics-speed-expanded "Test file address (http)"
+adb exec-out screencap -p > emulator-showcase/captures/diagnostics-speed-expanded-android13-demo.png
+capture diagnostics-log-entry settings:diagnostics light en
+assert_game_label diagnostics-log-level "Log level"
+tap_label diagnostics-log-level "Log level"
+assert_game_label diagnostics-log-options "debug"
+adb exec-out screencap -p > emulator-showcase/captures/diagnostics-log-expanded-android13-demo.png
+capture diagnostics-clear-entry settings:diagnostics light en
+assert_game_label diagnostics-clear-entry "Clear the Xray log"
+tap_label diagnostics-clear-entry "Clear the Xray log"
+assert_label diagnostics-clear-confirm "Cancel"
+tap_label diagnostics-clear-confirm "Cancel"
+assert_game_label diagnostics-clear-return "Clear the Xray log"
 # Protection: presentation-only navigation. Do not change kill switch, app lock or screen privacy.
 capture protection-compact settings:protect dark en
 assert_label protection-compact "Kill switch"
@@ -733,7 +753,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "protection-compact", "protection-privacy-open", "protection-stability-open", "protection-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "diagnostics-compact", "diagnostics-speed-expanded", "diagnostics-log-expanded", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "protection-compact", "protection-privacy-open", "protection-stability-open", "protection-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
