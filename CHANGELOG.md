@@ -1,5 +1,10 @@
 # Vitrum Changelog
 
+## Unreleased — V41 catalog performance candidate
+
+- Reuse catalog metadata across search/filter and unrelated updates while preserving fresh history, current measurements, selection and cancellation.
+- Add deterministic work-count and invalidation regressions. Device performance measurement pending.
+
 ## Vitrum 2.2.2 (304) — settings redesign candidate (not published)
 
 [Scope and release gates](docs/releases/v2.2.2.md)
