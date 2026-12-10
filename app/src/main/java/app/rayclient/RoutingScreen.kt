@@ -471,30 +471,30 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 TextButton({ routeCandidate = null; routeResult = null }, Modifier.heightIn(min = 48.dp)) {
                     Text(I18n.tr("Изменить приложение"))
                 }
-                    OutlinedTextField(routeTarget, { routeTarget = it; routeResult = null },
-                        Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(I18n.tr("Домен или IP-адрес")) },
-                        placeholder = { Text(I18n.tr("example.org или 203.0.113.5")) })
-                    OutlinedTextField(routePort, { routePort = it.filter(Char::isDigit).take(5); routeResult = null },
-                        Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(I18n.tr("Порт (необязательно)")) })
-                    Segmented(listOf("TCP", "UDP"), if (routeProtocol == "tcp") 0 else 1) {
-                        routeProtocol = if (it == 0) "tcp" else "udp"
-                        routeResult = null
-                    }
-                    val validPort = routePort.isBlank() || routePort.toIntOrNull()?.let { it in 1..65535 } == true
-                    if (!validPort) Text(I18n.tr("Порт вне диапазона 1–65535."), color = Pal.Red, style = MaterialTheme.typography.bodySmall)
-                    FilledTonalButton({
-                        routeResult = model.explain(pkg, routeTarget, routePort.toIntOrNull(), routeProtocol)
-                    }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = routeTarget.isNotBlank() && validPort) {
-                        Text(I18n.tr("Проверить маршрут"))
-                    }
-                    routeResult?.let { result -> RouteExplanationFlow(result) }
-                    Text(I18n.tr("DNS IPv4: UNKNOWN · DNS IPv6: UNKNOWN · реальный трафик: UNKNOWN"),
-                        style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-                    Text(I18n.tr("Геобазы, DNS-разрешение, sniffing, правила на сервере и фактическая сеть не проверены. Результат только по текущим сохранённым настройкам; при активном VPN изменения могут ещё не примениться."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(routeTarget, { routeTarget = it; routeResult = null },
+                    Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(I18n.tr("Домен или IP-адрес")) },
+                    placeholder = { Text(I18n.tr("example.org или 203.0.113.5")) })
+                OutlinedTextField(routePort, { routePort = it.filter(Char::isDigit).take(5); routeResult = null },
+                    Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(I18n.tr("Порт (необязательно)")) })
+                Segmented(listOf("TCP", "UDP"), if (routeProtocol == "tcp") 0 else 1) {
+                    routeProtocol = if (it == 0) "tcp" else "udp"
+                    routeResult = null
+                }
+                val validPort = routePort.isBlank() || routePort.toIntOrNull()?.let { it in 1..65535 } == true
+                if (!validPort) Text(I18n.tr("Порт вне диапазона 1–65535."), color = Pal.Red, style = MaterialTheme.typography.bodySmall)
+                FilledTonalButton({
+                    routeResult = model.explain(pkg, routeTarget, routePort.toIntOrNull(), routeProtocol)
+                }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = routeTarget.isNotBlank() && validPort) {
+                    Text(I18n.tr("Проверить маршрут"))
+                }
+                routeResult?.let { result -> RouteExplanationFlow(result) }
+                Text(I18n.tr("DNS IPv4: UNKNOWN · DNS IPv6: UNKNOWN · реальный трафик: UNKNOWN"),
+                    style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                Text(I18n.tr("Геобазы, DNS-разрешение, sniffing, правила на сервере и фактическая сеть не проверены. Результат только по текущим сохранённым настройкам; при активном VPN изменения могут ещё не примениться."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             }
         }

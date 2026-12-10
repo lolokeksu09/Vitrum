@@ -48,7 +48,7 @@ internal class RoutingAppIconCache(private val pm: PackageManager) {
         val key = "$pkg@$px"
         cache.get(key)?.let { return@withContext it }
         try {
-            val drawable = pm.getApplicationIcon(pkg)
+            val drawable = pm.getApplicationIcon(pkg).mutate()
             val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, px, px)
             drawable.draw(Canvas(bitmap))

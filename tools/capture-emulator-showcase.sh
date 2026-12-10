@@ -397,12 +397,13 @@ sleep 2
 assert_label routing-app-picker "Show selected"
 assert_label routing-app-picker "Package names"
 tap_label routing-app-picker "Show selected"
-assert_label routing-app-selected-empty "No apps found"
-tap_label routing-app-selected-empty "Show selected"
+assert_label routing-app-selected-filter "Show selected"
+tap_label routing-app-selected-filter "Show selected"
 tap_label routing-app-picker "Search"
 adb shell input text app.rayclient
 adb shell input keyevent 4
 sleep 2
+assert_label routing-app-search "Vitrum"
 assert_label routing-app-search "app.rayclient"
 adb exec-out screencap -p > emulator-showcase/captures/routing-app-picker-android13-demo.png
 tap_label routing-app-search "Cancel"
@@ -414,9 +415,10 @@ tap_label routing-app-preview-list "Find an app"
 adb shell input text app.rayclient
 adb shell input keyevent 4
 sleep 2
+assert_label routing-app-preview-search "Vitrum"
 assert_label routing-app-preview-search "app.rayclient"
 adb exec-out screencap -p > emulator-showcase/captures/routing-app-preview-android13-demo.png
-tap_label routing-app-preview-search "app.rayclient"
+tap_label routing-app-preview-search "Vitrum"
 assert_label routing-app-preview-form "Change app"
 tap_label routing-app-preview-form "Change app"
 assert_label routing-app-preview-return "Find an app"
