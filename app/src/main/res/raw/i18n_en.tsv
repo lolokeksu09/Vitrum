@@ -1629,3 +1629,9 @@ S	Проверка соединения	Connection check
 S	Настройки теста скорости	Speed test settings
 S	Уровень журнала	Log level
 S	В журнале будут адреса и домены ваших соединений. Включайте подробную запись только на время поиска сбоя.	The log will contain addresses and domains of your connections. Enable detailed logging only while troubleshooting.
+S	При проверке GitHub получает ваш IP и версию приложения.	GitHub receives your IP address and app version during the check.
+S	Проверка отправит запрос на указанный сервер.	Checking sends a request to the specified server.
+S	Не задан	Not configured
+S	Настроен	Configured
+S	Формат файла обновлений	Update file format
+S	Ограничение памяти	Memory limit

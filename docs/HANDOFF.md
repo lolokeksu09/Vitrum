@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Service candidate: compact update source, privacy notice, manual/automatic update controls and memory summary, with technical details on demand. Stacked on Diagnostics #314. Actual CI and visual acceptance pending.
+
 Diagnostics candidate: connection checks first, separate speed comparison and journal sections, editable technical settings on demand. Existing consent, cancellation and result behavior preserved. Stacked on Protection #313; actual CI and visual acceptance pending.
 
 Protection candidate: grouped primary protection, checks/log and privacy controls; on-demand stability settings and preserved limitation/consent notices. Stacked on #312. Actual CI and visual acceptance pending.
