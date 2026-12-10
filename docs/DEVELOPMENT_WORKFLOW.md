@@ -2,6 +2,10 @@
 
 This is the single development workflow for Vitrum Main. AGENTS.md owns invariants; TESTING.md owns test selection; RELEASING.md owns publication. Existing Ventry quality gates still apply. The maintainer's approved scope is authoritative.
 
+## Shared Ventry Engineering Protocol
+
+Use the pinned [VEP delivery contract](https://github.com/lolokeksu09/ventry-engineering-architecture/blob/47bf3a1ecffc551b81b7a1c95ee11726cb6892cf/docs/AGENT-WORKFLOW.md#ventry-engineering-protocol-vep) and [completion criteria](https://github.com/lolokeksu09/ventry-engineering-architecture/blob/47bf3a1ecffc551b81b7a1c95ee11726cb6892cf/docs/QUALITY-GATES.md#vep-patch-completion-and-self-correction). This document remains the sole Vitrum-specific development workflow. Apply one lifecycle/phase owner and focused specialists; reuse the current approved work package and evidence. The existing XML, visual, signed-artifact and physical-device gates remain binding. Record actual skills used and observed corrections in the same feature PR; a central reference is not proof of automatic skill activation. No separate catalog, duplicate CI, version change or release is implied.
+
 ## One complete capability, one review
 
 A feature is a complete user journey, not a component or line-count target. Agree on the intended result, entry point, behavior, success, empty/loading/error/cancel paths, compatibility boundaries and observable acceptance before editing. For ports, inventory the reference behavior, map each supported action to the Android destination, identify gaps and license restrictions, and distinguish implemented, deliberately excluded and unverified behavior. Do not copy incompatible or unlicensed code. A partial port is not a completed feature.
