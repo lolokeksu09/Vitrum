@@ -19,8 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun MainActivity.SettingsProtection() {
-    val act = this
+internal fun MainActivity.SettingsProtection(onOpenData: () -> Unit) {
     val model = settingsViewModel
     val ui by model.state.collectAsStateWithLifecycle()
         Panel(Modifier.padding(top = 8.dp)) {
@@ -51,7 +50,7 @@ internal fun MainActivity.SettingsProtection() {
             Divider()
             SwitchRow("Автопереключение серверов", "Если сервер перестал отвечать, приложение само перейдёт на другой: сначала избранные, потом с лучшим пингом.", ui.autoSwitch) { model.setAutoSwitch(it) }
             Divider()
-            SwitchRow("Проверять защиту после подключения", "Через несколько секунд после подключения приложение запускает проверку сети из «Щита»: смотрит открытые порты и сверяет IP с VPN и без него (запрос к api.ipify.org). Работает, пока приложение открыто. Если найдена проблема, покажет сообщение.", ui.shieldAuto) { model.setShieldAuto(it) }
+            SwitchRow("Проверять защиту после подключения", "Через несколько секунд после подключения приложение проверяет типичные локальные порты и IP через VPN. Прямой IP запрашивается только с отдельного согласия. Работает, пока приложение открыто. При проблеме покажет сообщение.", ui.shieldAuto) { model.setShieldAuto(it) }
             Divider()
             SwitchRow("Блокировка приложения", "При входе в приложение, если вы вышли из него больше чем на ${AppLock.GRACE_SEC} секунд, нужно подтвердить личность: отпечаток, PIN или рисунок телефона. Защищает ссылки, серверы и настройки от того, кто взял разблокированный телефон. VPN при этом работает как обычно. Пока включено, снимки экрана запрещены.", ui.appLock) { on ->
                 model.setAppLock(on)
@@ -66,21 +65,10 @@ internal fun MainActivity.SettingsProtection() {
                 Text(I18n.tr("Выберите там ${BRAND} и включите «Блокировать соединения без VPN»: защита сработает, даже если приложение закроют."), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        BackupPanel()
-        var wipe by remember { mutableStateOf(false) }
         Panel(Modifier.padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(I18n.tr("Стереть все данные"), style = MaterialTheme.typography.titleMedium)
-                Text(I18n.tr("Удаляет серверы, подписки, правила, историю, настройки и ключ шифрования. VPN отключится, приложение закроется и при следующем запуске будет как после установки. Отменить нельзя."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                FilledTonalButton({ wipe = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Стереть всё")) }
+                Text(I18n.tr("Данные и резервные копии"), style = MaterialTheme.typography.titleMedium)
+                FilledTonalButton(onOpenData, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Открыть")) }
             }
         }
-        if (wipe) RayConfirmDialog(
-            title = I18n.tr("Стереть все данные?"),
-            message = I18n.tr("Серверы, подписки, правила, история и настройки будут удалены без возможности восстановления. VPN отключится, приложение закроется."),
-            confirmLabel = I18n.tr("Стереть"),
-            destructive = true,
-            onConfirm = { wipe = false; if (!DataWipe.run(act)) AppState.message = I18n.tr("Не удалось стереть данные") },
-            onDismiss = { wipe = false }
-        )
 }

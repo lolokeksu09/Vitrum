@@ -284,6 +284,10 @@ adb shell settings put system font_scale 1.0
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
+assert_game_label settings-service-custom "Custom update source"
+tap_label settings-service-custom-entry "Custom update source"
+assert_game_label settings-service-custom-expanded "update.json address (optional)"
+adb exec-out screencap -p > emulator-showcase/captures/settings-custom-android13-demo.png
 python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "Root features" | tee -a emulator-showcase/navigation.txt
 capture settings-traffic settings:traffic light en --es vitrum_traffic sample
 assert_label settings-traffic "Traffic statistics"
@@ -316,6 +320,26 @@ adb shell settings put system font_scale 2.0
 capture settings-diagnostics-200 settings:diagnostics dark en
 assert_label settings-diagnostics-200 "Speed test"
 adb shell settings put system font_scale 1.0
+capture settings-search settings dark en --es vitrum_settings_query backup
+assert_label settings-search "Search results"
+assert_label settings-search "Data and backups"
+tap_label settings-search-entry "Data and backups"
+assert_label settings-data "Save backup"
+assert_game_label settings-data-erase "Erase everything"
+tap_label settings-data-erase-entry "Erase everything"
+assert_label settings-data-confirm "Erase all data?"
+adb shell input keyevent 4
+sleep 2
+assert_game_label settings-data-cancel "Erase everything"
+adb shell input keyevent 4
+sleep 2
+assert_label settings-search-return "Search results"
+tap_label settings-search-clear "Clear search"
+assert_label settings-search-cleared "Connection and network"
+capture settings-search-empty settings light en --es vitrum_settings_query unmatched-fixture
+assert_label settings-search-empty "No results found"
+tap_label settings-search-reset "Reset search"
+assert_label settings-search-reset-result "Connection and network"
 capture navigation-home home dark en
 tap_label nav-home Servers
 assert_label nav-servers "Search by name"
@@ -338,7 +362,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

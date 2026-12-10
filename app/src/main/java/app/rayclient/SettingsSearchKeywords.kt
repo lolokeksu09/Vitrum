@@ -9,6 +9,7 @@ internal object SettingsSearchKeywords {
         "auto" to "schedule timer trusted wifi ssid roaming mobile network automatic server selection scenarios расписание таймер доверенный wifi доверенные сети мобильная сеть роуминг автоматический выбор сервера сценарии",
         "network" to "dns doh fake dns tcp udp tls fingerprint fragmentation mtu ping latency traffic speed xray log поддельный dns шифрованный dns фрагментация длина куска пауза mtu пинг задержка трафик скорость журнал",
         "look" to "theme dark light system language english russian vibration haptics notification speed тема тёмная темная светлая системная язык русский английский вибрация тактильный отклик уведомления скорость",
+        "data" to "backup restore export import encrypted copy password erase wipe reset резервная копия резервные копии бэкап восстановление экспорт импорт шифрование пароль удаление стереть сброс данных",
         "service" to "updates update url xray memory обновления адрес память ядро",
         "traffic" to "traffic usage apps limit mobile wifi трафик приложения лимит мобильная сеть",
         "diagnostics" to "diagnostics report logs speed test server ping ports диагностика отчёт отчет логи журнал проверка скорости порты",

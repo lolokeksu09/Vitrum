@@ -1547,3 +1547,13 @@ S	Полная серия	Complete series
 S	Нет ответов	No responses
 S	Показать непроверенные пункты	Show unchecked items
 S	Использовано	Used
+S	Персонализация и данные	Personalization and data
+S	Обслуживание и диагностика	Maintenance and diagnostics
+S	Данные и резервные копии	Data and backups
+S	Язык, тема, вибрация и уведомления	Language, theme, vibration and notifications
+S	Зашифрованная копия, восстановление и сброс	Encrypted backup, restore and reset
+S	Результаты поиска	Search results
+S	Найдено разделов: {0}	Sections found: {0}
+S	Свой источник обновлений	Custom update source
+S	Через несколько секунд после подключения приложение проверяет типичные локальные порты и IP через VPN. Прямой IP запрашивается только с отдельного согласия. Работает, пока приложение открыто. При проблеме покажет сообщение.	A few seconds after connecting, the app checks common local ports and the IP through the VPN. A direct IP request requires separate consent. Works while the app is open. Shows a message if a problem is found.
+S	Открыть	Open

@@ -14,6 +14,7 @@ object Demo {
     /** Начальная вкладка и раздел настроек для этого запуска. */
     var tab = 0
     var settingsPage: String? = null
+    var settingsQuery: String = ""
     var servers = false   // открыть шторку серверов
 
     /** UI fixtures may mutate in-memory state, but must never persist it to a real user profile. */
@@ -71,6 +72,7 @@ object Demo {
         }
         servers = screen == "servers-sheet"
         settingsPage = screen.substringAfter("settings:", "").ifEmpty { null }
+        settingsQuery = intent.getStringExtra("vitrum_settings_query").orEmpty()
         AppState.gameBusy = false
         AppState.gameMode = false
         AppState.gameLive = null
