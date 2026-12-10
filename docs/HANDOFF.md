@@ -1,26 +1,16 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-09.  
+Last synchronized: 2026-12-10.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.1.16](releases/v2.1.16.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.0](releases/v2.2.0.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
 
-V39 navigation candidate: RootViewModel owns typed settings and root navigation, with stable routes, explicit back priority and non-sensitive Bundle restoration. Existing platform permission/modal boundaries retained. See TESTING.md; exact-head CI and lifecycle acceptance pending.
+[V40 / 2.2.1 / versionCode 303](releases/v2.2.1.md) integrates V33–V39 and engineering PR #296 in one reviewable tree, plus observed visual corrections. Combined CI, visual acceptance and signed testing release pending. See TESTING.md.
 
-V38 settings candidate: typed destination catalog, language-independent bilingual ranked search, dedicated backup/data page, advanced update disclosure. Existing settings and mutation/consent semantics retained. See TESTING.md. Exact-head CI and visual acceptance pending.
+V39 head `2a1dc9e8a5289c211f132045a78208a1632ab42d`: PRs #296–#302 have 20 successful latest workflow results. Showcase synthetic merge `f108c9670873a534719a0981239466f873005abf` matches tree `4917ce9043f3cbc456a325bb71a8bead6ff02341`. Verified archive 16388728345 (`9d5b80b794e145b9c395f37049fcbc747ade513e09006cd0702aa7d8d7beed5a`): 158 JUnit XML reports, 830 tests, 825 passed, 5 skipped, 0 failures/errors. Verified showcase 16389984884 (`74e6813716b1b5e564f8c76d7d1509a3906489c02bcef26947967af6e19e2193`): 65 PNGs, 95 navigation PASS assertions, no nonempty crash logs, actual landscape 2280x1080 and portrait 1080x2280. Six contact sheets reviewed. Verified startup archive 16391284898 (`3a8e1c11bd5ada86cce84daca2b5b2c799ceb22221671d5e60a1d5adccbd6761`): debug and emulator release launch/relaunch PASS; not author-signed ARM64 acceptance. V38 packageRelease failed once without inner cause and passed one retry. These are predecessor results, not evidence for the changed integrated V40 tree.
 
-V37 Privacy Shield and traffic dashboard candidate: compact evidence distribution, recommendation priority, period-first traffic analytics, explicit missing states and separate limit. See TESTING.md. No network, accounting, storage or release changes; exact-head CI and visual review pending.
-
-V36 Smart Gaming candidate follows V35: complete test/results/advanced settings hierarchy, explicit HTTP measurement semantics and missing-data handling, preserved recommendation and selection guards. See TESTING.md. Exact-head tests and screenshot review pending; no VPN, storage, signature or version changes.
-
-V35 catalog/atlas candidate follows V33–V34 Home. Compact catalog and fullscreen offline country map use Natural Earth land shapes, with original country-label and selection semantics preserved. Tests authored, exact-head CI and screenshot acceptance pending; no VPN, storage, signing or version change. See TESTING.md.
-
-V33–V34 Home dashboard candidate: one complete UI slice with shared geometry, compact orbital control and consistent action labels, selected server, traffic, tools and detailed evidence hierarchy. Source implementation and tests authored; exact-head CI and visual/physical acceptance pending. See TESTING.md. No version, signing, storage or VPN semantics change.
-
-[V32 / 2.2.0 / versionCode 302](releases/v2.2.0.md) is prepared on PR #295, not yet published. V31 exact tested tree `61604ef7e86aaf12fd0a77ed868bef0321860a01` passed three CI workflows; verified JVM XML archive 16331959459: 808 tests, 803 passed, five skipped, no failures or errors; SHA-256 `2ef145ed2b6c1657fa0807f4ebfb77c27c08eb88636df2d9595ec554d5ad4c96`. Verified showcase archive 16334595361 SHA-256 `2708f4c6eb2f9c575299909b6478bbb2932680e2aa1101f6c04086f3f75098d7`: 27 screenshots, navigation assertions passed. Visual review found the Shield ring label crossing its stroke at 200% font scale; V32 places large-text totals outside the ring. New exact-head CI and screenshot review required. No physical acceptance or new APK yet.
-
-[2.1.16 / versionCode 301](releases/v2.1.16.md) was published 2026-12-09 from `2ba82537a5f0665207b82adb4f04e0a148b6b4bb`, release workflow 48257787816 passed. Official APK SHA-256 `523f4d0e42578bf4abfb9f79dbc59493392f00ecd6f4d94a8b2a6d5c4952928a`; author certificate verification reported by release build. V23–V32 form the next unpublished candidate; physical acceptance remains open.
+[2.2.0 / versionCode 302](releases/v2.2.0.md) published as signed testing pre-release 2026-12-09 from `41d2019c25f8982830ed90f3e30ec40a84c80a40`. Official APK SHA-256 `ff0882bf8974923164ef27f5c69478f7de27f7136c0a4049b94e96997b933040`. Physical acceptance pending.
 
 V1–V6 are integrated in main through `6bf72e394c0ad56d07c202e2cf4261a1b3ec38b9`. The V6 source tree matches tested PR #268 head `662b68260a6aa120135f5a50a995ef1d4a9fe916`. [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035453) and [Android 13 startup smoke](https://github.com/lolokeksu09/Vitrum/actions/runs/47892035464) passed. Downloaded JVM XML archive 16092655896 SHA-256 `9599b320a6184f24ea450d8b6a11ff738ca3127f9a68eabb8b7ef49e58873b38` verified: 723 tests, 718 passed, five skipped, no failures or errors. Six TrafficPresentationTest cases passed. The release preparation revision requires its own CI and signed build.
 

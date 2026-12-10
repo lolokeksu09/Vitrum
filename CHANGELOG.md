@@ -1,6 +1,21 @@
 # Vitrum Changelog
 
-## Vitrum 2.2.0 — visual modernization candidate (not published)
+## Vitrum 2.2.1 — integrated UI and navigation candidate (not published)
+
+[Release scope and gates](docs/releases/v2.2.1.md)
+
+- Compact Home with policy-derived actions, traffic and tools.
+- Fullscreen offline Natural Earth atlas and server quality states; country labels are not real VPN exits.
+- Smart Gaming results-first HTTP diagnostics, explicit unknown metrics, comparison and target editor.
+- Privacy Shield evidence hierarchy and traffic periods with missing/zero distinction.
+- Grouped settings, bilingual search and separate backup/data page.
+- Retained root navigation, nested back, safe destination restoration and startup deduplication.
+- Evidence-driven feature delivery, JUnit XML gate and visual workflow on source changes.
+- Visual corrections: failed latency stays error-colored even on selected server; pending/unknown are neutral; atlas uses existing edge-to-edge dialog setup.
+
+Predecessor V39 CI and artifacts verified; exact integrated-tree checks and signing remain pending.
+
+## Vitrum 2.2.0 — signed testing pre-release (2026-12-09)
 
 [Release scope and gates](docs/releases/v2.2.0.md)
 
@@ -12,7 +27,7 @@
 - Interactive daily traffic analytics with 7-day, 30-day and month-to-date periods.
 - Finite press and selection animations and navigation feedback.
 
-V31 passed combined CI (808 JVM tests, 803 passed, 5 skipped) and produced 27 synthetic Android 13 screenshots. The V32 version and accessibility correction require new CI and screenshot review. Signing and physical acceptance pending.
+Published as testing pre-release from `41d2019c25f8982830ed90f3e30ec40a84c80a40` in workflow 48407959758. [Official release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.0), APK SHA-256 `ff0882bf8974923164ef27f5c69478f7de27f7136c0a4049b94e96997b933040`. Physical acceptance pending.
 
 ## Vitrum 2.1.16 — signed testing pre-release (2026-12-09)
 
