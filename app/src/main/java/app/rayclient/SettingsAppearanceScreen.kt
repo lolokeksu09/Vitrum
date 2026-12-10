@@ -28,17 +28,3 @@ internal fun MainActivity.SettingsAppearance() {
             SwitchRow("Показывать скорость в уведомлении", "В уведомлении VPN каждую секунду обновляются скорости загрузки и отдачи. Уведомление обновляется чаще, расход заряда чуть выше.", ui.notifSpeed) { model.setNotifSpeed(it) }
         }
 }
-
-
-@Composable
-internal fun MainActivity.SettingsHelp() {
-    Panel(Modifier.padding(top = 8.dp)) {
-        GLOSSARY.forEachIndexed { i, (term, text) ->
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(I18n.tr(term), style = MaterialTheme.typography.titleSmall)
-                Text(I18n.tr(text), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (i < GLOSSARY.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-        }
-    }
-}

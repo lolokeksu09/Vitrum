@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Help page candidate: compact categorized glossary, bilingual search, on-demand explanations; all 16 original definitions retained. Stacked on About #305. See TESTING.md. CI and visual acceptance pending.
+
 About page compact redesign: identity, support and source at top; full licenses/credits, service disclosures and signer evidence on demand. No version or network changes. See TESTING.md. CI and real screenshots pending.
 
 [V40 / 2.2.1 / versionCode 303](releases/v2.2.1.md) integrates V33–V39 and engineering PR #296 in one reviewable tree, plus observed visual corrections. Combined CI, visual acceptance and signed testing release pending. See TESTING.md.

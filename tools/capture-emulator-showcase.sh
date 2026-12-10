@@ -382,6 +382,43 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+capture settings-help settings:help dark en
+assert_label settings-help "Search help"
+assert_label settings-help "Connection"
+assert_label settings-help "Protection"
+assert_label settings-help "Routing"
+assert_label settings-help "Diagnostics"
+python3 tools/showcase-ui-assert.py emulator-showcase/settings-help.xml absent "Subscription" | tee -a emulator-showcase/navigation.txt
+tap_label help-connection-entry "Connection"
+assert_label help-connection-expanded "Subscription"
+tap_label help-subscription-entry "Subscription"
+assert_game_label help-subscription-expanded 'A link the app uses to get the list of servers from your VPN service and keep it updated. It is issued in the service'\''s bot or personal account.' assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/help-expanded-android13-demo.png
+tap_label help-subscription-collapse "Subscription"
+tap_label help-connection-collapse "Connection"
+assert_label help-collapsed "Protection"
+tap_label help-search-entry "Search help"
+adb shell input text DNS
+adb shell input keyevent 4
+sleep 2
+assert_game_label help-search-results "DNS and DoH"
+tap_label help-dns-entry "DNS and DoH"
+assert_game_label help-dns-expanded 'DNS turns a site name into an address. DoH encrypts these requests, so they cannot be spied on or tampered with along the way.' assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/help-search-android13-demo.png
+tap_label help-clear-entry "Clear search"
+assert_label help-search-cleared "Connection"
+tap_label help-empty-entry "Search help"
+adb shell input text unmatched-fixture
+adb shell input keyevent 4
+sleep 2
+assert_label help-empty "No results found"
+tap_label help-empty-reset "Reset search"
+assert_label help-reset "Connection"
+adb shell settings put system font_scale 2.0
+capture help-200 settings:help light ru
+assert_game_label help-200 "Поиск по справке"
+assert_game_label help-200-diagnostics "Диагностика"
+adb shell settings put system font_scale 1.0
 capture settings-about settings:about dark en
 assert_label settings-about "Vitrum"
 assert_label settings-about "Report a problem"
@@ -464,7 +501,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

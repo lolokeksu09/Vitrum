@@ -1571,3 +1571,6 @@ S	Конфиденциальность	Privacy
 S	Открыть GitHub?	Open GitHub?
 S	Репозиторий Vitrum откроется в браузере.	The Vitrum repository will open in your browser.
 S	api.ipify.org, icanhazip.com, ifconfig.me: проверка IP в «Щите», в том числе автоматическая после подключения, если она включена. Запрос прямого IP требует отдельного согласия.	api.ipify.org, icanhazip.com, ifconfig.me: Shield IP checks, including the optional automatic check after connecting. A direct IP request requires separate consent.
+S	Поиск по справке	Search help
+S	Терминов: {0}	Terms: {0}
+S	Найдено терминов: {0}	Terms found: {0}
