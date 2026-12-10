@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V41 second optimization: isolate app-traffic presentation from full diagnostics and defer initial full-state computation until required. Same PR #318; first component passed all 3 workflows at 82d33b2. Combined revision and device performance qualification pending.
+
 V41 catalog performance candidate: active-collector metadata reuse with exact source/ping/selection invalidation, unchanged health reads and filtering. Deterministic work-count regression and cancellation tests added. Exact CI and physical performance profiling pending; no battery or latency improvement claimed.
 
 [V2.2.2 / 304](releases/v2.2.2.md): all 13 settings PRs integrated in candidate #317 targeting main; release version prepared, final exact-head qualification pending. #305–#312 passed three workflows each; #316 startup fetch failed with HTTP 503/504 before application launch and was rerun. No gates waived. No publication or merge yet.

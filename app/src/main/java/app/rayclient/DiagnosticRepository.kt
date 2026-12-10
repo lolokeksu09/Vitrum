@@ -12,6 +12,9 @@ import kotlinx.coroutines.ensureActive
 
 internal data class ProbeSession(val serverId: String?, val since: Long, val token: Long, val path: String, val ready: Boolean,
     val link: String? = null)
+/** Independent traffic presentation; unrelated diagnostics must not be evaluated to read it. */
+internal data class DiagnosticAppTrafficState(val appTraffic: AppTraffic.Result?, val appTrafficBusy: Boolean)
+
 internal data class DiagnosticUiState(
     val report: String?, val diagnosticBusy: Boolean, val speed: SpeedResult?,
     val appTraffic: AppTraffic.Result?, val appTrafficBusy: Boolean,
@@ -48,6 +51,8 @@ internal object DiagnosticRequestPolicy {
 internal interface DiagnosticRepository {
     val snapshots: Flow<DiagnosticUiState>
     fun current(): DiagnosticUiState
+    val appTrafficSnapshots: Flow<DiagnosticAppTrafficState>
+    fun currentAppTraffic(): DiagnosticAppTrafficState
     suspend fun run(kind: DiagnosticKind, server: Server?, owner: DiagnosticOwner): String
     suspend fun speed(session: ProbeSession, url: String): SpeedResult
     suspend fun traffic(period: AppTraffic.Period): AppTraffic.Result?
@@ -73,6 +78,8 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
         transport.copy(link = AppState.servers.firstOrNull { it.id == transport.serverId }?.link)
     }
     override val snapshots = ConnectionEvidence.observe { snapshotFlow { current() } }
+    override fun currentAppTraffic() = DiagnosticAppTrafficState(AppState.appTraffic, AppState.appTrafficBusy)
+    override val appTrafficSnapshots = snapshotFlow { currentAppTraffic() }
     @Volatile private var speedSession: ProbeSession? = null
     private var reportOwner by androidx.compose.runtime.mutableStateOf<DiagnosticOwner?>(null)
     override fun current(): DiagnosticUiState {
