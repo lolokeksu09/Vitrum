@@ -1651,3 +1651,12 @@ S	В файле хранятся ключи серверов. Без парол�
 S	Сброс приложения	Reset app
 S	Удаляет серверы, подписки, правила, историю, настройки и ключ шифрования.	Deletes servers, subscriptions, rules, history, settings and the encryption key.
 S	VPN отключится, приложение закроется. Отменить сброс нельзя.	VPN will disconnect and the app will close. Reset cannot be undone.
+S	Предпросмотр темы	Theme preview
+S	Отклик при нажатиях и подключении.	Feedback on taps and connection.
+S	Скорость обновляется каждую секунду; расход заряда чуть выше.	Speed updates every second; slightly higher battery use.
+S	Как считается трафик	How traffic is counted
+S	Счётчик приложения, не оператора. История до 62 дней.	App counter, not carrier billing. History up to 62 days.
+S	Лимит не задан	No limit configured
+S	Настроить лимит	Configure limit
+S	Управление историей	History management
+S	Удаляется только локальная история трафика.	Only local traffic history is deleted.
