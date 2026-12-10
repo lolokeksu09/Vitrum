@@ -354,10 +354,22 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 4
 assert_game_label nav-data-landscape "Save backup"
+adb exec-out screencap -p > emulator-showcase/captures/nav-data-landscape-android13-demo.png
 restore_rotation
 trap - EXIT
 sleep 4
 assert_game_label nav-data-portrait "Save backup"
+adb exec-out screencap -p > emulator-showcase/captures/nav-data-portrait-android13-demo.png
+python3 - <<'PYROTATION'
+import struct
+from pathlib import Path
+for mode in ("landscape", "portrait"):
+    data = Path(f"emulator-showcase/captures/nav-data-{mode}-android13-demo.png").read_bytes()
+    assert data.startswith(b"\x89PNG\r\n\x1a\n"), mode
+    width, height = struct.unpack(">II", data[16:24])
+    assert (width > height if mode == "landscape" else height > width), (mode, width, height)
+    print(f"PASS: actual {mode} frame {width}x{height}")
+PYROTATION
 adb shell input keyevent 4
 sleep 2
 assert_label nav-search-retained "Search results"

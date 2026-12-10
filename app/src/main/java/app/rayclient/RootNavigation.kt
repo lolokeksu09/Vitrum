@@ -45,8 +45,10 @@ internal object RootTabs {
 
     fun openSettings(state: RootNavigationState, destination: SettingsDestination): RootNavigationState {
         if (state.tab != SETTINGS || state.servers) return state
-        val nested = state.settings.destination == SettingsDestination.PROTECT &&
-            destination == SettingsDestination.DATA
+        val current = state.settings.destination
+        if (current == destination) return state
+        val nested = current == SettingsDestination.PROTECT && destination == SettingsDestination.DATA
+        if (current != null && !nested) return state
         return state.copy(settings = state.settings.copy(destination = destination,
             fromProtection = nested))
     }
