@@ -71,7 +71,7 @@ internal fun MainActivity.GameDialog() {
     Dialog({ AppState.showGame = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             EdgeToEdgeDialog()
-            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
                 contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()
                     .padding(horizontal = VitrumVisualTokens.PAGE_GUTTER.dp)) {

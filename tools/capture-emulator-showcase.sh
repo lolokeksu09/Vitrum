@@ -111,28 +111,49 @@ assert_label home-unselected-destination "Search by name"
 adb shell input keyevent 4
 sleep 2
 assert_label home-unselected-return "Select server"
+# Bounded scroll on an actual accessibility scrollable node; no guessed coordinates.
+assert_game_label() {
+  local name="$1" label="$2" mode="${3:-assert}" point attempt
+  for attempt in 0 1 2 3 4; do
+    dump_ui "$name"
+    if python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" "$mode" "$label" 2>/dev/null; then
+      printf 'PASS: game label %s (scrolls=%s)\n' "$label" "$attempt" | tee -a emulator-showcase/navigation.txt
+      return 0
+    fi
+    if [[ "$attempt" == 4 ]]; then
+      echo "::error::Game label not found after bounded scrolling: $label"
+      return 1
+    fi
+    point="$(python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" swipe-up "")"
+    adb shell input swipe ${point} 350
+    sleep 1
+  done
+}
 capture game-results game-results dark en
 assert_label game-results "Test results"
 assert_label game-results "Netherlands · Amsterdam"
 assert_label game-results "No current recommendation"
+assert_game_label game-compare-before "Compare"
 tap_label game-compare-entry "Compare"
-assert_label game-compare-selected "In comparison"
+assert_game_label game-compare-selected "In comparison"
+assert_game_label game-compare-panel "Compare HTTP measurements" assert-contains
+assert_game_label game-compare-scale "Shared scale" assert-contains
 adb exec-out screencap -p > emulator-showcase/captures/game-comparison-android13-demo.png
 capture game-settings-before game dark en
 tap_label game-settings-entry "Measurement settings"
-assert_label game-settings-expanded "Save"
+assert_game_label game-settings-expanded "Save"
 adb exec-out screencap -p > emulator-showcase/captures/game-settings-expanded-android13-demo.png
 capture game-partial game-partial dark en
-assert_label game-partial "Partial series"
+assert_game_label game-partial "Partial series"
 capture game-busy game-busy light en
 assert_label game-busy "Test running…"
 capture game-empty game light en --es vitrum_state empty
 assert_label game-empty "Add a server to run a test."
 capture game-live game-live dark en --es vitrum_state connected
-assert_label game-live "HTTP through Xray"
+assert_game_label game-live "HTTP through Xray"
 adb shell settings put system font_scale 2.0
 capture game-200 game-results light ru
-assert_label game-200 "Результаты теста"
+assert_game_label game-200 "Результаты теста"
 adb shell settings put system font_scale 1.0
 capture diagnostics settings:diagnostics light en
 # Verify large-font screenshots without permanently changing the runner setting.
