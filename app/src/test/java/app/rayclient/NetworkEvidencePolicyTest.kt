@@ -119,4 +119,18 @@ class NetworkEvidencePolicyTest {
         assertFalse(changed.state.reconnectPending)
         assertFalse(NetworkEvidencePolicy.claimReconnect(NetworkEvidenceState<String>(), true).second)
     }
+
+    @Test fun timedRestartWaitsThroughKnownLossAndPendingHandover() {
+        val wifi = NetworkEvidenceState(last = "wifi")
+        assertTrue(NetworkEvidencePolicy.allowPeriodicRestart(wifi))
+        val lost = NetworkEvidencePolicy.lost(wifi, "wifi", true).state
+        assertFalse(NetworkEvidencePolicy.allowPeriodicRestart(lost))
+        val replacement = NetworkEvidencePolicy.available(lost, "lte", true, true).state
+        assertFalse(NetworkEvidencePolicy.allowPeriodicRestart(replacement))
+        val claimed = NetworkEvidencePolicy.claimReconnect(replacement, true).first
+        assertTrue(NetworkEvidencePolicy.allowPeriodicRestart(claimed))
+        val disabled = NetworkEvidencePolicy.available(lost, "lte", true, false).state
+        assertTrue(NetworkEvidencePolicy.allowPeriodicRestart(disabled))
+        assertTrue(NetworkEvidencePolicy.allowPeriodicRestart(NetworkEvidenceState<String>()))
+    }
 }

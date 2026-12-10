@@ -697,7 +697,8 @@ class RayVpnService : VpnService() {
                 }) return
                 val now = timing.now()
                 if (timing.stable(now)) restarts = 0
-                if (connected && HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
+                if (connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
+                    HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
                     // Hysteria2 по таймеру: Xray перезапускается, туннель остаётся открытым
                     wd.reset()
                 advisory.reset()
@@ -743,14 +744,29 @@ class RayVpnService : VpnService() {
             } else {
                 if (processDecision == WatchProcessDecision.FAILED) { if (clearDeadProcess(g, checkedPid)) fail(g, "xray остановился", withLog = true); return }   // only current watcher can fail its session
                 if (!beginXrayRestart(g)) return
-                restarts++
-                if (!sessions.commit(g) { state = "Переподключение ($restarts/3)…"; updateNotification(state) }) return
-                Thread.sleep(restarts * 1000L)
-                if (g != gen || pfd == null) return
-                if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return
-                if (!relaunch(g)) return
-                Thread.sleep(1500); timing.restarted()
-                if (!confirmRelaunch(g, name)) return
+                val current = { g == gen && pfd != null }
+                val recovery = CrashRestart.run(restarts, current) { attempt ->
+                    if (!sessions.commit(g) {
+                        state = "Переподключение ($attempt/3)…"
+                        updateNotification(state)
+                    }) return@run false
+                    Thread.sleep(attempt * 1000L)
+                    if (!current()) return@run false
+                    if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return@run false
+                    relaunch(g, recoverableFailure = true)
+                }
+                restarts = recovery.attempts
+                when (recovery.outcome) {
+                    CrashRestartOutcome.CANCELLED -> return
+                    CrashRestartOutcome.EXHAUSTED -> {
+                        fail(g, "xray не запустился", withLog = true)
+                        return
+                    }
+                    CrashRestartOutcome.STARTED -> {
+                        Thread.sleep(1500); timing.restarted()
+                        if (!confirmRelaunch(g, name)) return
+                    }
+                }
             }
         }
     }

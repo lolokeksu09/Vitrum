@@ -24,7 +24,7 @@ internal object WatchProcessEpoch {
         watchGeneration != currentGeneration || !tunnelOpen ||
             checkedPid <= 0 || checkedPid != currentPid -> WatchProcessDecision.IGNORE
         alive -> WatchProcessDecision.RUNNING
-        restarts >= 3 -> WatchProcessDecision.FAILED
+        restarts >= CrashRestart.MAX_ATTEMPTS -> WatchProcessDecision.FAILED
         else -> WatchProcessDecision.RETRY
     }
 }

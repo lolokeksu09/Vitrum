@@ -52,6 +52,9 @@ internal object NetworkEvidencePolicy {
         return state.copy(reconnectPending = false) to true
     }
 
+    /** An optional timed restart must not disrupt an established tunnel during known loss. */
+    fun <T> allowPeriodicRestart(state: NetworkEvidenceState<T>): Boolean = !state.lost && !state.reconnectPending
+
     /** The established session survives a transient Xray restart; blocked/stopped sessions do not. */
     fun established(tunnelOpen: Boolean, since: Long, blocked: Boolean): Boolean =
         tunnelOpen && since > 0L && !blocked

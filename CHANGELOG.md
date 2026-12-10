@@ -4,6 +4,7 @@
 
 - Use monotonic elapsed time for existing connection-watcher intervals; preserve retry limits, probe conditions, history dates and session ownership.
 - Coalesce network handovers, defer pending reconnect during known network loss, and retain network events during an established-session restart.
+- Share the existing crash retry budget across failed process launches and child deaths; defer optional timed Hysteria restarts during known network loss.
 
 ## Unreleased — V41 catalog performance candidate
 
