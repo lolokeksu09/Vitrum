@@ -4,6 +4,7 @@
 
 - [Active modernization roadmap](ROADMAP.md) — sequential main-app work and acceptance gates.
 
+- [Feature completion and correction workflow](DEVELOPMENT_WORKFLOW.md) — complete capabilities, evidence and quality gates.
 - [Repository handoff](HANDOFF.md) — current GitHub repository state and public releases.
 - [Architecture](ARCHITECTURE.md) — modules, component responsibilities and security boundaries.
 - [Testing](TESTING.md) — CI checks, local commands and device-verification limits.

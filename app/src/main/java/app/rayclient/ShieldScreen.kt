@@ -64,7 +64,8 @@ internal fun MainActivity.ShieldDialog() {
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             EdgeToEdgeDialog()
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize().padding(horizontal = VitrumVisualTokens.PAGE_GUTTER.dp)) {
                 PageHeader(I18n.tr("Щит приватности"), close)
                 Segmented(listOf("Обзор", "Проверки", "История").map(I18n::tr), section) { section = it }
                 key(section) {
@@ -217,6 +218,7 @@ internal fun MainActivity.ShieldDialog() {
                         Spacer(Modifier.height(24.dp))
                     }
                 }
+            }
             }
         }
     }
@@ -393,6 +395,8 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
     val state = ShieldPresentation.status(checks)
     var resultFilter by rememberSaveable { mutableStateOf<St?>(null) }
     val distribution = ShieldDashboardPolicy.distribution(checks)
+    val effectiveFilter = ShieldDashboardPolicy.availableFilter(distribution, resultFilter)
+    LaunchedEffect(resultFilter, effectiveFilter) { if (resultFilter != effectiveFilter) resultFilter = effectiveFilter }
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,8 +405,10 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
                 Text(I18n.tr(if (state == St.OK) "Проверенные пункты в порядке" else ShieldPresentation.statusLabel(state)), style = MaterialTheme.typography.headlineSmall, color = shieldColor(state))
             }
             ShieldHint("Состояние настроек и локальных проверок. Отсутствие утечек не подтверждено.")
-            ShieldDistributionPanel(distribution, resultFilter, { resultFilter = it })
-            resultFilter?.let { filter ->
+            ShieldRunButton(ui, onRun)
+            ShieldHint("Прямой IP без отдельного согласия не запрашивается.")
+            ShieldDistributionPanel(distribution, effectiveFilter, { resultFilter = it })
+            effectiveFilter?.let { filter ->
                 Text(I18n.tr(ShieldPresentation.statusLabel(filter)), style = MaterialTheme.typography.titleSmall)
                 val filtered = ShieldDashboardPolicy.filtered(checks, filter)
                 if (filtered.isEmpty()) ShieldHint("Нет результатов")
@@ -413,8 +419,6 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
                     }
                 }
             }
-            ShieldRunButton(ui, onRun)
-            ShieldHint("Прямой IP без отдельного согласия не запрашивается.")
             ShieldDetails {
                 Text(I18n.tr("Оценка настроек и проверок"), style = MaterialTheme.typography.titleSmall)
                 Text(I18n.tr("{0} / 10".replace("{0}", ui.score.value.toString())), style = MaterialTheme.typography.titleLarge)
@@ -425,8 +429,6 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
             }
         }
     }
-    GroupTitle("Категории проверок")
-    ShieldCategoryTiles(ShieldDashboardPolicy.categories(checks), onOpen)
     if (warnings.isNotEmpty()) {
         GroupTitle("Рекомендации")
         (if (showAllWarnings) warnings else warnings.take(3)).forEach { ch ->
@@ -451,23 +453,27 @@ private fun ShieldOverview(ui: ShieldUiState, dns: DnsInspection?, onRun: () -> 
         Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(I18n.tr(if (showAllWarnings) "Свернуть рекомендации" else "Показать все рекомендации"))
     }
+    val fixes = Shield.fixable(checks)
+    if (fixes.isNotEmpty()) FilledTonalButton({ onStrengthen(fixes) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Усилить защиту")) }
+    GroupTitle("Категории проверок")
+    ShieldCategoryTiles(ShieldDashboardPolicy.categories(checks), onOpen)
     if (unverified.isNotEmpty()) {
         GroupTitle("Не проверено")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShieldHint("Эти пункты не подтверждают ни наличие, ни отсутствие утечки.")
-                unverified.forEach { ch ->
-                    Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleSmall)
-                    ShieldHint(ShieldPresentation.advice(ch))
-                    TextButton({ onOpen(ShieldPresentation.category(ch.key)) }, Modifier.heightIn(min = 48.dp)) {
-                        Text(I18n.tr("Подробнее"))
+                ShieldDetails(title = "Показать непроверенные пункты") {
+                    unverified.forEach { ch ->
+                        Text(I18n.tr(ch.title), style = MaterialTheme.typography.titleSmall)
+                        ShieldHint(ShieldPresentation.advice(ch))
+                        TextButton({ onOpen(ShieldPresentation.category(ch.key)) }, Modifier.heightIn(min = 48.dp)) {
+                            Text(I18n.tr("Подробнее"))
+                        }
                     }
                 }
             }
         }
     }
-    val fixes = Shield.fixable(checks)
-    if (fixes.isNotEmpty()) FilledTonalButton({ onStrengthen(fixes) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Усилить защиту")) }
     FilledTonalButton(onChecks, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Все проверки")) }
 }
 

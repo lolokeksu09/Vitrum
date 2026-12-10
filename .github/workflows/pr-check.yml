@@ -43,6 +43,10 @@ jobs:
         env:
           VITRUM_REQUIRE_GEO_ASSETS: 'true'
         run: ./gradlew :app:testCloneUnitTest --no-daemon --no-build-cache --console=plain
+      - name: Verify actual JVM test evidence
+        run: |
+          python3 tools/check-junit-evidence.py --self-test
+          python3 tools/check-junit-evidence.py app/build/test-results/testCloneUnitTest
       - name: Upload JVM unit test reports
         if: always()
         uses: actions/upload-artifact@v7

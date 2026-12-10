@@ -63,32 +63,6 @@ capture() {
   adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
 }
 
-for screen in home servers routing shield settings game; do
-  capture "$screen" "$screen" dark en
-done
-capture home-connected home dark en --es vitrum_state connected
-capture home-empty home light en --es vitrum_state empty
-capture home-connecting home dark en --es vitrum_state connecting
-capture home-switching home dark en --es vitrum_state switching
-capture home-blocked home light en --es vitrum_state blocked
-capture home-error home light en --es vitrum_state error
-capture game-results game-results dark en
-capture diagnostics settings:diagnostics light en
-# Verify large-font screenshots without permanently changing the runner setting.
-adb shell settings put system font_scale 1.5
-capture routing-large routing light ru
-capture settings-large settings light ru
-adb shell settings put system font_scale 2.0
-capture home-200 home light ru --es vitrum_state connected
-capture servers-200 servers dark en
-capture shield-200 shield light ru
-capture routing-200 routing dark en
-capture settings-200 settings dark en
-adb shell settings put system font_scale 1.0
-
-# Exercise real bottom-tab navigation with synthetic disconnected data.
-# The XML hierarchy is not a real user's data and never triggers a network test.
-capture navigation-home home dark en
 dump_ui() {
   local name="$1"
   adb shell uiautomator dump /sdcard/vitrum-ui.xml >/dev/null
@@ -105,7 +79,140 @@ assert_label() {
   dump_ui "$1"
   python3 tools/showcase-ui-assert.py "emulator-showcase/$1.xml" assert "$2" | tee -a emulator-showcase/navigation.txt
 }
-# Expand the existing offline atlas via its actual visible accessibility node.
+
+for screen in home servers routing shield settings game; do
+  capture "$screen" "$screen" dark en
+done
+capture home-connected home dark en --es vitrum_state connected
+assert_label home-connected "Disconnect"
+capture home-empty home light en --es vitrum_state empty
+assert_label home-empty "Add server"
+tap_label home-empty-action "Add server"
+assert_label home-empty-destination "Link"
+adb shell input keyevent 4
+sleep 2
+assert_label home-empty-return "Add server"
+capture home-connecting home dark en --es vitrum_state connecting
+assert_label home-connecting "Cancel connection"
+capture home-switching home dark en --es vitrum_state switching
+assert_label home-switching "Disconnect"
+capture home-blocked home light en --es vitrum_state blocked
+assert_label home-blocked "Disconnect"
+capture home-error home light en --es vitrum_state error
+assert_label home-error "Connect"
+assert_label home-error "Test connection error"
+python3 tools/showcase-ui-assert.py emulator-showcase/home-error.xml absent "Тестовая ошибка подключения" | tee -a emulator-showcase/navigation.txt
+capture home-selecting home dark en --es vitrum_state selecting
+assert_label home-selecting "Selecting…"
+capture home-unselected home dark en --es vitrum_state unselected
+assert_label home-unselected "Select server"
+tap_label home-unselected-action "Select server"
+assert_label home-unselected-destination "Search by name"
+adb shell input keyevent 4
+sleep 2
+assert_label home-unselected-return "Select server"
+# Bounded scroll on an actual accessibility scrollable node; no guessed coordinates.
+assert_game_label() {
+  local name="$1" label="$2" mode="${3:-assert}" point attempt
+  for attempt in 0 1 2 3 4; do
+    dump_ui "$name"
+    if python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" "$mode" "$label" 2>/dev/null; then
+      printf 'PASS: game label %s (scrolls=%s)\n' "$label" "$attempt" | tee -a emulator-showcase/navigation.txt
+      return 0
+    fi
+    if [[ "$attempt" == 4 ]]; then
+      echo "::error::Game label not found after bounded scrolling: $label"
+      return 1
+    fi
+    point="$(python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" swipe-up "")"
+    adb shell input swipe ${point} 350
+    sleep 1
+  done
+}
+capture game-results game-results dark en
+assert_label game-results "Test results"
+assert_label game-results "Netherlands · Amsterdam"
+assert_label game-results "No current recommendation"
+assert_game_label game-compare-before "Compare"
+tap_label game-compare-entry "Compare"
+assert_game_label game-compare-selected "In comparison"
+assert_game_label game-compare-panel "Compare HTTP measurements" assert-contains
+assert_game_label game-compare-scale "Shared scale" assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/game-comparison-android13-demo.png
+capture game-settings-before game dark en
+tap_label game-settings-entry "Measurement settings"
+assert_game_label game-settings-expanded "Save"
+adb exec-out screencap -p > emulator-showcase/captures/game-settings-expanded-android13-demo.png
+capture game-partial game-partial dark en
+assert_game_label game-partial "Partial series"
+capture game-busy game-busy light en
+assert_label game-busy "Test running…"
+capture game-empty game light en --es vitrum_state empty
+assert_label game-empty "Add a server to run a test."
+capture game-live game-live dark en --es vitrum_state connected
+assert_game_label game-live "HTTP through Xray"
+adb shell settings put system font_scale 2.0
+capture game-200 game-results light ru
+assert_game_label game-200 "Результаты теста"
+adb shell settings put system font_scale 1.0
+capture diagnostics settings:diagnostics light en
+# Verify large-font screenshots without permanently changing the runner setting.
+# Additional home layout profiles keep the physical PNG size unchanged.
+# Width is controlled by logical density on the isolated emulator.
+original_density="$(adb shell wm density | tr -d '\r' | sed -n 's/^Override density: //p')"
+pixel_width="$(adb shell wm size | tr -d '\r' | tail -n 1 | sed -E 's/.*: ([0-9]+)x[0-9]+/\1/')"
+[[ "$pixel_width" =~ ^[0-9]+$ ]]
+restore_home_profile() {
+  if [[ -n "$original_density" ]]; then adb shell wm density "$original_density"; else adb shell wm density reset; fi
+  adb shell settings put system font_scale 1.0
+}
+trap restore_home_profile EXIT
+for width in 320 360 411 600; do
+  adb shell wm density "$((pixel_width * 160 / width))"
+  adb shell settings put system font_scale 1.0
+  printf 'Home target width=%s dp; %s; font scale=%s\n' "$width" "$(adb shell wm density | tr -d '\r' | tr '\n' ' ')" "$(adb shell settings get system font_scale | tr -d '\r')" >> emulator-showcase/verification.txt
+  capture "home-width-$width" home dark en --es vitrum_state long-server
+done
+adb shell wm density "$((pixel_width * 160 / 320))"
+adb shell settings put system font_scale 1.3
+capture home-320-130 home light ru --es vitrum_state connected
+restore_home_profile
+trap - EXIT
+adb shell settings put system font_scale 1.5
+capture routing-large routing light ru
+capture settings-large settings light ru
+adb shell settings put system font_scale 2.0
+capture home-200 home light ru --es vitrum_state connected
+capture servers-200 servers dark en
+capture shield-200 shield light ru
+capture routing-200 routing dark en
+capture settings-200 settings dark en
+adb shell settings put system font_scale 1.0
+
+# Exercise real bottom-tab navigation with synthetic disconnected data.
+# The XML hierarchy is not a real user's data and never triggers a network test.
+capture navigation-home home dark en
+# Verify primary labels and actual navigation from the redesigned Home.
+# No tap starts a VPN or triggers a measurement.
+assert_label home-action-idle "Connect"
+tap_label home-server-entry "Germany · Frankfurt"
+assert_label home-server-destination "Search by name"
+adb shell input keyevent 4
+sleep 2
+assert_label home-server-return "Connect"
+tap_label home-game-entry "Game mode"
+assert_label home-game-destination "Smart Gaming 2.0"
+adb exec-out screencap -p > emulator-showcase/captures/home-game-entry-android13-demo.png
+adb shell input keyevent 4
+sleep 2
+assert_label home-game-return "Connect"
+tap_label home-shield-entry "Privacy Shield"
+assert_label home-shield-destination "Overview"
+adb exec-out screencap -p > emulator-showcase/captures/home-shield-entry-android13-demo.png
+adb shell input keyevent 4
+sleep 2
+assert_label home-shield-return "Connect"
+# Open the fullscreen offline atlas via its real visible accessibility node.
 capture atlas-before servers dark en
 dump_ui atlas-before
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-before.xml tap-contains "Server map")"
@@ -115,16 +222,179 @@ dump_ui atlas-expanded
 python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml assert-contains "Schematic map based on flags in names." | tee -a emulator-showcase/navigation.txt
 adb exec-out screencap -p > emulator-showcase/captures/atlas-expanded-android13-demo.png
 adb shell pidof app.rayclient >/dev/null
+# Expand a multi-country cluster using its accessible label, then select from the country list.
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml tap-contains "Germany,")"
+adb shell input tap ${point}
+sleep 2
+assert_label atlas-cluster "Show all countries"
+adb exec-out screencap -p > emulator-showcase/captures/atlas-cluster-android13-demo.png
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-cluster.xml tap-contains "🇩🇪 Germany")"
+adb shell input tap ${point}
+sleep 2
+assert_label atlas-filtered "Filtered servers: 1 of 9"
+assert_label atlas-filtered "Germany · Frankfurt"
+python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml absent "Netherlands · Amsterdam" | tee -a emulator-showcase/navigation.txt
+adb exec-out screencap -p > emulator-showcase/captures/atlas-filtered-android13-demo.png
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml tap-contains "Server map")"
+adb shell input tap ${point}
+sleep 2
+# Dismiss without altering the current filter, then reopen and clear.
+adb shell input keyevent 4
+sleep 2
+assert_label atlas-dismiss-filtered "Filtered servers: 1 of 9"
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-dismiss-filtered.xml tap-contains "Server map")"
+adb shell input tap ${point}
+sleep 2
+tap_label atlas-reset-entry "All countries"
+assert_label atlas-reset "All countries"
+assert_label atlas-reset "Netherlands · Amsterdam"
+# Back from the atlas must leave catalog selection and filters unchanged.
+dump_ui atlas-reset
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-reset.xml tap-contains "Server map")"
+adb shell input tap ${point}
+sleep 2
+adb shell input keyevent 4
+sleep 2
+assert_label atlas-back "Search by name"
+capture catalog-empty servers dark en --es vitrum_state empty
+assert_label catalog-empty "Nothing here yet"
+capture catalog-filter-empty servers light en --es vitrum_query unmatched-fixture
+assert_label catalog-filter-empty "Reset filters"
+tap_label catalog-filter-reset "Reset filters"
+assert_label catalog-filter-reset-result "Germany · Frankfurt"
+capture catalog-offline servers dark en --ez vitrum_offline true
+dump_ui catalog-offline
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-offline.xml assert-contains "No internet connection" | tee -a emulator-showcase/navigation.txt
+capture catalog-busy servers light en --ez vitrum_sub_busy true
+assert_label catalog-busy "Updating subscriptions…"
+capture catalog-quality servers dark en --es vitrum_state catalog-quality
+assert_label catalog-quality "No response"
+assert_label catalog-quality "Measuring…"
+capture catalog-quality-light servers light en --es vitrum_state catalog-quality
+assert_label catalog-quality-light "No response"
+assert_label catalog-quality-light "Measuring…"
+capture catalog-quality-unknown servers light en --es vitrum_state catalog-quality --es vitrum_query Finland
+assert_label catalog-quality-unknown "No data"
+adb shell settings put system font_scale 2.0
+capture atlas-large-before servers light ru
+dump_ui atlas-large-before
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-large-before.xml tap-contains "Карта серверов")"
+adb shell input tap ${point}
+sleep 2
+assert_label atlas-large "Карта серверов"
+adb exec-out screencap -p > emulator-showcase/captures/atlas-large-android13-demo.png
+adb shell settings put system font_scale 1.0
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
+python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "update.json address (optional)" | tee -a emulator-showcase/navigation.txt
+assert_game_label settings-service-custom "Custom update source"
+tap_label settings-service-custom-entry "Custom update source"
+assert_game_label settings-service-custom-expanded "update.json address (optional)"
+adb exec-out screencap -p > emulator-showcase/captures/settings-custom-android13-demo.png
 python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "Root features" | tee -a emulator-showcase/navigation.txt
-capture settings-traffic settings:traffic light en
+capture settings-traffic settings:traffic light en --es vitrum_traffic sample
 assert_label settings-traffic "Traffic statistics"
+assert_label settings-traffic "Traffic analytics"
+assert_game_label traffic-today-entry "Today"
+tap_label traffic-today-entry "Today"
+assert_game_label traffic-today-selected "Days with records: 1/1"
+adb exec-out screencap -p > emulator-showcase/captures/traffic-today-android13-demo.png
+capture traffic-empty settings:traffic dark en --es vitrum_traffic empty
+assert_game_label traffic-empty "No data for this period."
+assert_game_label traffic-reset-entry "Reset statistics"
+tap_label traffic-reset-entry "Reset statistics"
+assert_label traffic-reset-confirm "Clear"
+adb shell input keyevent 4
+sleep 2
+assert_game_label traffic-reset-cancel "Reset statistics"
+capture shield-navigation shield dark en
+tap_label shield-checks-entry "Checks"
+assert_game_label shield-checks "Check connection and ports"
+tap_label shield-history-entry "History"
+assert_label shield-history "Diagnostic history"
+adb exec-out screencap -p > emulator-showcase/captures/shield-history-android13-demo.png
+tap_label shield-overview-return "Overview"
+assert_game_label shield-overview-return "Total items"
+adb shell settings put system font_scale 2.0
+capture traffic-200 settings:traffic light ru --es vitrum_traffic sample
+assert_game_label traffic-200 "Аналитика трафика"
+adb shell settings put system font_scale 1.0
 adb shell settings put system font_scale 2.0
 capture settings-diagnostics-200 settings:diagnostics dark en
 assert_label settings-diagnostics-200 "Speed test"
 adb shell settings put system font_scale 1.0
+capture settings-search settings dark en --es vitrum_settings_query backup
+assert_label settings-search "Search results"
+assert_label settings-search "Data and backups"
+tap_label settings-search-entry "Data and backups"
+assert_label settings-data "Save backup"
+assert_game_label settings-data-erase "Erase everything"
+tap_label settings-data-erase-entry "Erase everything"
+assert_label settings-data-confirm "Erase all data?"
+adb shell input keyevent 4
+sleep 2
+assert_game_label settings-data-cancel "Erase everything"
+adb shell input keyevent 4
+sleep 2
+assert_label settings-search-return "Search results"
+# A real tab switch and configuration change must retain the search and selected page.
+tap_label settings-search-reopen "Data and backups"
+assert_label nav-data-before-switch "Save backup"
+tap_label nav-data-home "Home"
+assert_label nav-data-home-result "Connect"
+tap_label nav-home-settings "Settings"
+assert_label nav-data-retained "Save backup"
+# Rotate the isolated emulator and restore its previous settings even on failure.
+old_rotation="$(adb shell settings get system user_rotation | tr -d '\r')"
+old_auto_rotation="$(adb shell settings get system accelerometer_rotation | tr -d '\r')"
+restore_rotation() {
+  if [[ "$old_rotation" == null ]]; then adb shell settings delete system user_rotation; else adb shell settings put system user_rotation "$old_rotation"; fi
+  if [[ "$old_auto_rotation" == null ]]; then adb shell settings delete system accelerometer_rotation; else adb shell settings put system accelerometer_rotation "$old_auto_rotation"; fi
+}
+trap restore_rotation EXIT
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 4
+assert_game_label nav-data-landscape "Save backup"
+adb exec-out screencap -p > emulator-showcase/captures/nav-data-landscape-android13-demo.png
+restore_rotation
+trap - EXIT
+sleep 4
+assert_game_label nav-data-portrait "Save backup"
+adb exec-out screencap -p > emulator-showcase/captures/nav-data-portrait-android13-demo.png
+python3 - <<'PYROTATION'
+import struct
+from pathlib import Path
+for mode in ("landscape", "portrait"):
+    data = Path(f"emulator-showcase/captures/nav-data-{mode}-android13-demo.png").read_bytes()
+    assert data.startswith(b"\x89PNG\r\n\x1a\n"), mode
+    width, height = struct.unpack(">II", data[16:24])
+    assert (width > height if mode == "landscape" else height > width), (mode, width, height)
+    print(f"PASS: actual {mode} frame {width}x{height}")
+PYROTATION
+adb shell input keyevent 4
+sleep 2
+assert_label nav-search-retained "Search results"
+tap_label settings-search-clear "Clear search"
+assert_label settings-search-cleared "Connection and network"
+capture settings-search-empty settings light en --es vitrum_settings_query unmatched-fixture
+assert_label settings-search-empty "No results found"
+tap_label settings-search-reset "Reset search"
+assert_label settings-search-reset-result "Connection and network"
+capture settings-protection settings:protect light en
+assert_game_label settings-protection-data "Open data management"
+tap_label settings-protection-data-entry "Open data management"
+assert_label settings-protection-data-destination "Save backup"
+adb shell input keyevent 4
+sleep 2
+assert_label settings-protection-return "Protection"
+adb shell input keyevent 4
+sleep 2
+assert_label nav-protection-hub "Search settings"
+adb shell input keyevent 4
+sleep 2
+assert_label nav-protection-home "Connect"
 capture navigation-home home dark en
 tap_label nav-home Servers
 assert_label nav-servers "Search by name"
@@ -147,7 +417,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "atlas-expanded", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

@@ -4,10 +4,11 @@ package app.rayclient
 internal data class TrafficDay(val date: String, val totals: TrafficTotals?)
 
 internal enum class TrafficAnalyticsPeriod(val title: String) {
-    WEEK("7 дней"), DAYS_30("30 дней"), MONTH("Этот месяц")
+    WEEK("7 дней"), DAYS_30("30 дней"), MONTH("Этот месяц"), TODAY("Сегодня")
 }
 internal data class TrafficAnalyticsSnapshot(val days: List<TrafficDay>, val totals: TrafficTotals,
     val peak: Double, val recorded: Int) {
+    val hasRecords: Boolean get() = recorded > 0
     fun fraction(bytes: Long): Float = (bytes.coerceAtLeast(0L).toDouble() / peak)
         .coerceIn(0.0, 1.0).toFloat()
 }
@@ -18,6 +19,7 @@ internal object TrafficAnalyticsPolicy {
     fun project(daily: List<TrafficDay>, period: TrafficAnalyticsPeriod): TrafficAnalyticsSnapshot {
         val today = daily.firstOrNull()?.date
         val rows = when (period) {
+            TrafficAnalyticsPeriod.TODAY -> daily.take(1)
             TrafficAnalyticsPeriod.WEEK -> daily.take(7)
             TrafficAnalyticsPeriod.DAYS_30 -> daily.take(30)
             TrafficAnalyticsPeriod.MONTH -> if (today == null) emptyList()

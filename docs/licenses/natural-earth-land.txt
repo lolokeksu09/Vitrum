@@ -1,0 +1,11 @@
+Natural Earth — 1:110m land polygons, v5.1.2
+Public domain, https://www.naturalearthdata.com/about/terms-of-use/
+Source: https://github.com/nvkelso/natural-earth-vector/blob/f1890d9f152c896d250a77557a5751a93d494776/geojson/ne_110m_land.geojson
+Git blob: 04811d72fff2701ec67587e30ad8942675b511e3
+Derived resource: app/src/main/res/drawable/atlas_land_110m.xml
+Projection: equirectangular, x=(longitude+180)/360, y=(90-latitude)/180.
+Quantized to a 1000x500 integer viewport; adjacent duplicate points removed;
+degenerate rings omitted. 127 polygon features retained, 4860 vertices.
+Only land shapes (including major islands); no administrative boundaries.
+The existing Google DSPL country coordinates have their own notice.
+No geolocation, network tile provider or external runtime dependency.

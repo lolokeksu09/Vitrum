@@ -28,14 +28,35 @@ class VitrumDesignSystemTest {
             assertContrast(LIGHT_MUTED, LIGHT_SURFACE)
             assertContrast(LIGHT_ACCENT, LIGHT_SELECTED)
             assertContrast(LIGHT_ON_ACCENT, LIGHT_ACCENT)
+            assertContrast(DARK_ERROR, DARK_SELECTED)
+            assertContrast(LIGHT_ERROR, LIGHT_SELECTED)
+            assertContrast(DARK_MUTED, DARK_SELECTED)
+            assertContrast(LIGHT_MUTED, LIGHT_SELECTED)
         }
     }
     @Test fun orbitalControlRespectsMeasuredWidthAndLargeText() {
-        assertEquals(208f, VitrumVisualTokens.orbDiameter(320f, 1f), 0f)
-        assertEquals(156f, VitrumVisualTokens.orbDiameter(240f, 1f), 0f)
-        assertEquals(156f, VitrumVisualTokens.orbDiameter(600f, 1.5f), 0f)
+        // V33–V34 deliberately reduce the decorative diameter; the action remains >=48dp.
+        assertEquals(156f, VitrumVisualTokens.orbDiameter(320f, 1f), 0f)
+        assertEquals(112f, VitrumVisualTokens.orbDiameter(240f, 1f), 0f)
+        assertEquals(112f, VitrumVisualTokens.orbDiameter(600f, 1.5f), 0f)
+        assertEquals(112f, VitrumVisualTokens.orbDiameter(320f, 1.3f), 0f)
         assertEquals(100f, VitrumVisualTokens.orbDiameter(100f, 2f), 0f)
         assertEquals(0f, VitrumVisualTokens.orbDiameter(0f, 1f), 0f)
+    }
+
+    @Test fun homeLayoutKeepsCompactActionAndImportantStatusExplanations() {
+        assertTrue(VitrumVisualTokens.TOUCH_MIN >= 48)
+        assertFalse(VitrumVisualTokens.showConnectionSubtitle(HomeVisualMode.OFF))
+        for (mode in HomeVisualMode.entries.filter { it != HomeVisualMode.OFF })
+            assertTrue(VitrumVisualTokens.showConnectionSubtitle(mode))
+        for (width in listOf(320f, 360f, 411f, 600f)) {
+            for (scale in listOf(1f, 1.3f, 2f)) {
+                val available = width - 2 * (VitrumVisualTokens.PAGE_GUTTER + VitrumVisualTokens.CONTENT_PADDING)
+                val diameter = VitrumVisualTokens.orbDiameter(available, scale)
+                assertTrue(diameter > 0f && diameter <= available)
+                if (scale >= 1.3f) assertTrue(diameter <= VitrumVisualTokens.ORB_COMPACT_MAX)
+            }
+        }
     }
 
     @Test fun actionPairsStackForNarrowWidthOrLargeFonts() {

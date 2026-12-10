@@ -13,7 +13,7 @@ Do not bundle unrelated refactoring, formatting changes or dependency upgrades w
 
 ## Development principles
 - Preserve existing architecture and naming unless the change requires otherwise.
-- Keep changes small, reviewable and limited to the agreed scope.
+- Keep changes reviewable and limited to one agreed complete capability; avoid intermediate mini-PRs. Follow [the feature completion and correction workflow](docs/DEVELOPMENT_WORKFLOW.md).
 - Do not change VPN, TUN, Xray, DNS, routing, persistence or failover semantics without a concrete defect and an agreed implementation plan.
 - Do not add analytics, advertising, tracking, device identifiers or telemetry.
 - Do not add root-dependent behaviour.

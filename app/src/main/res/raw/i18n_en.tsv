@@ -1,5 +1,6 @@
 S	Основной профиль	My profile
 S	нет ответа	no response
+S	Нет ответа	No response
 S	Fortnite и лаунчер Epic Games	Fortnite and the Epic Games launcher
 S	Valve: Steam и CS2	Valve: Steam and CS2
 S	FACEIT: клиент и матчи	FACEIT client and servers
@@ -1172,6 +1173,7 @@ S	VPN выключен	VPN is off
 S	Ищем отвечающий сервер	Finding a responsive server
 S	Ожидается соединение с сервером	Waiting for the server connection
 S	Не удалось установить VPN	Could not establish VPN
+S	Тестовая ошибка подключения	Test connection error
 S	Xray работает, утечки проверяются отдельно	Xray is running; leak tests are separate
 S	Отменить подключение	Cancel connection
 S	Подбираю…	Selecting…
@@ -1530,3 +1532,31 @@ S	Максимум за день	Daily maximum
 S	Новые дни слева. Нажмите на день; прокрутите для остальных.	Newest days on the left. Tap a day; scroll to see the rest.
 S	Нет записи за этот день	No record for this day
 S	Счётчики приложения во время работы VPN. Пропуски не означают нулевой трафик устройства; мобильная разбивка приблизительная.	App counters while VPN is running. Gaps do not mean zero device traffic; the mobile breakdown is approximate.
+S	Показать все страны	Show all countries
+S	По фильтрам: {0} из {1}	Filtered servers: {0} of {1}
+S	Добавьте сервер, чтобы запустить тест.	Add a server to run a test.
+S	Сохраните или отмените изменения цели.	Save or discard target changes.
+S	Настройки замера	Measurement settings
+S	Результаты теста	Test results
+S	Пока нет результатов	No results yet
+S	Нет актуальной рекомендации	No current recommendation
+S	Отменить изменения	Discard changes
+S	Минимум / максимум	Minimum / maximum
+S	Неполная серия	Partial series
+S	Полная серия	Complete series
+S	Нет ответов	No responses
+S	Показать непроверенные пункты	Show unchecked items
+S	Использовано	Used
+S	Персонализация и данные	Personalization and data
+S	Обслуживание и диагностика	Maintenance and diagnostics
+S	Данные и резервные копии	Data and backups
+S	Язык, тема, вибрация и уведомления	Language, theme, vibration and notifications
+S	Зашифрованная копия, восстановление и сброс	Encrypted backup, restore and reset
+S	Результаты поиска	Search results
+S	Найдено разделов: {0}	Sections found: {0}
+S	Свой источник обновлений	Custom update source
+S	Через несколько секунд после подключения приложение проверяет типичные локальные порты и IP через VPN. Прямой IP запрашивается только с отдельного согласия. Работает, пока приложение открыто. При проблеме покажет сообщение.	A few seconds after connecting, the app checks common local ports and the IP through the VPN. A direct IP request requires separate consent. Works while the app is open. Shows a message if a problem is found.
+S	Открыть	Open
+S	Источник: GitHub	Source: GitHub
+S	Источник: пользовательский сервер	Source: custom server
+S	Открыть управление данными	Open data management

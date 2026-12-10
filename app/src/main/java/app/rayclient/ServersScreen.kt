@@ -74,9 +74,7 @@ internal fun MainActivity.ServersTab() {
                 trailingIcon = { if (ui.filters.query.isNotEmpty()) IconButton({ model.search("") }) { Icon(RayIcons.Close, I18n.tr("Очистить")) } },
                 shape = RoundedCornerShape(10.dp))
             if (ui.hasServers) {
-                ServerAtlasPanel(ui.geography, countryNow, showAtlas,
-                    onExpand = { showAtlas = !showAtlas },
-                    onCountry = { code -> model.selectCountry(code); showAtlas = false })
+                ServerAtlasLauncher(ui.geography, countryNow) { showAtlas = true }
             }
             if (!internetAvailable) {
                 RayInlineNotice(
@@ -123,8 +121,7 @@ internal fun MainActivity.ServersTab() {
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Text(I18n.tr(if (countryNow.isEmpty()) "Все страны" else Countries.title(countryNow, I18n.locale)),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(I18n.tr(if (countryNow.isEmpty()) "Все страны" else Countries.title(countryNow, I18n.locale)))
                             Icon(RayIcons.Chevron, null, Modifier.padding(start = 4.dp).size(16.dp).rotate(90f))
                         }
                         DropdownMenu(countryMenu, { countryMenu = false }) {
@@ -155,8 +152,7 @@ internal fun MainActivity.ServersTab() {
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text(I18n.tr(if (sortIndex == 0) "Сортировка" else sortLabels[sortIndex]),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(I18n.tr(if (sortIndex == 0) "Сортировка" else sortLabels[sortIndex]))
                         Icon(RayIcons.Chevron, null, Modifier.padding(start = 4.dp).size(16.dp).rotate(90f))
                     }
                     DropdownMenu(sortMenu, { sortMenu = false }) {
@@ -185,6 +181,17 @@ internal fun MainActivity.ServersTab() {
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(I18n.tr("Замерить"))
+                }
+            }
+        }
+        if (ui.hasServers && CatalogGroupPolicy.filtered(ui.filters) && !ui.filteredEmpty) item {
+            FlowRow(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(I18n.tr("По фильтрам: ${ui.visibleCount} из ${ui.geography.total}"),
+                    Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(model::resetFilters, Modifier.heightIn(min = 48.dp)) {
+                    Text(I18n.tr("Сбросить фильтры"))
                 }
             }
         }
@@ -281,6 +288,8 @@ internal fun MainActivity.ServersTab() {
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
+    if (showAtlas) ServerAtlasDialog(ui.geography, countryNow,
+        onDismiss = { showAtlas = false }, onCountry = { code -> model.selectCountry(code); showAtlas = false })
     if (showComparison) {
         val period by model.comparisonPeriod.collectAsStateWithLifecycle()
         val history by model.comparisonHistory.collectAsStateWithLifecycle()
@@ -456,7 +465,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                 },
                 onLongClick = { menu = true }
             )
-            .padding(start = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
                 if (selected) Icon(RayIcons.Check, I18n.tr("Выбран"), Modifier.size(18.dp), tint = scheme.primary)
                 else if (flag.isNotBlank()) Text(flag, fontSize = 18.sp)
@@ -467,6 +476,7 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                 Text(nm, style = MaterialTheme.typography.titleSmall,
                     color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     maxLines = UiValuePolicy.detailLines(fontScale, 2), overflow = TextOverflow.Ellipsis)
+                CatalogQualityMetrics(row, supportingColor)
                 val desc = remember(s.link) { Links.serverDescription(s.link) }
                 if (desc != null) Text(desc, style = MaterialTheme.typography.labelSmall, color = supportingColor,
                     maxLines = UiValuePolicy.detailLines(fontScale, 1), overflow = TextOverflow.Ellipsis)
@@ -480,26 +490,10 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
                 )
                 Text(protocols, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium,
                     color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
-                if (row.sampleCount >= 3) {
-                    Text(I18n.tr("${(row.uptime * 100).roundToInt()}% за сутки" +
-                        (if (row.medianMs > 0 && ping == null) " · ${row.medianMs} мс" else "")),
-                        Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall, color = supportingColor)
-                }
                 val note = row.note
                 if ((ping ?: 0) < 0 && ping != -2 && !note.isNullOrBlank()) {
                     Text(I18n.tr(note), Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelSmall,
                         color = scheme.error, maxLines = UiValuePolicy.detailLines(fontScale, 2), overflow = TextOverflow.Ellipsis)
-                }
-                if (ping != null) {
-                    val pingColor = if (ping == -2 || selected) supportingColor else if (ping < 0) scheme.error else pingColor(ping)
-                    Text(
-                        I18n.tr(if (ping == -2) "Замер…" else if (ping < 0) "Нет ответа" else "Задержка · $ping мс"),
-                        Modifier.padding(top = 4.dp),
-                        color = pingColor,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        maxLines = UiValuePolicy.detailLines(fontScale, 1),
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
             if (fav) Icon(RayIcons.StarFilled, I18n.tr("Избранное"), Modifier.padding(start = 6.dp).size(16.dp), tint = Pal.Amber)
@@ -518,6 +512,28 @@ internal fun MainActivity.ServerRow(row: CatalogRow, canDelete: Boolean, modifie
             DropdownMenuItem({ Text(I18n.tr(if (fav) "Убрать из избранного" else "В избранное")) }, { menu = false; model.toggleFavorite(s.id) })
             if (canDelete) DropdownMenuItem({ Text(I18n.tr("Удалить"), color = Pal.Red) }, { menu = false; model.deleteServer(s.id) })
         }
+    }
+}
+
+/** Prioritize observed measurements; never turn missing data into a good latency. */
+@Composable
+private fun CatalogQualityMetrics(row: CatalogRow, supportingColor: Color) {
+    val scheme = MaterialTheme.colorScheme
+    val kind = CatalogQualityPolicy.kind(row.ping)
+    val color = when {
+        kind == CatalogPingKind.FAILED -> scheme.error
+        kind != CatalogPingKind.MEASURED -> scheme.onSurfaceVariant
+        row.selected -> supportingColor
+        else -> pingColor(row.ping!!)
+    }
+    FlowRow(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(I18n.tr(CatalogQualityPolicy.label(row.ping)), style = MaterialTheme.typography.titleSmall
+            .copy(fontFeatureSettings = "tnum"), color = color)
+        if (row.sampleCount >= 3) Text(I18n.tr("${(row.uptime * 100).roundToInt()}% за сутки" +
+            (if (row.medianMs > 0 && row.ping == null) " · ${row.medianMs} мс" else "")),
+            style = MaterialTheme.typography.labelMedium, color = supportingColor)
     }
 }
 

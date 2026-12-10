@@ -23,6 +23,9 @@ internal object ShieldDashboardPolicy {
             ShieldCategorySummary(category, ShieldPresentation.status(rows), distribution(rows))
         }
 
+    fun availableFilter(distribution: ShieldDistribution, requested: St?): St? =
+        requested?.takeIf { distribution.count(it) > 0 }
+
     fun filtered(checks: List<Check>, state: St?): List<Check> =
         if (state == null) checks else checks.filter { it.st == state }
 

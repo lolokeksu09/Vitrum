@@ -51,13 +51,15 @@ internal class LegacyTrafficRepository(context: Context, private val settings: S
             delay(60_000)
         }
     }.distinctUntilChanged()
+    private fun readOverview(date: LocalDate = LocalDate.now()): TrafficOverview =
+        Demo.trafficOverview(date) ?: TrafficLog.overview(date)
     private val overview = combine(snapshotFlow { TrafficLog.tick }, dates) { _, date ->
-        TrafficLog.overview(date)
+        readOverview(date)
     }
     override val snapshots = combine(overview, snapshotFlow { limits() }) { history, limit ->
         TrafficScreenState(history, limit)
     }
-    override fun current(): TrafficScreenState = TrafficScreenState(TrafficLog.overview(), limits())
+    override fun current(): TrafficScreenState = TrafficScreenState(readOverview(), limits())
     override fun setLimit(gb: Int) = settings.setTrafficLimitGb(gb)
     override fun setMobileOnly(enabled: Boolean) = settings.setTrafficLimitMobileOnly(enabled)
     override fun clearHistory() {

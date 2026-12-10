@@ -42,6 +42,19 @@ class TrafficAnalyticsPolicyTest {
         assertEquals(230L, TrafficLog.overview(today).month.total)
     }
 
+    @Test fun todayAndEmptyPeriodsPreserveMissingVersusRecordedZero() {
+        val missing = TrafficDay("2026-12-09", null)
+        val zero = TrafficDay("2026-12-08", TrafficTotals())
+        val today = TrafficAnalyticsPolicy.project(listOf(missing, zero), TrafficAnalyticsPeriod.TODAY)
+        assertEquals(listOf(missing), today.days)
+        assertFalse(today.hasRecords)
+        val week = TrafficAnalyticsPolicy.project(listOf(missing, zero), TrafficAnalyticsPeriod.WEEK)
+        assertTrue(week.hasRecords)
+        assertEquals(0L, week.totals.total)
+        assertFalse(TrafficAnalyticsPolicy.project(emptyList(), TrafficAnalyticsPeriod.TODAY).hasRecords)
+        assertTrue(TrafficAnalyticsPolicy.project(listOf(zero), TrafficAnalyticsPeriod.TODAY).hasRecords)
+    }
+
     @Test fun peakUsesCombinedTrafficAndFractionIsBounded() {
         val result = TrafficAnalyticsPolicy.project(listOf(
             TrafficDay("2026-12-09", TrafficTotals(60, 40, 10)),

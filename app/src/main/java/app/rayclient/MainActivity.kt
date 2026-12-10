@@ -57,9 +57,14 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : ComponentActivity() {
+    private var restoredNavigation: RootNavigationState? = null
     private val rootViewModel by lazy(LazyThreadSafetyMode.NONE) {
         androidx.lifecycle.ViewModelProvider(this, androidx.lifecycle.viewmodel.viewModelFactory {
-            initializer { RootViewModel(RootNavigationState(Demo.tab, Demo.servers)) }
+            initializer {
+                RootViewModel(if (Demo.active) RootNavigationState(Demo.tab, Demo.servers,
+                    SettingsNavigationState(SettingsCatalog.resolve(Demo.settingsPage), Demo.settingsQuery))
+                else restoredNavigation ?: RootNavigationState())
+            }
         })[RootViewModel::class.java]
     }
     internal val journalViewModel by lazy(LazyThreadSafetyMode.NONE) {
@@ -179,6 +184,12 @@ class MainActivity : ComponentActivity() {
         // защита окна ставится до первого кадра, а не после первой композиции
         if (AppState.secureScreen || AppState.appLock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         Demo.apply(this, intent)   // только отладочная сборка и только по команде adb (скриншоты в CI)
+        if (!Demo.active && savedInstanceState != null) {
+            restoredNavigation = RootNavigationState.restore(
+                savedInstanceState.getInt("vitrum.nav.tab", RootTabs.HOME),
+                savedInstanceState.getString("vitrum.nav.settings"),
+                savedInstanceState.getBoolean("vitrum.nav.dataFromProtection"))
+        }
         if (!Demo.active && !AppState.frozen) rootViewModel.runStartupMaintenance {
             AppState.autoUpdate()
             Scheduler.apply(applicationContext)
@@ -201,6 +212,16 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             RayTheme(dark) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { if (locked) LockScreen { AppLock.unlocked = true; locked = false } else Root() } }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!Demo.active) {
+            val navigation = rootViewModel.state.value
+            outState.putInt("vitrum.nav.tab", navigation.tab)
+            outState.putString("vitrum.nav.settings", navigation.settings.destination?.id)
+            outState.putBoolean("vitrum.nav.dataFromProtection", navigation.settings.fromProtection)
         }
     }
 
@@ -263,7 +284,12 @@ class MainActivity : ComponentActivity() {
         val tab = navigation.tab
         val servers = navigation.servers
         val tabState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-        androidx.activity.compose.BackHandler(enabled = tab != RootTabs.HOME && !servers) { rootViewModel.back() }
+        val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+        // Dialogs and the server sheet own their modal back handling. The root owns tab/page/search.
+        androidx.activity.compose.BackHandler(enabled = RootTabs.handlesBack(navigation) && !servers) {
+            focusManager.clearFocus()
+            rootViewModel.back()
+        }
         val ctx = this
         val toggle: () -> Unit = {
             if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching)
@@ -294,9 +320,11 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             // Notification access is requested by the explicit action on onboarding page 3.
             // Auto-prompting here obscures the first-run screen on Android 13+.
-            if (AppState.autoOpen && AppState.selectedId != null) requestVpnStart()
-            AppState.autoCheckUpdate()
-            if (AppState.scenariosOn) Scenarios.syncService(ctx)
+            if (!Demo.active && !AppState.frozen) rootViewModel.runRootEntryMaintenance {
+                if (AppState.autoOpen && AppState.selectedId != null) requestVpnStart()
+                AppState.autoCheckUpdate()
+                if (AppState.scenariosOn) Scenarios.syncService(ctx)
+            }
         }
         // «Проверять защиту после подключения» (по умолчанию выключено): ждём, пока туннель поднимется, запускаем проверку сети и сообщаем только о проблеме
         val tunnelUp = RayVpnService.connected
@@ -337,7 +365,8 @@ class MainActivity : ComponentActivity() {
                             RootTabs.HOME -> HomeTab(toggle, quick, still = servers) { rootViewModel.selectTab(RootTabs.SERVERS) }
                             RootTabs.SERVERS -> ServersTab()
                             RootTabs.ROUTING -> RoutingTab()
-                            RootTabs.SETTINGS -> SettingsTab()
+                            RootTabs.SETTINGS -> SettingsTab(navigation.settings, rootViewModel::openSettings,
+                                rootViewModel::searchSettings, rootViewModel::back)
                         }
                     }
                 }

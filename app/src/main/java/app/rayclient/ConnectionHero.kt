@@ -49,6 +49,7 @@ internal fun ConnectionHero(
     subtitle: String,
     actionLabel: String,
     enabled: Boolean,
+    primaryAction: Boolean,
     still: Boolean,
     modifier: Modifier = Modifier,
     elapsed: @Composable () -> Unit,
@@ -70,39 +71,48 @@ internal fun ConnectionHero(
     val artworkScale = pressScale(interaction, still = still || !enabled)
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(VitrumVisualTokens.HERO_RADIUS.dp),
         color = scheme.surfaceContainerLow, border = BorderStroke(1.dp, tint.copy(alpha = 0.34f))) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+        Column(Modifier.fillMaxWidth().padding(VitrumVisualTokens.CONTENT_PADDING.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.clip(CircleShape).background(tint.copy(alpha = 0.09f))
-                .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(tint))
-                Spacer(Modifier.width(8.dp))
-                Text(I18n.tr("Состояние соединения"), style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center, color = scheme.onSurface)
+                Text(title, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
+                    color = scheme.onSurface)
             }
-            Text(title, Modifier.padding(top = 12.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, color = scheme.onSurface)
-            Text(subtitle, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center, color = if (mode == HomeVisualMode.BLOCKED || mode == HomeVisualMode.ERROR)
-                    scheme.error else scheme.onSurfaceVariant)
+            if (VitrumVisualTokens.showConnectionSubtitle(mode)) {
+                Text(subtitle, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center, color = if (mode == HomeVisualMode.BLOCKED || mode == HomeVisualMode.ERROR)
+                        scheme.error else scheme.onSurfaceVariant)
+            }
             elapsed()
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = VitrumVisualTokens.INLINE_GAP.dp)) {
                 val diameter = VitrumVisualTokens.orbDiameter(maxWidth.value, LocalDensity.current.fontScale).dp
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(VitrumVisualTokens.PANEL_RADIUS.dp))
+                val primary = enabled && primaryAction
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp))
                     .clickable(interactionSource = interaction, indication = LocalIndication.current,
                         enabled = enabled, role = Role.Button) {
                         haptic.tap(HapticFeedbackType.LongPress)
                         onAction()
-                    }.padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    }, horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
                     Box(Modifier.size(diameter).motionScale(artworkScale), contentAlignment = Alignment.Center) {
                         OrbitArtwork(tint, scheme.surfaceContainerHighest, intensity, mode, Modifier.fillMaxSize())
-                        Icon(RayIcons.Plug, contentDescription = null, modifier = Modifier.size(diameter * 0.24f),
+                        Icon(RayIcons.Plug, contentDescription = null, modifier = Modifier.size(diameter * 0.26f),
                             tint = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
                     }
-                    Text(actionLabel, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant)
+                    Box(Modifier.fillMaxWidth().heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
+                        .clip(RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp))
+                        .background(if (primary) scheme.primary else scheme.surfaceContainerHighest)
+                        .padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        Text(actionLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            color = when {
+                                !enabled -> scheme.onSurfaceVariant
+                                primary -> scheme.onPrimary
+                                else -> scheme.onSurface
+                            })
+                    }
                 }
             }
             hint()

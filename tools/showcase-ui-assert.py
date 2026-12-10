@@ -6,10 +6,32 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("xml")
-parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains"])
+parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down"])
 parser.add_argument("label")
 args = parser.parse_args()
 root = ET.parse(args.xml).getroot()
+if args.mode in ("swipe-up", "swipe-down"):
+    # Pick the largest visible scrollable node belonging to this isolated demo app.
+    areas = []
+    for node in root.iter("node"):
+        if node.get("package") != "app.rayclient" or node.get("scrollable") != "true":
+            continue
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if bounds:
+            x1, y1, x2, y2 = map(int, bounds.groups())
+            if x2 > x1 and y2 - y1 >= 48:
+                areas.append((x1, y1, x2, y2))
+    if not areas:
+        raise SystemExit("No visible app scrollable node")
+    x1, y1, x2, y2 = max(areas, key=lambda b: (b[2]-b[0])*(b[3]-b[1]))
+    x = (x1+x2)//2
+    upper, lower = y1+(y2-y1)//4, y1+3*(y2-y1)//4
+    if args.mode == "swipe-up":
+        print(x, lower, x, upper)
+    else:
+        print(x, upper, x, lower)
+    raise SystemExit(0)
+
 matches = []
 for node in root.iter("node"):
     values = (node.get("text", ""), node.get("content-desc", ""))

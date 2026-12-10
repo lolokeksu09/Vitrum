@@ -45,6 +45,7 @@ class I18nTest {
             "Правило добавлено: example.com · напрямую" to "Rule added: example.com · direct",
             "Правило добавлено: ya.ru · через VPN" to "Rule added: ya.ru · via VPN",
             "Ошибка: Сервер не отвечает (таймаут)" to "Error: The server is not responding (timeout)",
+            "Тестовая ошибка подключения" to "Test connection error",
             "Нет ответа" to "No response",
             "Развёрнуто" to "Expanded",
             "Свёрнуто" to "Collapsed",

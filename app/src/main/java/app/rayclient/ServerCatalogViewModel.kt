@@ -55,7 +55,10 @@ internal data class CatalogUiState(
     val refreshStates: Map<String, SubscriptionRefreshStatus> = emptyMap(),
     val refreshHistory: Map<String, List<SubscriptionRefreshStatus>> = emptyMap(),
     val geography: CatalogGeography = CatalogGeography()
-)
+) {
+    // Favorites, manual rows and group rows are disjoint in the projection.
+    val visibleCount: Int get() = favorites.size + manual.size + groups.sumOf { it.rows.size }
+}
 
 internal object CatalogGroupPolicy {
     fun filtered(filters: CatalogFilters): Boolean = filters.query.isNotBlank() || filters.country.isNotBlank() || filters.favoritesOnly || filters.type != CatalogType.ALL

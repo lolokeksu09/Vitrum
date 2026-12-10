@@ -96,6 +96,7 @@ class ServerCatalogProjectionTest {
         val ui = project(filters = CatalogFilters(country = "US"))
         assertEquals("", ui.effectiveCountry)
         assertFalse(ui.filteredEmpty)
+        assertEquals(ui.geography.total, ui.visibleCount)
         assertTrue(ui.hasServers)
     }
 
@@ -195,6 +196,7 @@ class ServerCatalogProjectionTest {
         val filtered = project(data, CatalogFilters(country = "DE"))
         assertEquals("DE", filtered.effectiveCountry)
         assertEquals(listOf(de.id), filtered.favorites.map { it.server.id })
+        assertEquals(1, filtered.visibleCount)
         assertTrue(filtered.manual.isEmpty())
         assertEquals(listOf(manual.id), project(data).manual.map { it.server.id })
     }
