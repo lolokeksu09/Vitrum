@@ -49,6 +49,7 @@ internal fun TrafficAnalyticsPanel(daily: List<TrafficDay>, modifier: Modifier =
                 Text(I18n.tr(size(chart.totals.total)), style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold)
 
+                if (period != TrafficAnalyticsPeriod.TODAY) {
                 Text(I18n.tr("Максимум за день") + ": " + I18n.tr(size(chart.days.maxOfOrNull { it.totals?.total ?: 0L } ?: 0L)),
                     style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 key(period) {
@@ -74,13 +75,14 @@ internal fun TrafficAnalyticsPanel(daily: List<TrafficDay>, modifier: Modifier =
                     Text(I18n.tr("Отдача"), style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                }
                 AdaptiveActionPair(
                     first = { m -> TrafficMetric(m, "Загрузка", I18n.tr(size(chart.totals.rx)), scheme.primary) },
                     second = { m -> TrafficMetric(m, "Отдача", I18n.tr(size(chart.totals.tx)), Pal.Blue) }
                 )
                 Text(I18n.tr("Мобильная сеть") + " · ≈ " + I18n.tr(size(chart.totals.mobile)),
                     style = MaterialTheme.typography.bodyMedium)
-                selected?.let { day ->
+                selected?.takeIf { period != TrafficAnalyticsPeriod.TODAY }?.let { day ->
                     HorizontalDivider(color = scheme.outlineVariant)
                     Text(day.date, style = MaterialTheme.typography.titleSmall)
                     val value = day.totals
