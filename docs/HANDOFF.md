@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V36 Smart Gaming candidate follows V35: complete test/results/advanced settings hierarchy, explicit HTTP measurement semantics and missing-data handling, preserved recommendation and selection guards. See TESTING.md. Exact-head tests and screenshot review pending; no VPN, storage, signature or version changes.
+
 V35 catalog/atlas candidate follows V33–V34 Home. Compact catalog and fullscreen offline country map use Natural Earth land shapes, with original country-label and selection semantics preserved. Tests authored, exact-head CI and screenshot acceptance pending; no VPN, storage, signing or version change. See TESTING.md.
 
 V33–V34 Home dashboard candidate: one complete UI slice with shared geometry, compact orbital control and consistent action labels, selected server, traffic, tools and detailed evidence hierarchy. Source implementation and tests authored; exact-head CI and visual/physical acceptance pending. See TESTING.md. No version, signing, storage or VPN semantics change.

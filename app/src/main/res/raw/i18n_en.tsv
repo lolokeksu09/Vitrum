@@ -1534,3 +1534,14 @@ S	Нет записи за этот день	No record for this day
 S	Счётчики приложения во время работы VPN. Пропуски не означают нулевой трафик устройства; мобильная разбивка приблизительная.	App counters while VPN is running. Gaps do not mean zero device traffic; the mobile breakdown is approximate.
 S	Показать все страны	Show all countries
 S	По фильтрам: {0} из {1}	Filtered servers: {0} of {1}
+S	Добавьте сервер, чтобы запустить тест.	Add a server to run a test.
+S	Сохраните или отмените изменения цели.	Save or discard target changes.
+S	Настройки замера	Measurement settings
+S	Результаты теста	Test results
+S	Пока нет результатов	No results yet
+S	Нет актуальной рекомендации	No current recommendation
+S	Отменить изменения	Discard changes
+S	Минимум / максимум	Minimum / maximum
+S	Неполная серия	Partial series
+S	Полная серия	Complete series
+S	Нет ответов	No responses

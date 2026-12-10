@@ -112,6 +112,28 @@ adb shell input keyevent 4
 sleep 2
 assert_label home-unselected-return "Select server"
 capture game-results game-results dark en
+assert_label game-results "Test results"
+assert_label game-results "Netherlands · Amsterdam"
+assert_label game-results "No current recommendation"
+tap_label game-compare-entry "Compare"
+assert_label game-compare-selected "In comparison"
+adb exec-out screencap -p > emulator-showcase/captures/game-comparison-android13-demo.png
+capture game-settings-before game dark en
+tap_label game-settings-entry "Measurement settings"
+assert_label game-settings-expanded "Save"
+adb exec-out screencap -p > emulator-showcase/captures/game-settings-expanded-android13-demo.png
+capture game-partial game-partial dark en
+assert_label game-partial "Partial series"
+capture game-busy game-busy light en
+assert_label game-busy "Test running…"
+capture game-empty game light en --es vitrum_state empty
+assert_label game-empty "Add a server to run a test."
+capture game-live game-live dark en --es vitrum_state connected
+assert_label game-live "HTTP through Xray"
+adb shell settings put system font_scale 2.0
+capture game-200 game-results light ru
+assert_label game-200 "Результаты теста"
+adb shell settings put system font_scale 1.0
 capture diagnostics settings:diagnostics light en
 # Verify large-font screenshots without permanently changing the runner setting.
 # Additional home layout profiles keep the physical PNG size unchanged.
@@ -270,7 +292,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-unknown", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

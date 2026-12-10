@@ -81,7 +81,7 @@ internal fun GameComparisonPanel(rows: List<GameRow>, modifier: Modifier = Modif
             rows.forEachIndexed { index, row ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(row.name, style = MaterialTheme.typography.titleSmall)
-                Text(I18n.tr("Среднее") + ": " + (row.avg.takeIf { it >= 0 }?.let { I18n.tr("$it мс") } ?: "—"),
+                Text(I18n.tr("Среднее") + ": " + (GameDashboardPolicy.metrics(row).average?.let { I18n.tr("$it мс") } ?: "—"),
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(I18n.tr("Успешные ответы: ${row.successCount}/${row.sampleCount}") +
                     " · " + I18n.tr("Выполнено замеров: ${row.sampleCount}/${SmartGamingPolicy.SERIES_SIZE}"),

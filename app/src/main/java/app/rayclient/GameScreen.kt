@@ -2,9 +2,7 @@
 
 package app.rayclient
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,38 +10,37 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
 private fun GameMetric(modifier: Modifier, label: String, value: String, valueColor: Color) {
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(13.dp)
-    ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-            Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                overflow = TextOverflow.Ellipsis)
-            Text(I18n.tr(value), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp)) {
+        Column(Modifier.padding(10.dp)) {
+            Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(I18n.tr(value), Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold, color = valueColor)
         }
     }
 }
+
+private fun gameLatencyColor(ms: Int): Color =
+    if (ms < 80) Pal.Green else if (ms < 160) Pal.Amber else Pal.Red
 
 @Composable
 internal fun MainActivity.GameDialog() {
@@ -61,170 +58,122 @@ internal fun MainActivity.GameDialog() {
     val model = gameViewModel
     val ui by model.state.collectAsStateWithLifecycle()
     val probeTasks by model.probeTasks.collectAsStateWithLifecycle()
-    val live = ui.live
     val res = ui.results
     var comparedIds by remember(ui.target, ui.busy) { mutableStateOf(emptyList<String>()) }
     val compared = remember(comparedIds, res) { GameAnalysisPolicy.comparison(comparedIds, res) }
+    // A target may contain private URL data: do not persist a draft in saved-instance state.
     var targetDraft by remember(ui.target) { mutableStateOf(ui.target) }
+    var targetExpanded by rememberSaveable { mutableStateOf(false) }
     val targetValid = DiagnosticPresentation.validGameTarget(targetDraft)
     val targetChanged = targetDraft.trim() != ui.target
-    fun col(ms: Int) = if (ms < 0) Pal.Red else if (ms < 80) Pal.Green else if (ms < 160) Pal.Amber else Pal.Red
+    val block = GameDashboardPolicy.testBlock(ui.busy, ui.hasServers, targetValid, targetChanged)
+    val recommended = GameDashboardPolicy.recommendation(ui, targetValid, targetChanged)
     Dialog({ AppState.showGame = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             EdgeToEdgeDialog()
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                PageHeader(I18n.tr("Игровой режим"), { AppState.showGame = false })
-                Text("Smart Gaming 2.0", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                Panel(Modifier.padding(top = 4.dp)) {
-                    SwitchRow(I18n.tr("Включить"), I18n.tr("Живой пинг, джиттер и потери через туннель (идут и в уведомление). UDP разрешён даже при «Только TCP», на соединении с сервером включён TCP NoDelay (небольшой выигрыш)."), ui.mode) { on ->
-                        model.setMode(on) }
-                    if (ui.mode) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!ui.connected) Text(I18n.tr("Подключитесь к серверу: пинг считается по рабочему туннелю."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-                            else if (live == null) Text(I18n.tr("Замеряю…"), style = MaterialTheme.typography.bodySmall)
-                            else {
-                                Text(I18n.tr("HTTP через Xray"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                val enoughJitter = DiagnosticPresentation.hasJitter(live.samples)
-                                val metrics: @Composable (Modifier) -> Unit = { modifier ->
-                                    GameMetric(modifier, "HTTP-задержка", if (live.last >= 0) "${live.last} мс" else "—", if (live.last >= 0) col(live.last) else Pal.Gray)
-                                }
-                                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                if (VitrumAdaptiveLayout.stackTraffic(maxWidth.value, androidx.compose.ui.platform.LocalDensity.current.fontScale)) {
-                                    metrics(Modifier.fillMaxWidth())
-                                    GameMetric(Modifier.fillMaxWidth(), "Джиттер", if (enoughJitter) "${live.jitter} мс" else "—", MaterialTheme.colorScheme.onSurface)
-                                    GameMetric(Modifier.fillMaxWidth(), "Без HTTP-ответа", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
-                                } else {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        metrics(Modifier.weight(1f))
-                                        GameMetric(Modifier.weight(1f), "Джиттер", if (enoughJitter) "${live.jitter} мс" else "—", MaterialTheme.colorScheme.onSurface)
-                                        GameMetric(Modifier.weight(1f), "Без HTTP-ответа", if (live.samples.isNotEmpty()) "${live.loss}%" else "—", if (live.samples.isEmpty()) Pal.Gray else if (live.loss == 0) Pal.Green else Pal.Amber)
+            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()
+                    .padding(horizontal = VitrumVisualTokens.PAGE_GUTTER.dp)) {
+                    PageHeader("Smart Gaming 2.0", { AppState.showGame = false })
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.SECTION_GAP.dp)) {
+                        Panel {
+                            Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+                                verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
+                                Text(I18n.tr("Цель замера") + ": " + ui.target,
+                                    style = MaterialTheme.typography.bodyMedium)
+                                Button({ model.test() }, Modifier.fillMaxWidth().heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp),
+                                    enabled = block == GameTestBlock.READY,
+                                    shape = RoundedCornerShape(VitrumVisualTokens.ACTION_RADIUS.dp)) {
+                                    if (ui.busy) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
                                     }
+                                    Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Запустить тест"))
                                 }
+                                val reason = when (block) {
+                                    GameTestBlock.NO_SERVERS -> "Добавьте сервер, чтобы запустить тест."
+                                    GameTestBlock.INVALID_TARGET -> "Некорректный адрес или порт."
+                                    GameTestBlock.UNSAVED_TARGET -> "Сохраните или отмените изменения цели."
+                                    else -> null
                                 }
-                                Text(
-                                    I18n.tr(if (live.avg >= 0) "Среднее: ${live.avg} мс" else "Нет ответов"),
-                                    Modifier.padding(top = 8.dp),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                val sm = live.samples
-                                val top = GameAnalysisPolicy.chartScale(listOf(sm))
-                                Text(I18n.tr("История HTTP-замеров") + " · " + I18n.tr("{0} мс".replace("{0}", top.toString())),
-                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                GameSeriesChart(sm, sm.size, top)
-                                Text(I18n.tr("× — нет HTTP-ответа; пустые позиции не измерялись. Числа в мс."),
+                                reason?.let { Text(I18n.tr(it), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error) }
+                                ProbeTaskNotice(probeTasks, setOf(ProbeKind.GAME), model::cancelProbe)
+                                Text(I18n.tr("Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton({ targetExpanded = !targetExpanded },
+                                    enabled = !targetChanged, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text(I18n.tr(if (targetExpanded || targetChanged) "Свернуть" else "Настройки замера"))
+                                }
+                                if (targetExpanded || targetChanged) {
+                                    GameTargetEditor(targetDraft, targetValid, targetChanged, ui.busy,
+                                        onChange = { targetDraft = it },
+                                        onSave = { model.setTarget(targetDraft.trim()) },
+                                        onDiscard = { targetDraft = ui.target })
+                                }
+                            }
+                        }
+
+                        HomeSectionHeading("Результаты теста")
+                        if (res.isEmpty()) {
+                            Panel {
+                                Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Пока нет результатов"),
+                                    Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            if (targetChanged) Text(I18n.tr("Результаты относятся к сохранённой цели."),
+                                style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                            if (recommended != null) {
+                                GameRecommendationCard(recommended, ui.connected, recommended.id == ui.selectedId) {
+                                    // Revalidate the actual row against the current repository on click.
+                                    if (model.canRecommend(recommended)) choose(recommended)
+                                    else AppState.message = I18n.tr("Рекомендация устарела, повторите тест")
+                                }
+                            } else if (!ui.busy && !targetChanged) {
+                                Text(I18n.tr("Нет актуальной рекомендации"), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            res.forEach { row ->
+                                val isCompared = compared.any { it.id == row.id }
+                                GameResultCard(row, ui.selectedId == row.id, recommended === row,
+                                    isCompared, canChoose = !ui.busy,
+                                    canCompare = !ui.busy && (isCompared || compared.size < GameAnalysisPolicy.COMPARE_LIMIT),
+                                    onChoose = { choose(row) },
+                                    onCompare = { comparedIds = GameAnalysisPolicy.toggle(comparedIds, row.id, res) })
+                            }
+                            GameBatchOverviewPanel(GameAnalysisPolicy.overview(res))
+                            if (!ui.busy && compared.isNotEmpty()) GameComparisonPanel(compared)
+                        }
+
+                        HomeSectionHeading("Игровой режим")
+                        GameLivePanel(ui, model::setMode)
+                        HomeSectionHeading("Игры на телефоне")
+                        Panel {
+                            Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+                                verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
+                                Text(I18n.tr("Выберите игры и пустите через VPN только их или, наоборот, мимо VPN. Выбрано программ: ${ui.apps.size}."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                AdaptiveActionPair(
+                                    first = { FilledTonalButton({ model.addGames(installedGames()) }, it.heightIn(min = 48.dp)) {
+                                        Text(I18n.tr("Найти игры"))
+                                    } },
+                                    second = { FilledTonalButton({ routing.openApps(AppsPickerEntry.GAME) }, it.heightIn(min = 48.dp)) {
+                                        Text(I18n.tr("Выбрать вручную"))
+                                    } })
+                                Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) {
+                                    model.setAppMode(it)
+                                }
+                                Text(I18n.tr("«Только выбранные» значит, что через VPN идут лишь отмеченные программы, остальное напрямую. Применяется при следующем подключении."),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-
                         }
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
-                GroupTitle("Цель замера")
-                Panel {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(targetDraft, { targetDraft = it }, Modifier.fillMaxWidth(), singleLine = true, enabled = !ui.busy,
-                            isError = !targetValid, label = { Text(I18n.tr("Цель замера")) },
-                            supportingText = { Text(I18n.tr(if (!targetValid) "Некорректный адрес или порт." else "http://адрес или хост[:порт] веб-сервера: замеряется задержка HTTP-запросов по открытому туннелю. Игровые UDP-порты так измерить нельзя.")) })
-                        FilledTonalButton({ model.setTarget(targetDraft.trim()) }, enabled = targetChanged && targetValid && !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(I18n.tr("Сохранить")) }
-                    }
-                }
-                GroupTitle("Smart Gaming")
-                Panel {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(I18n.tr("Для каждого из 10 лучших серверов (сначала избранные) делает 12 замеров по уже открытому туннелю: задержка, джиттер, потери. Подключаться к VPN не нужно."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button({ model.test() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.busy && ui.hasServers && !targetChanged && targetValid, shape = RoundedCornerShape(14.dp)) {
-                                if (ui.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                                Text(I18n.tr(if (ui.busy) "Идёт тест…" else "Запустить тест")) }
-                        ProbeTaskNotice(probeTasks, setOf(ProbeKind.GAME), model::cancelProbe)
-                        val recommended = ui.recommendation.takeUnless { targetChanged || ui.busy }
-                        recommended?.let { best ->
-                            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(I18n.tr("Рекомендован для текущей HTTP-цели"), style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    Text(best.name, style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    Text(I18n.tr("${best.avg} мс") + " · " + I18n.tr("джиттер ${best.jitter} мс · потери ${best.loss}% · мин ${best.min}/макс ${best.max}"),
-                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    Text(I18n.tr("Успешные ответы: ${best.successCount}/${best.sampleCount}"),
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                }
-                            }
-                        }
-                        if (res.isNotEmpty()) GameBatchOverviewPanel(GameAnalysisPolicy.overview(res))
-                        if (targetChanged && res.isNotEmpty()) Text(I18n.tr("Результаты относятся к сохранённой цели."),
-                            style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-                        if (!ui.busy && compared.isNotEmpty()) GameComparisonPanel(compared)
-                        Text(I18n.tr("Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        res.forEach { r ->
-                            val isSelected = ui.selectedId == r.id
-                            val isCompared = compared.any { it.id == r.id }
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .semantics { selected = isSelected }
-                                    .clickable(enabled = !ui.busy, role = Role.Button) { choose(r) }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (recommended === r) { Icon(RayIcons.StarFilled, null, Modifier.size(14.dp), tint = Pal.Amber); Spacer(Modifier.width(5.dp)) }
-                                        Text(splitFlag(r.name).second, style = MaterialTheme.typography.titleSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Text(when {
-                                        r.sampleCount == 0 -> I18n.tr("Нет данных")
-                                        r.avg >= 0 -> I18n.tr("джиттер ${r.jitter} мс · потери ${r.loss}% · мин ${r.min}/макс ${r.max}")
-                                        else -> I18n.tr("нет ответа")
-                                    }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(I18n.tr("Успешные ответы: ${r.successCount}/${r.sampleCount}") +
-                                        " · " + I18n.tr("Выполнено замеров: ${r.sampleCount}/${SmartGamingPolicy.SERIES_SIZE}"),
-                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (r.sampleCount < SmartGamingPolicy.SERIES_SIZE && r.note.isNotBlank()) {
-                                        Text(I18n.tr(r.note), style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                if (isSelected) {
-                                    Icon(RayIcons.Check, null, Modifier.padding(end = 6.dp).size(18.dp),
-                                        tint = MaterialTheme.colorScheme.primary)
-                                }
-                                Text(if (r.avg >= 0) I18n.tr("${r.avg} мс") else "—", color = col(r.avg), fontWeight = FontWeight.Bold)
-                            }
-                            FilterChip(
-                                selected = isCompared,
-                                onClick = { comparedIds = GameAnalysisPolicy.toggle(comparedIds, r.id, res) },
-                                enabled = !ui.busy && (isCompared || compared.size < GameAnalysisPolicy.COMPARE_LIMIT),
-                                label = { Text(I18n.tr(if (isCompared) "В сравнении" else "Сравнить")) }
-                            )
-                        }
-                        recommended?.takeIf { it.id != ui.selectedId }?.let { best ->
-                            TextButton({
-                                if (model.canRecommend(best)) choose(best)
-                                else AppState.message = I18n.tr("Рекомендация устарела, повторите тест")
-                            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Text(I18n.tr(if (ui.connected) "Переключиться на лучший сервер" else "Выбрать лучший сервер"))
-                            }
-                        }
-                    }
-                }
-                GroupTitle(I18n.tr("Игры на телефоне"))
-                Panel {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(I18n.tr("Выберите игры и пустите через VPN только их или, наоборот, мимо VPN. Выбрано программ: ${ui.apps.size}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton({ model.addGames(installedGames()) }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Найти игры")) }
-                            FilledTonalButton({ routing.openApps(AppsPickerEntry.GAME) }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать вручную")) }
-                        }
-                        Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.setAppMode(it) }
-                        Text(I18n.tr("«Только выбранные» значит, что через VPN идут лишь отмеченные программы, остальное напрямую. Применяется при следующем подключении."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -234,3 +183,158 @@ internal fun MainActivity.GameDialog() {
     }
 }
 
+@Composable
+private fun GameTargetEditor(draft: String, valid: Boolean, changed: Boolean, busy: Boolean,
+                             onChange: (String) -> Unit, onSave: () -> Unit, onDiscard: () -> Unit) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    OutlinedTextField(draft, onChange, Modifier.fillMaxWidth(), singleLine = true, enabled = !busy,
+        isError = !valid, label = { Text(I18n.tr("Цель замера")) },
+        supportingText = { Text(I18n.tr(if (!valid) "Некорректный адрес или порт." else
+            "http://адрес или хост[:порт] веб-сервера: замеряется задержка HTTP-запросов по открытому туннелю. Игровые UDP-порты так измерить нельзя.")) })
+    AdaptiveActionPair(
+        first = { FilledTonalButton(onSave, it.heightIn(min = 48.dp), enabled = changed && valid && !busy) {
+            Text(I18n.tr("Сохранить"))
+        } },
+        second = { TextButton(onDiscard, it.heightIn(min = 48.dp), enabled = changed && !busy) {
+            Text(I18n.tr("Отменить изменения"))
+        } })
+    Text(I18n.tr("Для каждого из 10 лучших серверов (сначала избранные) делает 12 замеров по уже открытому туннелю: задержка, джиттер, потери. Подключаться к VPN не нужно."),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun GameResultMetricsText(row: GameRow, color: Color) {
+    val metric = GameDashboardPolicy.metrics(row)
+    fun duration(value: Int?): String = value?.let { I18n.tr("$it мс") } ?: "—"
+    Text(I18n.tr("Джиттер") + ": " + duration(metric.jitter) + " · " +
+        I18n.tr("Без HTTP-ответа") + ": " + (metric.noResponse?.let { "$it%" } ?: "—"),
+        style = MaterialTheme.typography.bodySmall, color = color)
+    if (metric.minimum != null && metric.maximum != null) {
+        Text(I18n.tr("Минимум / максимум") + ": " + duration(metric.minimum) + " / " + duration(metric.maximum),
+            style = MaterialTheme.typography.bodySmall, color = color)
+    }
+    Text(I18n.tr("Успешные ответы: ${row.successCount}/${row.sampleCount}") +
+        " · " + I18n.tr("Выполнено замеров: ${row.sampleCount}/${SmartGamingPolicy.SERIES_SIZE}"),
+        style = MaterialTheme.typography.labelSmall, color = color)
+}
+
+@Composable
+private fun GameRecommendationCard(row: GameRow, connected: Boolean, selected: Boolean, onChoose: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(VitrumVisualTokens.PANEL_RADIUS.dp),
+        color = scheme.primaryContainer) {
+        Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+            verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
+            Text(I18n.tr("Рекомендован для текущей HTTP-цели"),
+                style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer)
+            Text(row.name, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, color = scheme.onPrimaryContainer)
+            Text(I18n.tr("${row.avg} мс"), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                color = scheme.onPrimaryContainer)
+            GameResultMetricsText(row, scheme.onPrimaryContainer)
+            if (selected) Text(I18n.tr("Выбран"), style = MaterialTheme.typography.labelLarge,
+                color = scheme.onPrimaryContainer)
+            else Button(onChoose, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(I18n.tr(if (connected) "Переключиться на лучший сервер" else "Выбрать лучший сервер"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameResultCard(row: GameRow, selected: Boolean, recommended: Boolean, compared: Boolean,
+                           canChoose: Boolean, canCompare: Boolean, onChoose: () -> Unit, onCompare: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val metrics = GameDashboardPolicy.metrics(row)
+    Panel {
+        Column(Modifier.fillMaxWidth().semantics { this.selected = selected }
+            .clickable(enabled = canChoose, role = Role.Button, onClickLabel = I18n.tr("Выбрать сервер"), onClick = onChoose)
+            .padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(splitFlag(row.name).second, Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (selected) scheme.primary else scheme.onSurface,
+                    maxLines = UiValuePolicy.detailLines(LocalDensity.current.fontScale, 2), overflow = TextOverflow.Ellipsis)
+                if (recommended) Icon(RayIcons.StarFilled, null, Modifier.size(18.dp), tint = Pal.Amber)
+                if (selected) Icon(RayIcons.Check, null, Modifier.size(18.dp), tint = scheme.primary)
+            }
+            Text(I18n.tr("HTTP-задержка") + ": " + (metrics.average?.let { I18n.tr("$it мс") } ?: "—"),
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = metrics.average?.let(::gameLatencyColor) ?: scheme.onSurfaceVariant)
+            val status = when {
+                row.sampleCount == 0 -> "Нет данных"
+                row.successCount == 0 -> "Нет ответа"
+                !SmartGamingPolicy.recordable(row) -> "Неполная серия"
+                else -> "Полная серия"
+            }
+            Text(I18n.tr(status), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            GameResultMetricsText(row, scheme.onSurfaceVariant)
+            if (row.sampleCount < SmartGamingPolicy.SERIES_SIZE && row.note.isNotBlank()) {
+                Text(I18n.tr(row.note), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+        }
+        HorizontalDivider(color = scheme.outlineVariant)
+        FilterChip(selected = compared, onClick = onCompare, enabled = canCompare,
+            modifier = Modifier.padding(horizontal = VitrumVisualTokens.CONTENT_PADDING.dp).heightIn(min = 48.dp),
+            label = { Text(I18n.tr(if (compared) "В сравнении" else "Сравнить")) })
+    }
+}
+
+@Composable
+private fun GameLivePanel(ui: GameUiState, onMode: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val live = ui.live
+    Panel {
+        SwitchRow(I18n.tr("Включить"),
+            I18n.tr("Живой пинг, джиттер и потери через туннель (идут и в уведомление). UDP разрешён даже при «Только TCP», на соединении с сервером включён TCP NoDelay (небольшой выигрыш)."),
+            ui.mode, onMode)
+        if (ui.mode) {
+            HorizontalDivider(color = scheme.outlineVariant)
+            Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+                verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
+                if (!ui.connected) Text(I18n.tr("Подключитесь к серверу: пинг считается по рабочему туннелю."),
+                    style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                else if (live == null) Text(I18n.tr("Замеряю…"), style = MaterialTheme.typography.bodySmall)
+                else {
+                    Text(I18n.tr("HTTP через Xray"), style = MaterialTheme.typography.titleSmall,
+                        color = scheme.onSurfaceVariant)
+                    val jitter = DiagnosticPresentation.hasJitter(live.samples)
+                    val metric: @Composable (Modifier) -> Unit = { modifier ->
+                        GameMetric(modifier, "HTTP-задержка", if (live.last >= 0) "${live.last} мс" else "—",
+                            if (live.last >= 0) gameLatencyColor(live.last) else scheme.onSurfaceVariant)
+                    }
+                    val jitterMetric: @Composable (Modifier) -> Unit = { modifier ->
+                        GameMetric(modifier, "Джиттер", if (jitter) "${live.jitter} мс" else "—", scheme.onSurface)
+                    }
+                    val lossMetric: @Composable (Modifier) -> Unit = { modifier ->
+                        GameMetric(modifier, "Без HTTP-ответа", if (live.samples.isNotEmpty()) "${live.loss}%" else "—",
+                            if (live.samples.isEmpty()) scheme.onSurfaceVariant else if (live.loss == 0) Pal.Green else Pal.Amber)
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        if (VitrumAdaptiveLayout.stackTraffic(maxWidth.value, LocalDensity.current.fontScale)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                metric(Modifier.fillMaxWidth()); jitterMetric(Modifier.fillMaxWidth()); lossMetric(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                metric(Modifier.weight(1f)); jitterMetric(Modifier.weight(1f)); lossMetric(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Text(I18n.tr(if (live.avg >= 0) "Среднее: ${live.avg} мс" else "Нет ответов"),
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    val samples = live.samples
+                    val top = GameAnalysisPolicy.chartScale(listOf(samples))
+                    Text(I18n.tr("История HTTP-замеров") + " · " + I18n.tr("$top мс"),
+                        style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    GameSeriesChart(samples, samples.size, top)
+                    Text(I18n.tr("× — нет HTTP-ответа; пустые позиции не измерялись. Числа в мс."),
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}

@@ -51,6 +51,10 @@ object Demo {
         }
         servers = screen == "servers-sheet"
         settingsPage = screen.substringAfter("settings:", "").ifEmpty { null }
+        AppState.gameBusy = false
+        AppState.gameMode = false
+        AppState.gameLive = null
+        AppState.gameResults = emptyList()
         when (screen) {
             "routing" -> {
                 AppState.activeProfile = AppState.profiles.firstOrNull()?.id ?: "default"
@@ -63,11 +67,26 @@ object Demo {
             "shield" -> AppState.showShield = true
             "game" -> AppState.showGame = true
             "journal" -> AppState.showJournal = true
-            "game-results" -> {
-                AppState.gameResults = listOf(
-                    GameRow("demo-1", "Нидерланды · Амстердам", 48, 41, 60, 4, 0, 50, "", 12, 12),
-                    GameRow("demo-0", "Германия · Франкфурт", 63, 56, 79, 6, 0, 68, "", 12, 12)
-                )
+            "game-results", "game-partial", "game-busy", "game-live" -> {
+                // In-memory measurements deliberately generated for UI only. Demo cannot start probes or recommend a server.
+                val byId = AppState.servers.associateBy { it.id }
+                fun fixture(id: String, samples: List<Int>, note: String = "") =
+                    GameStats.row(id, byId.getValue(id).name, Series(50, samples, note))
+                when (screen) {
+                    "game-results" -> AppState.gameResults = listOf(
+                        fixture("demo-1", listOf(41, 48, 46, 60, 48, 47, 49, 44, 50, 48, 45, 50)),
+                        fixture("demo-0", listOf(56, 63, 65, 79, 63, 60, 62, 66, 58, 64, 59, 61))
+                    )
+                    "game-partial" -> AppState.gameResults = listOf(
+                        fixture("demo-1", listOf(48, -1), "Отменено"),
+                        fixture("demo-0", emptyList(), "Отменено")
+                    )
+                    "game-busy" -> AppState.gameBusy = true
+                    "game-live" -> {
+                        AppState.gameMode = true
+                        AppState.gameLive = GameStats.live(listOf(42, 48, -1, 49, 50))
+                    }
+                }
                 AppState.showGame = true
             }
             "journal-traffic" -> {
