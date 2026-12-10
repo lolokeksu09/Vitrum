@@ -1531,3 +1531,5 @@ S	Максимум за день	Daily maximum
 S	Новые дни слева. Нажмите на день; прокрутите для остальных.	Newest days on the left. Tap a day; scroll to see the rest.
 S	Нет записи за этот день	No record for this day
 S	Счётчики приложения во время работы VPN. Пропуски не означают нулевой трафик устройства; мобильная разбивка приблизительная.	App counters while VPN is running. Gaps do not mean zero device traffic; the mobile breakdown is approximate.
+S	Показать все страны	Show all countries
+S	По фильтрам: {0} из {1}	Filtered servers: {0} of {1}

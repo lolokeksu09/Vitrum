@@ -33,6 +33,8 @@ internal class CatalogGeographyBuilder {
 
 internal data class AtlasCluster(val column: Int, val row: Int, val countries: List<CatalogCountry>) {
     val key: String get() = "$column:$row"
+    // Cell indices change with available width; country membership is the stable selection.
+    val membershipKey: String get() = countries.map { it.code }.sorted().joinToString(",")
     val count: Int get() = countries.sumOf { it.count }
     val hasSelected: Boolean get() = countries.any { it.hasSelected }
 }
@@ -40,15 +42,21 @@ internal data class AtlasCluster(val column: Int, val row: Int, val countries: L
 internal object AtlasLayout {
     const val ROWS = 4
     fun columns(widthDp: Float): Int = (widthDp / 48f).toInt().coerceIn(1, 10)
-    fun clusters(countries: List<CatalogCountry>, columns: Int): List<AtlasCluster> {
+    fun rows(widthDp: Float): Int = (widthDp / 2f / 48f).toInt().coerceIn(1, 6)
+    fun clusters(countries: List<CatalogCountry>, columns: Int, rows: Int = ROWS): List<AtlasCluster> {
         val cols = columns.coerceIn(1, 10)
+        val rowCount = rows.coerceIn(1, 6)
         return countries.mapNotNull { country ->
             val point = CountryAtlas.point(country.code) ?: return@mapNotNull null
             val x = (point.x * cols).toInt().coerceIn(0, cols - 1)
-            val y = (point.y * ROWS).toInt().coerceIn(0, ROWS - 1)
+            val y = (point.y * rowCount).toInt().coerceIn(0, rowCount - 1)
             (x to y) to country
         }.groupBy({ it.first }, { it.second }).map { (cell, rows) ->
             AtlasCluster(cell.first, cell.second, rows)
         }.sortedWith(compareBy<AtlasCluster> { it.row }.thenBy { it.column })
     }
 }
+
+/** Resolve a saved cluster only if its membership still exists in the current layout. */
+internal fun atlasClusterSelection(clusters: List<AtlasCluster>, membershipKey: String): AtlasCluster? =
+    clusters.firstOrNull { it.membershipKey == membershipKey && it.countries.size > 1 }

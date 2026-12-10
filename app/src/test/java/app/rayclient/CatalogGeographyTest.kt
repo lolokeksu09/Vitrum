@@ -19,6 +19,34 @@ class CatalogGeographyTest {
         assertEquals(CatalogCountry("NL", 1, 0, null, false), g.countries.last())
     }
 
+    @Test fun mapUsesAdaptiveCellsWithoutDroppingMappedCountries() {
+        val countries = listOf("DE", "NL", "US", "JP", "AU", "ZZ").map {
+            CatalogCountry(it, 1, 0, null, false)
+        }
+        for (width in listOf(288f, 328f, 379f, 568f, 648f)) {
+            val cols = AtlasLayout.columns(width)
+            val rows = AtlasLayout.rows(width)
+            assertTrue(width / cols >= 48f)
+            assertTrue(width / 2f / rows >= 48f)
+            val clusters = AtlasLayout.clusters(countries, cols, rows)
+            assertEquals(5, clusters.sumOf { it.count })
+            assertEquals(5, clusters.flatMap { it.countries }.map { it.code }.distinct().size)
+            assertTrue(clusters.all { it.column in 0 until cols && it.row in 0 until rows })
+        }
+    }
+
+    @Test fun clusterSelectionUsesMembershipNotRecycledCellIndex() {
+        val de = CatalogCountry("DE", 1, 0, null, false)
+        val nl = CatalogCountry("NL", 2, 1, 40, true)
+        val us = CatalogCountry("US", 3, 0, null, false)
+        val initial = AtlasCluster(1, 1, listOf(de, nl))
+        val moved = AtlasCluster(4, 2, listOf(nl, de))
+        assertEquals(moved, atlasClusterSelection(listOf(moved), initial.membershipKey))
+        assertNull(atlasClusterSelection(listOf(AtlasCluster(1, 1, listOf(de, us))), initial.membershipKey))
+        assertNull(atlasClusterSelection(listOf(AtlasCluster(1, 1, listOf(de))), initial.membershipKey))
+        assertNull(atlasClusterSelection(emptyList(), initial.membershipKey))
+    }
+
     @Test fun atlasProjectionAndClusteringAreBoundedAndDeterministic() {
         val rows = listOf(CatalogCountry("DE", 2, 1, 35, true),
             CatalogCountry("NL", 3, 0, null, false), CatalogCountry("US", 1, 0, null, false),

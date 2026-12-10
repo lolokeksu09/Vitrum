@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V35 catalog/atlas candidate follows V33–V34 Home. Compact catalog and fullscreen offline country map use Natural Earth land shapes, with original country-label and selection semantics preserved. Tests authored, exact-head CI and screenshot acceptance pending; no VPN, storage, signing or version change. See TESTING.md.
+
 V33–V34 Home dashboard candidate: one complete UI slice with shared geometry, compact orbital control and consistent action labels, selected server, traffic, tools and detailed evidence hierarchy. Source implementation and tests authored; exact-head CI and visual/physical acceptance pending. See TESTING.md. No version, signing, storage or VPN semantics change.
 
 [V32 / 2.2.0 / versionCode 302](releases/v2.2.0.md) is prepared on PR #295, not yet published. V31 exact tested tree `61604ef7e86aaf12fd0a77ed868bef0321860a01` passed three CI workflows; verified JVM XML archive 16331959459: 808 tests, 803 passed, five skipped, no failures or errors; SHA-256 `2ef145ed2b6c1657fa0807f4ebfb77c27c08eb88636df2d9595ec554d5ad4c96`. Verified showcase archive 16334595361 SHA-256 `2708f4c6eb2f9c575299909b6478bbb2932680e2aa1101f6c04086f3f75098d7`: 27 screenshots, navigation assertions passed. Visual review found the Shield ring label crossing its stroke at 200% font scale; V32 places large-text totals outside the ring. New exact-head CI and screenshot review required. No physical acceptance or new APK yet.

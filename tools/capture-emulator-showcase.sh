@@ -169,7 +169,7 @@ adb exec-out screencap -p > emulator-showcase/captures/home-shield-entry-android
 adb shell input keyevent 4
 sleep 2
 assert_label home-shield-return "Connect"
-# Expand the existing offline atlas via its actual visible accessibility node.
+# Open the fullscreen offline atlas via its real visible accessibility node.
 capture atlas-before servers dark en
 dump_ui atlas-before
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-before.xml tap-contains "Server map")"
@@ -179,6 +179,39 @@ dump_ui atlas-expanded
 python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml assert-contains "Schematic map based on flags in names." | tee -a emulator-showcase/navigation.txt
 adb exec-out screencap -p > emulator-showcase/captures/atlas-expanded-android13-demo.png
 adb shell pidof app.rayclient >/dev/null
+# Select a country using the accessible list, not a guessed map position.
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml tap-contains "🇩🇪 Germany")"
+adb shell input tap ${point}
+sleep 2
+assert_label atlas-filtered "Filtered servers: 1 of 9"
+assert_label atlas-filtered "Germany · Frankfurt"
+python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml absent "Netherlands · Amsterdam" | tee -a emulator-showcase/navigation.txt
+adb exec-out screencap -p > emulator-showcase/captures/atlas-filtered-android13-demo.png
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml tap-contains "Server map")"
+adb shell input tap ${point}
+sleep 2
+tap_label atlas-reset-entry "All countries"
+assert_label atlas-reset "All countries"
+assert_label atlas-reset "Netherlands · Amsterdam"
+# Back from the atlas must leave catalog selection and filters unchanged.
+dump_ui atlas-reset
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-reset.xml tap-contains "Server map")"
+adb shell input tap ${point}
+sleep 2
+adb shell input keyevent 4
+sleep 2
+assert_label atlas-back "Search by name"
+capture catalog-empty servers dark en --es vitrum_state empty
+assert_label catalog-empty "Nothing here yet"
+capture catalog-filter-empty servers light en --es vitrum_query unmatched-fixture
+assert_label catalog-filter-empty "Reset filters"
+tap_label catalog-filter-reset "Reset filters"
+assert_label catalog-filter-reset-result "Germany · Frankfurt"
+capture catalog-offline servers dark en --ez vitrum_offline true
+dump_ui catalog-offline
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-offline.xml assert-contains "No internet connection" | tee -a emulator-showcase/navigation.txt
+capture catalog-busy servers light en --ez vitrum_sub_busy true
+assert_label catalog-busy "Updating subscriptions…"
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
@@ -211,7 +244,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-filtered", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "game-results", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-traffic", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
