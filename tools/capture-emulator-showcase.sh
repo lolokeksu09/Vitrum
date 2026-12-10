@@ -393,6 +393,16 @@ tap_label network-dns-entry "Advanced DNS settings"
 assert_game_label network-dns-expanded "Plain DNS protocol"
 assert_game_label network-dns-strategy "DNS domain strategy"
 adb exec-out screencap -p > emulator-showcase/captures/network-dns-expanded-android13-demo.png
+capture network-fragment-entry settings:network dark en
+assert_game_label network-fragment-entry "TLS fragmentation"
+tap_label network-fragment-entry "TLS fragmentation"
+assert_game_label network-fragment-expanded "Bypassing blocks"
+adb exec-out screencap -p > emulator-showcase/captures/network-fragment-expanded-android13-demo.png
+capture network-fingerprint-entry settings:network light en
+assert_game_label network-fingerprint-entry "TLS fingerprint"
+tap_label network-fingerprint-entry "TLS fingerprint"
+assert_game_label network-fingerprint-expanded "chrome"
+adb exec-out screencap -p > emulator-showcase/captures/network-fingerprint-expanded-android13-demo.png
 capture network-tunnel-entry settings:network dark en
 assert_game_label network-tunnel-entry "Packet size (MTU)"
 tap_label network-tunnel-entry "Packet size (MTU)"
@@ -527,7 +537,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-network", "network-dns-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
