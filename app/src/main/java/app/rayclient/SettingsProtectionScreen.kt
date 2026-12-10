@@ -68,7 +68,7 @@ internal fun MainActivity.SettingsProtection(onOpenData: () -> Unit) {
         Panel(Modifier.padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(I18n.tr("Данные и резервные копии"), style = MaterialTheme.typography.titleMedium)
-                FilledTonalButton(onOpenData, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Открыть")) }
+                FilledTonalButton(onOpenData, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Открыть управление данными")) }
             }
         }
 }

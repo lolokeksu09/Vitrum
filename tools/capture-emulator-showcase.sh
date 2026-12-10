@@ -284,6 +284,7 @@ adb shell settings put system font_scale 1.0
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
+python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "update.json address (optional)" | tee -a emulator-showcase/navigation.txt
 assert_game_label settings-service-custom "Custom update source"
 tap_label settings-service-custom-entry "Custom update source"
 assert_game_label settings-service-custom-expanded "update.json address (optional)"
@@ -340,6 +341,13 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+capture settings-protection settings:protect light en
+assert_game_label settings-protection-data "Open data management"
+tap_label settings-protection-data-entry "Open data management"
+assert_label settings-protection-data-destination "Save backup"
+adb shell input keyevent 4
+sleep 2
+assert_label settings-protection-return "Protection"
 capture navigation-home home dark en
 tap_label nav-home Servers
 assert_label nav-servers "Search by name"

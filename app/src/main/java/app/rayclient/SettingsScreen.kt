@@ -107,7 +107,7 @@ internal fun MainActivity.SettingsTab() {
                                     Icon(RayIcons.Close, I18n.tr("Очистить поиск"))
                                 }
                             })
-                        val results = SettingsCatalog.search(settingsQuery, I18n::tr)
+                        val results = SettingsCatalog.search(settingsQuery, I18n::translate)
                         if (settingsQuery.isBlank()) {
                             SettingsGroup.entries.forEach { group ->
                                 HomeSectionHeading(group.title, Modifier.padding(top = 16.dp, bottom = 6.dp, start = 4.dp))

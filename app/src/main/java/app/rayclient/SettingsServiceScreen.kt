@@ -30,6 +30,8 @@ private fun MainActivity.SettingsMaintenance() {
     Panel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(I18n.tr("Оставьте пустым: проверка идёт по релизам проекта на GitHub (lolokeksu09/Vitrum), берётся файл под подпись вашей сборки. Запрос уходит на api.github.com и показывает GitHub ваш IP и версию приложения; больше ничего не отправляется. Автоматически не проверяется, пока вы не включите это ниже."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(I18n.tr(if (ui.updateUrl.isBlank()) "Источник: GitHub" else "Источник: пользовательский сервер"),
+                style = MaterialTheme.typography.titleSmall)
             if (ui.updateUrl.isBlank()) SwitchRow("Проверять раз в сутки (GitHub)", "При открытии приложения, не чаще раза в сутки. По умолчанию выключено.", ui.updAutoDefault) { model.setUpdAutoDefault(it) }
             FilledTonalButton({ model.checkUpdate() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Проверить сейчас")) }
             var customExpanded by rememberSaveable { mutableStateOf(ui.updateUrl.isNotBlank()) }
@@ -37,8 +39,8 @@ private fun MainActivity.SettingsMaintenance() {
                 Text(I18n.tr(if (customExpanded) "Скрыть подробности" else "Свой источник обновлений"))
             }
             if (customExpanded) {
-            OutlinedTextField(ui.updateUrl, { model.setUpdateUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла update.json (необязательно)")) })
-            Text(I18n.tr("Файл на вашем сервере:") + " " + """{"version":"0.9.0","code":14,"url":"https://…/${BRAND}.apk","sha256":"…","notes":"…"}. """ + I18n.tr("Проверка раз в сутки при открытии."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(ui.updateUrl, { model.setUpdateUrl(it.trim()) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Адрес файла update.json (необязательно)")) })
+                Text(I18n.tr("Файл на вашем сервере:") + " " + """{"version":"0.9.0","code":14,"url":"https://…/${BRAND}.apk","sha256":"…","notes":"…"}. """ + I18n.tr("Проверка раз в сутки при открытии."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

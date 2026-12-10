@@ -20,8 +20,7 @@ class SettingsSearchTest {
     }
 
     @Test fun removedPrivilegeSettingsAreNotSearchable() {
-        listOf("protect", "routes", "connect", "auto", "network", "look", "service",
-            "traffic", "diagnostics", "help", "about").forEach { page ->
+        SettingsDestination.entries.map { it.id }.forEach { page ->
             assertFalse(SettingsSearch.matches("root", "", SettingsSearchKeywords.forPage(page)))
             assertFalse(page, SettingsSearch.matches("рут-доступ", "", SettingsSearchKeywords.forPage(page)))
             assertFalse(page, SettingsSearch.matches("рут функции", "", SettingsSearchKeywords.forPage(page)))
