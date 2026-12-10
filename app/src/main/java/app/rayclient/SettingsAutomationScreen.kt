@@ -50,9 +50,9 @@ internal fun MainActivity.SettingsAutomation() {
                 }
             }
         }
-        GroupTitle("Сценарии", "Приложение само меняет настройки при смене типа сети: Wi-Fi, мобильная сеть или роуминг. Действует в момент смены сети, а не всё время.")
+        GroupTitle("Сценарии", "Приложение следит за сетью (небольшое уведомление) и при смене Wi-Fi, мобильной сети или роуминга само включает или выключает VPN, меняет профиль маршрутизации и kill switch. Действует при смене типа сети, а не всё время.")
         Panel {
-            SwitchRow("Сценарии по типу сети", "Приложение следит за сетью (небольшое уведомление) и при смене Wi-Fi, мобильной сети или роуминга само включает или выключает VPN, меняет профиль маршрутизации и kill switch. Действует при смене типа сети, а не всё время.", ui.scenariosOn) {
+            SwitchRow("Сценарии по типу сети", "Меняет VPN и профиль при смене сети.", ui.scenariosOn) {
                 model.setScenariosOn(it) }
             if (ui.scenariosOn) {
                 Divider()
@@ -118,11 +118,11 @@ internal fun MainActivity.SettingsAutomation() {
         }
 
         val networkPolicy = ui.networkPolicy
-        GroupTitle("Выбор сервера по сети", "Назначьте отдельный сервер для Wi-Fi, мобильной сети, роуминга и конкретных Wi-Fi сетей. При смене сети используется существующий защищённый механизм переключения. Ручной выбор действует до следующей смены сети. Для открытой Wi-Fi используется только отдельное назначение.")
+        GroupTitle("Выбор сервера по сети", "Назначьте отдельный сервер для Wi-Fi, мобильной сети, роуминга и конкретных Wi-Fi сетей. При смене сети используется существующий защищённый механизм переключения. Ручной выбор действует до следующей смены сети. Для открытой Wi-Fi используется только отдельное назначение." + "\n" + "При включении приложение следит за сетью и выбирает назначенный сервер. Если сервер удалён или недоступен, текущий выбор не подменяется.")
         Panel {
             SwitchRow(
                 "Автовыбор сервера по сети",
-                "При включении приложение следит за сетью и выбирает назначенный сервер. Если сервер удалён или недоступен, текущий выбор не подменяется.",
+                "Выбирает назначенный сервер при смене сети.",
                 networkPolicy.enabled
             ) {
                 model.setNetworkEnabled(it)
@@ -133,6 +133,8 @@ internal fun MainActivity.SettingsAutomation() {
             AutomationDisclosure("Назначения серверов", I18n.tr("Назначено серверов: $assigned"),
                 "assignments" in expanded, { toggle("assignments") }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!networkPolicy.enabled) Text(I18n.tr("Включите автовыбор, чтобы изменить назначения."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 NetworkServerPicker("Wi-Fi по умолчанию", networkPolicy.wifiServerId, networkPolicy.enabled) { id ->
                     model.assignNetwork(NetworkAssignment.WIFI, id)
                 }

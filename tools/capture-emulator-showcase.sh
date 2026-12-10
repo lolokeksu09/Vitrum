@@ -425,6 +425,7 @@ assert_game_label automation-network "Automatic server selection by network"
 assert_game_label automation-assignments "Server assignments"
 python3 tools/showcase-ui-assert.py emulator-showcase/automation-assignments.xml absent "Default Wi-Fi" | tee -a emulator-showcase/navigation.txt
 tap_label automation-assignments "Server assignments"
+assert_game_label automation-assignments-disabled "Enable automatic selection to edit assignments."
 assert_game_label automation-wifi "Default Wi-Fi"
 assert_game_label automation-open-wifi "Open Wi-Fi"
 adb exec-out screencap -p > emulator-showcase/captures/automation-assignments-android13-demo.png
