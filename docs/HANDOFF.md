@@ -6,6 +6,16 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V41 energy block: avoid date resolution for empty traffic samples and reuse unchanged traffic JSON within the same day. Existing sampling, save and limit-check cadence preserved. All five planned source blocks are now present in #318; four additional regression cases authored. Final CI and physical CPU/PSS/startup/energy measurements pending.
+
+V41 startup block: remove root dialog's eager full diagnostic subscription; observe only owned report, preserving generation invalidation and global report delivery. Four focused tests authored. Exact CI and measured startup improvement pending.
+
+V41 memory block: cap routing app icon LRU at 3 MiB of charged allocations (maximum 96 entries); release on dialog disposal and reject late inserts. Preserve icon size and selection. Three deterministic budget tests authored; exact revision CI and physical memory profiling pending.
+
+V41 second optimization: isolate app-traffic presentation from full diagnostics and defer initial full-state computation until required. Same PR #318; first component passed all 3 workflows at 82d33b2. Combined revision and device performance qualification pending.
+
+V41 catalog performance candidate: active-collector metadata reuse with exact source/ping/selection invalidation, unchanged health reads and filtering. Deterministic work-count regression and cancellation tests added. Exact CI and physical performance profiling pending; no battery or latency improvement claimed.
+
 [V2.2.2 / 304](releases/v2.2.2.md): all 13 settings PRs integrated in candidate #317 targeting main; release version prepared, final exact-head qualification pending. #305–#312 passed three workflows each; #316 startup fetch failed with HTTP 503/504 before application launch and was rerun. No gates waived. No publication or merge yet.
 
 Final settings candidates: Appearance and Traffic, with effective theme preview, compact preferences, on-demand limit editor and separate history reset. Stacked on Data #316; combined to recover the previously interrupted Appearance delivery. Actual CI and visual acceptance pending.

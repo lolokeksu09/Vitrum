@@ -71,6 +71,7 @@ internal object CatalogProjection {
     fun build(source: CatalogSource, filters: CatalogFilters, internet: Boolean,
               stats: (String) -> Stat?, rank: (Stat?, Int?) -> Double = Health::rankFromStats,
               previousRows: List<CatalogRow> = emptyList(),
+              metadataCache: CatalogMetadataCache = CatalogMetadataCache(),
               checkActive: () -> Unit = {}): CatalogUiState {
         // Per projection only: no retained cache of server links or expired daily stats.
         val history = HashMap<String, Stat?>()
@@ -79,27 +80,13 @@ internal object CatalogProjection {
             if (!history.containsKey(link)) history[link] = stats(link)
             return history[link]
         }
-        // One cancellable metadata pass: decode each flag once and count groups
-        // without creating intermediate lists of all names/subscription IDs.
-        val flagById = HashMap<String, String?>()
-        val geography = CatalogGeographyBuilder()
-        val counts = HashMap<String, Int>()
-        val autoCounts = HashMap<String, Int>()
-        var hasAuto = false
-        for (server in source.servers) {
-            checkActive()
-            val flag = Countries.flagCode(server.name)
-            flagById[server.id] = flag
-            geography.add(flag, source.pings[server.id], server.id == source.selectedId)
-            val auto = server.isAuto
-            if (auto) hasAuto = true
-            server.subId?.let { id ->
-                counts[id] = (counts[id] ?: 0) + 1
-                if (auto) autoCounts[id] = (autoCounts[id] ?: 0) + 1
-            }
-        }
-        val atlas = geography.build()
-        val countries = atlas.countries.map { it.code to it.count }
+        val metadata = metadataCache.get(source, checkActive)
+        val flagById = metadata.flags
+        val counts = metadata.counts
+        val autoCounts = metadata.autoCounts
+        val hasAuto = metadata.hasAuto
+        val atlas = metadata.geography
+        val countries = metadata.countries
         val country = filters.country.takeIf { code -> countries.any { it.first == code } }.orEmpty()
         val matching = source.servers.filter {
             checkActive()
@@ -159,12 +146,13 @@ internal class ServerCatalogViewModel(
     val state = flow {
         // Scoped to the active upstream subscription; no separate persistent row cache.
         var previousRows = emptyList<CatalogRow>()
+        val metadataCache = CatalogMetadataCache()
         emitAll(combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
             Triple(source, filter, online)
         }.mapLatest { (source, filter, online) ->
             val next = withContext(Dispatchers.Default) {
                 CatalogProjection.build(source, filter, online, repository::stats,
-                    previousRows = previousRows, checkActive = { ensureActive() })
+                    previousRows = previousRows, metadataCache = metadataCache, checkActive = { ensureActive() })
             }
             previousRows = next.comparisonRows
             next

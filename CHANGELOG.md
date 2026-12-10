@@ -1,5 +1,14 @@
 # Vitrum Changelog
 
+## Unreleased — V41 catalog performance candidate
+
+- Reuse catalog metadata across search/filter and unrelated updates while preserving fresh history, current measurements, selection and cancellation.
+- Add deterministic work-count and invalidation regressions.
+- Avoid constructing full diagnostics and ranking server candidates when viewing app traffic; independent lifecycle-scoped observation.
+- Bound the dialog-local app icon cache by allocation bytes and release it on disposal.
+- Avoid eager full diagnostics and server ranking in the root report dialog; observe only the validated report.
+- Avoid zero-delta daily-log date work and repeated same-day serialization of unchanged history, preserving accounting and persistence cadence. Device performance measurement pending.
+
 ## Vitrum 2.2.2 (304) — settings redesign candidate (not published)
 
 [Scope and release gates](docs/releases/v2.2.2.md)

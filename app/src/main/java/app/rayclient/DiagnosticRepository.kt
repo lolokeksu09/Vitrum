@@ -12,6 +12,9 @@ import kotlinx.coroutines.ensureActive
 
 internal data class ProbeSession(val serverId: String?, val since: Long, val token: Long, val path: String, val ready: Boolean,
     val link: String? = null)
+/** Independent traffic presentation; unrelated diagnostics must not be evaluated to read it. */
+internal data class DiagnosticAppTrafficState(val appTraffic: AppTraffic.Result?, val appTrafficBusy: Boolean)
+
 internal data class DiagnosticUiState(
     val report: String?, val diagnosticBusy: Boolean, val speed: SpeedResult?,
     val appTraffic: AppTraffic.Result?, val appTrafficBusy: Boolean,
@@ -28,6 +31,15 @@ internal class DiagnosticOwner(private val session: ProbeSession, private val li
         active && !frozen && !demo && matches(current, currentLink)
     fun allowsTransport(current: ProbeSession, active: Boolean, frozen: Boolean, demo: Boolean): Boolean =
         active && !frozen && !demo && transport == current
+}
+
+/** The root dialog only needs a validated report. An absent report requires no catalog/session read. */
+internal fun visibleDiagnosticReport(report: String?, owner: DiagnosticOwner?, demo: Boolean,
+                                     current: () -> ProbeSession): String? {
+    if (report == null || demo) return report
+    if (owner == null) return null
+    val session = current()
+    return report.takeIf { owner.matches(session, session.link) }
 }
 
 internal fun requireDiagnosticActive(allowed: () -> Boolean) {
@@ -48,6 +60,9 @@ internal object DiagnosticRequestPolicy {
 internal interface DiagnosticRepository {
     val snapshots: Flow<DiagnosticUiState>
     fun current(): DiagnosticUiState
+    val reports: Flow<String?>
+    val appTrafficSnapshots: Flow<DiagnosticAppTrafficState>
+    fun currentAppTraffic(): DiagnosticAppTrafficState
     suspend fun run(kind: DiagnosticKind, server: Server?, owner: DiagnosticOwner): String
     suspend fun speed(session: ProbeSession, url: String): SpeedResult
     suspend fun traffic(period: AppTraffic.Period): AppTraffic.Result?
@@ -73,8 +88,14 @@ internal class LegacyDiagnosticRepository(context: Context) : DiagnosticReposito
         transport.copy(link = AppState.servers.firstOrNull { it.id == transport.serverId }?.link)
     }
     override val snapshots = ConnectionEvidence.observe { snapshotFlow { current() } }
+    override fun currentAppTraffic() = DiagnosticAppTrafficState(AppState.appTraffic, AppState.appTrafficBusy)
+    override val appTrafficSnapshots = snapshotFlow { currentAppTraffic() }
     @Volatile private var speedSession: ProbeSession? = null
     private var reportOwner by androidx.compose.runtime.mutableStateOf<DiagnosticOwner?>(null)
+    // Keep generation invalidation even if observable Compose fields do not change.
+    override val reports = ConnectionEvidence.observe {
+        snapshotFlow { visibleDiagnosticReport(AppState.diag, reportOwner, Demo.active, ::session) }
+    }
     override fun current(): DiagnosticUiState {
         val current = session()
         val result = SpeedTest.last.takeIf { speedSession?.let { DiagnosticRequestPolicy.sameSession(it, current) } == true }

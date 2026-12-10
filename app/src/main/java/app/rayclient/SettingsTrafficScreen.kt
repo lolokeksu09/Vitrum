@@ -27,7 +27,7 @@ internal fun MainActivity.SettingsTraffic() {
     val model = trafficViewModel
     val ui by model.state.collectAsStateWithLifecycle()
     val diagnostic = diagnosticViewModel
-    val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
+    val diagnostics by diagnostic.appTrafficState.collectAsStateWithLifecycle()
     var confirmTrafficClear by remember { mutableStateOf(false) }
     TrafficAnalyticsPanel(ui.overview.daily)
     var limitExpanded by rememberSaveable { mutableStateOf(false) }

@@ -222,4 +222,84 @@ class ServerCatalogProjectionTest {
         assertTrue(error is java.util.concurrent.CancellationException)
         assertEquals(0, reads)
     }
+
+    @Test fun filterEditsReuseStaticAndGeographicMetadataButReadFreshHistory() {
+        var flagReads = 0
+        var historyReads = 0
+        val cache = CatalogMetadataCache { name -> flagReads++; Countries.flagCode(name) }
+        fun build(query: String, online: Boolean = true) = CatalogProjection.build(
+            source, CatalogFilters(query = query), online,
+            { historyReads++; null }, metadataCache = cache)
+        val first = build("")
+        val second = build("Frank")
+        val third = build("", false)
+        assertSame(first.geography, second.geography)
+        assertSame(first.geography, third.geography)
+        assertSame(first.subscriptionCounts, second.subscriptionCounts)
+        assertEquals(3, flagReads)
+        assertEquals(9, historyReads)
+        assertEquals(listOf(de.id), second.favorites.map { it.server.id })
+        assertFalse(third.internetAvailable)
+        assertEquals(project(filters = CatalogFilters(query = "Frank")), second)
+    }
+
+    @Test fun pingAndSelectionChangeGeographyWithoutRedecodingFlags() {
+        var flagReads = 0
+        val cache = CatalogMetadataCache { name -> flagReads++; Countries.flagCode(name) }
+        val first = cache.get(source)
+        val changed = source.copy(pings = source.pings + (de.id to 15), selectedId = de.id)
+        val second = cache.get(changed)
+        assertNotSame(first.geography, second.geography)
+        assertSame(first.flags, second.flags)
+        assertEquals(3, flagReads)
+        assertEquals(CatalogCountry("DE", 1, 1, 15, true), second.geography.countries.single { it.code == "DE" })
+        assertFalse(second.geography.countries.single { it.code == "NL" }.hasSelected)
+        assertEquals(CatalogMetadataCache().get(changed), second)
+    }
+
+    @Test fun replacedNamesRemovedServersAndAutoMembershipInvalidateMetadata() {
+        val cache = CatalogMetadataCache()
+        cache.get(source)
+        val changed = source.copy(servers = listOf(de.copy(name = "🇫🇷 Paris"), nl.copy(subId = null),
+            Server("auto", "🇩🇪 Auto", "vitrum-auto://sub/auto", "sub")))
+        val next = cache.get(changed)
+        assertFalse(manual.id in next.flags)
+        assertEquals("FR", next.flags[de.id])
+        assertEquals(2, next.counts["sub"])
+        assertEquals(1, next.autoCounts["sub"])
+        assertTrue(next.hasAuto)
+        assertEquals(CatalogMetadataCache().get(changed), next)
+        assertEquals(0, cache.get(changed.copy(servers = emptyList())).geography.total)
+    }
+
+    @Test fun cancelledMetadataRebuildKeepsOnlyPreviousCompleteEntry() {
+        val cache = CatalogMetadataCache()
+        val first = cache.get(source)
+        val changed = source.copy(servers = source.servers + Server("other", "Other", "other-link", null))
+        var checks = 0
+        val failure = runCatching { cache.get(changed) {
+            if (++checks == 3) throw java.util.concurrent.CancellationException()
+        } }.exceptionOrNull()
+        assertTrue(failure is java.util.concurrent.CancellationException)
+        assertSame(first, cache.get(source))
+        assertEquals(CatalogMetadataCache().get(changed), cache.get(changed))
+    }
+
+    @Test fun syntheticThousandServerSearchAvoidsRepeatedFlagParsing() {
+        val big = source.copy(servers = (0 until 1000).map { i ->
+            Server("synthetic-$i", "🇩🇪 Synthetic $i", "fixture-$i", null)
+        }, favorites = emptySet(), pings = emptyMap(), selectedId = null)
+        var baselineReads = 0
+        var optimizedReads = 0
+        val shared = CatalogMetadataCache { name -> optimizedReads++; Countries.flagCode(name) }
+        for (query in listOf("") + (0 until 20).map { "Synthetic $it" }) {
+            val filters = CatalogFilters(query = query)
+            val baseline = CatalogProjection.build(big, filters, true, { null },
+                metadataCache = CatalogMetadataCache { name -> baselineReads++; Countries.flagCode(name) })
+            val optimized = CatalogProjection.build(big, filters, true, { null }, metadataCache = shared)
+            assertEquals(baseline, optimized)
+        }
+        assertEquals(21000, baselineReads)
+        assertEquals(1000, optimizedReads)
+    }
 }

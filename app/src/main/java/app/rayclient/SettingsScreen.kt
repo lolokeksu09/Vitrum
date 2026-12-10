@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun MainActivity.DiagDialog() {
     val diagnostic = diagnosticViewModel
-    val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
-    val d = diagnostics.report ?: return
+    val report by diagnostic.reports.collectAsStateWithLifecycle(initialValue = null)
+    val d = report ?: return
     RayDialogFrame(
         title = I18n.tr("Диагностика"),
         onDismiss = { diagnostic.dismissReport() },
