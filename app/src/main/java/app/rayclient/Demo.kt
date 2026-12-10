@@ -105,6 +105,13 @@ object Demo {
             "error" -> {
                 RayVpnService.state = "Ошибка: Тестовая ошибка подключения"
             }
+            "catalog-quality" -> {
+                // Synthetic measurement states only; no probes or persistence.
+                AppState.pings["demo-0"] = -1
+                AppState.pings["demo-1"] = -2
+                AppState.pings.remove("demo-2")
+                AppState.pings["demo-3"] = 0
+            }
             "long-server" -> AppState.selectedId = "demo-8"
             "unselected" -> AppState.selectedId = null
             "selecting" -> AppState.quickBusy = true

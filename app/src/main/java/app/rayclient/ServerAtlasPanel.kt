@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,6 +84,9 @@ internal fun ServerAtlasDialog(geography: CatalogGeography, filter: String,
                             AtlasLayout.clusters(geography.countries, columns, rows)
                         }
                         val activeCluster = atlasClusterSelection(clusters, membershipKey)
+                        LaunchedEffect(membershipKey, activeCluster?.membershipKey) {
+                            if (membershipKey.isNotEmpty() && activeCluster == null) membershipKey = ""
+                        }
                         val visibleCountries = activeCluster?.countries ?: geography.countries
                         LazyColumn(Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 16.dp),
@@ -155,6 +159,8 @@ private fun AtlasMap(clusters: List<AtlasCluster>, columns: Int, rows: Int, filt
         val cellWidth = maxWidth / columns
         val mapHeight = (maxWidth / 2).coerceAtLeast(48.dp)
         val cellHeight = mapHeight / rows
+        val markerSize = minOf(cellWidth, cellHeight,
+            if (LocalDensity.current.fontScale >= 1.3f) 48.dp else 36.dp)
         Box(Modifier.fillMaxWidth().height(mapHeight)) {
             // Real public-domain land geometry, same equirectangular projection as CountryAtlas.
             // No political borders or online tile requests.
@@ -170,7 +176,7 @@ private fun AtlasMap(clusters: List<AtlasCluster>, columns: Int, rows: Int, filt
                     .width(cellWidth).height(cellHeight)
                     .semantics { contentDescription = label; selected = filtered || expanded }
                     .clickable(role = Role.Button) { onCluster(cluster) }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(36.dp).clip(CircleShape)
+                    Box(Modifier.size(markerSize).clip(CircleShape)
                         .background(if (filtered || expanded) scheme.primaryContainer else scheme.surface)
                         .border(if (filtered || expanded || cluster.hasSelected) 2.dp else 1.dp,
                             if (filtered || expanded || cluster.hasSelected) scheme.primary else scheme.outline,
