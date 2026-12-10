@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V41 memory block: cap routing app icon LRU at 3 MiB of charged allocations (maximum 96 entries); release on dialog disposal and reject late inserts. Preserve icon size and selection. Three deterministic budget tests authored; exact revision CI and physical memory profiling pending.
+
 V41 second optimization: isolate app-traffic presentation from full diagnostics and defer initial full-state computation until required. Same PR #318; first component passed all 3 workflows at 82d33b2. Combined revision and device performance qualification pending.
 
 V41 catalog performance candidate: active-collector metadata reuse with exact source/ping/selection invalidation, unchanged health reads and filtering. Deterministic work-count regression and cancellation tests added. Exact CI and physical performance profiling pending; no battery or latency improvement claimed.

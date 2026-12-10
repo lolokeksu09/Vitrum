@@ -40,20 +40,39 @@ internal suspend fun loadRoutingApps(pm: PackageManager): List<Pair<String, Stri
             .distinctBy { it.second }.sortedBy { it.first.lowercase() }
     }
 
-/** Bounded, dialog-local cache. Decode visible icons off the main thread; never persist bitmaps. */
+/** Dialog-local byte-bounded cache. Never recycle images still used by a visible row. */
 internal class RoutingAppIconCache(private val pm: PackageManager) {
-    private val cache = LruCache<String, ImageBitmap>(96)
+    private data class Entry(val image: ImageBitmap, val allocationBytes: Int)
+    private val lock = Any()
+    private var closed = false
+    private val cache = object : LruCache<String, Entry>(RoutingIconBudget.MAX_BYTES) {
+        override fun sizeOf(key: String, value: Entry): Int = RoutingIconBudget.charge(value.allocationBytes)
+    }
+
+    fun close() = synchronized(lock) {
+        closed = true
+        cache.evictAll()
+    }
+
     suspend fun load(pkg: String, size: Int): ImageBitmap? = withContext(Dispatchers.IO) {
         val px = size.coerceIn(36, 144)
         val key = "$pkg@$px"
-        cache.get(key)?.let { return@withContext it }
+        synchronized(lock) {
+            if (closed) return@withContext null
+            cache.get(key)?.let { return@withContext it.image }
+        }
         try {
             val drawable = pm.getApplicationIcon(pkg).mutate()
             val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, px, px)
             drawable.draw(Canvas(bitmap))
-            bitmap.asImageBitmap().also { cache.put(key, it) }
-        } catch (_: Exception) { null }
+            val entry = Entry(bitmap.asImageBitmap(), bitmap.allocationByteCount)
+            synchronized(lock) {
+                if (closed) null
+                else cache.get(key)?.image ?: entry.image.also { cache.put(key, entry) }
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null }
     }
 }
 
@@ -146,6 +165,7 @@ internal fun AppPickerContent(draft: RoutingAppsDraft, list: List<Pair<String, S
     var showPackages by rememberSaveable { mutableStateOf(false) }
     val pm = LocalContext.current.packageManager
     val icons = remember(pm) { RoutingAppIconCache(pm) }
+    DisposableEffect(icons) { onDispose { icons.close() } }
     val visible = remember(list, q, draft.selected, selectedOnly) {
         RoutingAppListPolicy.visible(list.orEmpty(), q, if (selectedOnly) draft.selected.toSet() else null)
     }

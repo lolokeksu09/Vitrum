@@ -4,7 +4,8 @@
 
 - Reuse catalog metadata across search/filter and unrelated updates while preserving fresh history, current measurements, selection and cancellation.
 - Add deterministic work-count and invalidation regressions.
-- Avoid constructing full diagnostics and ranking server candidates when viewing app traffic; independent lifecycle-scoped observation. Device performance measurement pending.
+- Avoid constructing full diagnostics and ranking server candidates when viewing app traffic; independent lifecycle-scoped observation.
+- Bound the dialog-local app icon cache by allocation bytes and release it on disposal. Device performance measurement pending.
 
 ## Vitrum 2.2.2 (304) — settings redesign candidate (not published)
 

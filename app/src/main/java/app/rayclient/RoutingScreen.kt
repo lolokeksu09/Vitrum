@@ -65,6 +65,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var routeAppsFailed by remember { mutableStateOf(false) }
     var routeShowPackages by remember { mutableStateOf(false) }
     val routeIcons = remember(packageManager, routePreview) { RoutingAppIconCache(packageManager) }
+    DisposableEffect(routeIcons) { onDispose { routeIcons.close() } }
     LaunchedEffect(routePreview) {
         if (routePreview) {
             try { routeApps = loadRoutingApps(packageManager) }
