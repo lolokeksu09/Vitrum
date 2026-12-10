@@ -1635,3 +1635,19 @@ S	Не задан	Not configured
 S	Настроен	Configured
 S	Формат файла обновлений	Update file format
 S	Ограничение памяти	Memory limit
+S	Копия защищена паролем	Password-protected backup
+S	Сохраните данные для переустановки или смены телефона.	Keep your data for reinstallation or a new phone.
+S	Храните файл и пароль отдельно. Восстановление заменяет текущие данные.	Keep the file and password separate. Restoring replaces current data.
+S	Сохранение копии…	Saving backup…
+S	Чтение копии…	Reading backup…
+S	Расшифровка копии…	Decrypting backup…
+S	Восстановление копии…	Restoring backup…
+S	Состав резервной копии	Backup contents
+S	Входит в копию	Included
+S	Серверы, подписки, правила и настройки.	Servers, subscriptions, rules and settings.
+S	Не входит в копию	Not included
+S	История стабильности, журнал и базы.	Stability history, log and databases.
+S	В файле хранятся ключи серверов. Без пароля копию открыть нельзя.	The file contains server keys. The backup cannot be opened without its password.
+S	Сброс приложения	Reset app
+S	Удаляет серверы, подписки, правила, историю, настройки и ключ шифрования.	Deletes servers, subscriptions, rules, history, settings and the encryption key.
+S	VPN отключится, приложение закроется. Отменить сброс нельзя.	VPN will disconnect and the app will close. Reset cannot be undone.

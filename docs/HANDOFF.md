@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Data and backups candidate: compact password-protected backup actions, contents disclosure and explicit reset separation. Existing backup state machine, dialogs and data-wipe confirmation unchanged. Stacked on Service #315. Actual CI and visual acceptance pending.
+
 Service candidate: compact update source, privacy notice, manual/automatic update controls and memory summary, with technical details on demand. Stacked on Diagnostics #314. Actual CI and visual acceptance pending.
 
 Diagnostics candidate: connection checks first, separate speed comparison and journal sections, editable technical settings on demand. Existing consent, cancellation and result behavior preserved. Stacked on Protection #313; actual CI and visual acceptance pending.
