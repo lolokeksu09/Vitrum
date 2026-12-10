@@ -382,6 +382,46 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+# App routing: Demo-only mode toggle, picker filtering and cancellation; no saved changes.
+capture routing-apps-entry routing dark en
+tap_label routing-apps-entry "Apps"
+assert_label routing-apps-main "Routing mode"
+tap_label routing-apps-main "Selected only"
+assert_game_label routing-apps-select "Choose apps (" assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/routing-apps-android13-demo.png
+# Use the existing contains lookup for a dynamic selected count.
+dump_ui routing-apps-select
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/routing-apps-select.xml tap-contains "Choose apps (")"
+adb shell input tap ${point}
+sleep 2
+assert_label routing-app-picker "Show selected"
+assert_label routing-app-picker "Package names"
+tap_label routing-app-picker "Show selected"
+assert_label routing-app-selected-empty "No apps found"
+tap_label routing-app-selected-empty "Show selected"
+tap_label routing-app-picker "Search"
+adb shell input text app.rayclient
+adb shell input keyevent 4
+sleep 2
+assert_label routing-app-search "app.rayclient"
+adb exec-out screencap -p > emulator-showcase/captures/routing-app-picker-android13-demo.png
+tap_label routing-app-search "Cancel"
+capture routing-app-preview-entry routing light en
+assert_game_label routing-app-preview "Check app route"
+tap_label routing-app-preview "Check app route"
+assert_label routing-app-preview-list "Find an app"
+tap_label routing-app-preview-list "Find an app"
+adb shell input text app.rayclient
+adb shell input keyevent 4
+sleep 2
+assert_label routing-app-preview-search "app.rayclient"
+adb exec-out screencap -p > emulator-showcase/captures/routing-app-preview-android13-demo.png
+tap_label routing-app-preview-search "app.rayclient"
+assert_label routing-app-preview-form "Change app"
+tap_label routing-app-preview-form "Change app"
+assert_label routing-app-preview-return "Find an app"
+adb shell input keyevent 4
+sleep 2
 # Rules presentation: expand/collapse, editor and preview cancellation, no saved mutations.
 capture routing-rules-compact routing dark en
 assert_game_label routing-rules-flow "Routing flow"
@@ -670,7 +710,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

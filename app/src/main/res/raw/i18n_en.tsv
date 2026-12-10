@@ -1607,3 +1607,8 @@ S	Меняет VPN и профиль при смене сети.	Changes VPN and
 S	Выбирает назначенный сервер при смене сети.	Selects the assigned server when the network changes.
 S	Включите автовыбор, чтобы изменить назначения.	Enable automatic selection to edit assignments.
 S	Правил нет	No rules
+S	Режим маршрутизации	Routing mode
+S	Имена пакетов	Package names
+S	Выбрано приложений: {0}	Selected apps: {0}
+S	Показать выбранные	Show selected
+S	Изменить приложение	Change app

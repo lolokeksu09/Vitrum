@@ -61,7 +61,17 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var routePort by remember { mutableStateOf("") }
     var routeProtocol by remember { mutableStateOf("tcp") }
     var routeResult by remember(ui) { mutableStateOf<RouteExplanation?>(null) }
-    var routeApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var routeApps by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var routeAppsFailed by remember { mutableStateOf(false) }
+    var routeShowPackages by remember { mutableStateOf(false) }
+    val routeIcons = remember(packageManager, routePreview) { RoutingAppIconCache(packageManager) }
+    LaunchedEffect(routePreview) {
+        if (routePreview) {
+            try { routeApps = loadRoutingApps(packageManager) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { routeAppsFailed = true }
+        }
+    }
     val openRoutePreview: () -> Unit = {
         routeQuery = ""
         routeCandidate = null
@@ -69,13 +79,9 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         routePort = ""
         routeProtocol = "tcp"
         routeResult = null
-        routeApps = packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-            PackageManager.MATCH_ALL
-        ).map { item ->
-            val pkg = item.activityInfo.packageName
-            (item.loadLabel(packageManager)?.toString() ?: pkg) to pkg
-        }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+        routeApps = null
+        routeAppsFailed = false
+        routeShowPackages = false
         routePreview = true
     }
     var askDefault by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -233,15 +239,24 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         }
         }
         1 -> {
-        GroupTitle("Программы")
+        GroupTitle("Режим маршрутизации")
         Panel {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Segmented(listOf("Все", "Только выбранные", "Кроме выбранных").map(I18n::tr), ui.appMode) { model.appMode(it) }
                 Text(I18n.tr(listOf("Приложения не исключаются из Android VPN. Маршрут определяется правилами.", "В VPN попадают только выбранные приложения, остальные идут мимо него.", "Выбранные программы идут мимо VPN, всё остальное через него.")[ui.appMode]),
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (ui.appMode != 0) FilledTonalButton({ model.openApps() }, Modifier.padding(top = 10.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Выбрать программы (${ui.apps.size})")) }
-                OutlinedButton(openRoutePreview, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
-                    Text(I18n.tr("Проверить маршрут приложения"))
+                if (ui.appMode != 0) Button({ model.openApps() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(I18n.tr("Выбрать программы (${ui.apps.size})"), textAlign = TextAlign.Center)
+                }
+            }
+        }
+        GroupTitle("Инструменты")
+        Panel {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(openRoutePreview, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(RayIcons.Route, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(I18n.tr("Проверить маршрут приложения"), textAlign = TextAlign.Center)
                 }
                 FilledTonalButton({
                     // установленные программы определяем так же, как в списке «Выбрать программы»: по значкам запуска
@@ -413,37 +428,49 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             onDismiss = { confirmProfDel = null }
         )
     }
-    if (routePreview) RayDialogFrame(
-        title = I18n.tr("Маршрут приложения · по настройкам"),
+    if (routePreview) RoutingAppsFrame(
+        title = "Маршрут приложения · по настройкам",
         onDismiss = { routePreview = false },
-        content = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(I18n.tr("Прогноз по настройкам: Android TUN + порядок правил Xray. Не измерение реального трафика."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(routeQuery, { routeQuery = it },
-                    Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Найти приложение")) })
-                val filtered = routeApps.filter { (label, pkg) ->
-                    routeQuery.isBlank() || label.contains(routeQuery, true) || pkg.contains(routeQuery, true)
-                }
-                if (filtered.isEmpty()) Text(I18n.tr("Подходящие приложения не найдены."),
-                    style = MaterialTheme.typography.bodySmall)
-                LazyColumn(Modifier.heightIn(max = 130.dp)) {
-                    items(filtered.take(80)) { (label, pkg) ->
-                        TextButton({ routeCandidate = pkg; routeResult = null }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(pkg, style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+        actions = { TextButton({ routePreview = false }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Закрыть")) } }
+    ) {
+        Text(I18n.tr("Прогноз по настройкам: Android TUN + порядок правил Xray. Не измерение реального трафика."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val pkg = routeCandidate
+        if (pkg == null) {
+            OutlinedTextField(routeQuery, { routeQuery = it }, Modifier.fillMaxWidth(), singleLine = true,
+                leadingIcon = { Icon(RayIcons.Search, null) }, label = { Text(I18n.tr("Найти приложение")) })
+            FilterChip(routeShowPackages, { routeShowPackages = !routeShowPackages },
+                label = { Text(I18n.tr("Имена пакетов")) })
+            val filtered = remember(routeApps, routeQuery) {
+                RoutingAppListPolicy.visible(routeApps.orEmpty(), routeQuery)
+            }
+            val duplicateNames = remember(routeApps) { RoutingAppListPolicy.duplicateNames(routeApps.orEmpty()) }
+            when {
+                routeAppsFailed -> Text(I18n.tr("Не удалось загрузить список программ"), color = MaterialTheme.colorScheme.error)
+                routeApps == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                filtered.isEmpty() -> Text(I18n.tr("Подходящие приложения не найдены."), style = MaterialTheme.typography.bodyMedium)
+                else -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    items(filtered, key = { it.second }) { (label, packageId) ->
+                        RoutingAppRow(label, packageId, routeIcons,
+                            RoutingAppListPolicy.showPackage(label, packageId, duplicateNames, routeQuery, routeShowPackages),
+                            onClick = {
+                                routeCandidate = packageId
+                                routeResult = null
+                            })
                     }
                 }
-                if (filtered.size > 80) Text(I18n.tr("Показаны первые 80. Уточните поиск."),
-                    style = MaterialTheme.typography.bodySmall)
-                routeCandidate?.let { pkg ->
-                    val label = routeApps.firstOrNull { it.second == pkg }?.first ?: pkg
-                    Text(I18n.tr("Приложение: {0}".replace("{0}", label)), style = MaterialTheme.typography.titleSmall)
+            }
+        } else {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val label = routeApps?.firstOrNull { it.second == pkg }?.first ?: pkg
+                RoutingAppRow(label, pkg, routeIcons, showPackage = true, onClick = {
+                    routeCandidate = null
+                    routeResult = null
+                })
+                TextButton({ routeCandidate = null; routeResult = null }, Modifier.heightIn(min = 48.dp)) {
+                    Text(I18n.tr("Изменить приложение"))
+                }
                     OutlinedTextField(routeTarget, { routeTarget = it; routeResult = null },
                         Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(I18n.tr("Домен или IP-адрес")) },
@@ -468,13 +495,10 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     Text(I18n.tr("Геобазы, DNS-разрешение, sniffing, правила на сервере и фактическая сеть не проверены. Результат только по текущим сохранённым настройкам; при активном VPN изменения могут ещё не примениться."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+
             }
-        },
-        confirmButton = {
-            TextButton({ routePreview = false }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Закрыть")) }
         }
-    )
+    }
     appsEditing?.takeIf { it.entry == AppsPickerEntry.ROUTING }?.let { AppPicker(it, model::toggleApp, model::saveApps, model::closeApps) }
     bankPlan?.let { confirmation ->
         val plan = confirmation.plan
@@ -529,61 +553,6 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             onDismiss = { askDefault = null }
         )
     }
-}
-
-@Composable
-internal fun MainActivity.AppPicker(draft: RoutingAppsDraft, onToggle: (String, Boolean) -> Unit,
-                                    onSave: () -> Unit, onClose: () -> Unit) {
-    val pm = packageManager
-    var list by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(pm) {
-        try {
-            list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
-                    .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
-                    .distinctBy { it.second }.sortedBy { it.first.lowercase() }
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (_: Exception) { failed = true }
-    }
-    AppPickerContent(draft, list, failed, onToggle, onSave, onClose)
-}
-
-@Composable
-internal fun AppPickerContent(draft: RoutingAppsDraft, list: List<Pair<String, String>>?, failed: Boolean,
-                              onToggle: (String, Boolean) -> Unit, onSave: () -> Unit, onClose: () -> Unit) {
-    var q by rememberSaveable { mutableStateOf("") }
-    val visible = remember(list, q) {
-        list.orEmpty().filter { q.isBlank() || it.first.contains(q, true) || it.second.contains(q, true) }
-    }
-    RayDialogFrame(
-        title = I18n.tr("Программы"),
-        onDismiss = onClose,
-        content = {
-            Text(I18n.tr("Изменения применятся при следующем подключении."), style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(I18n.tr("Поиск")) })
-            if (draft.error.isNotEmpty()) Text(I18n.tr(draft.error), color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall)
-            when {
-                failed -> Text(I18n.tr("Не удалось загрузить список программ"), color = MaterialTheme.colorScheme.error)
-                list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                visible.isEmpty() -> Text(I18n.tr("Программы не найдены"), style = MaterialTheme.typography.bodyMedium)
-                else -> LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                    items(visible, key = { it.second }) { (name, pkg) ->
-                        val checked = pkg in draft.selected
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Checkbox) { onToggle(pkg, it) },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked, onCheckedChange = null)
-                            Column { Text(name, maxLines = 1); Text(pkg, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onSave, Modifier.heightIn(min = 48.dp), enabled = list != null && !failed) { Text(I18n.tr("Готово")) } },
-        dismissButton = { TextButton(onClose, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Отмена")) } }
-    )
 }
 
 // ================================================================ Настройки
