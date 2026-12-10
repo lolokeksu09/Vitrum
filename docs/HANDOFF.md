@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Connection settings candidate: compact background status and on-demand instructions, human-readable exact schedule summaries with existing editors; startup and history controls retained. Stacked on Network #307. See TESTING.md; CI and visual acceptance pending.
+
 Network and DNS candidate: primary DNS/DoH/traffic settings, advanced controls on demand with current summaries; existing settings effects unchanged. Stacked on Help #306; exact-head qualification pending.
 
 Help page candidate: compact categorized glossary, bilingual search, on-demand explanations; all 16 original definitions retained. Stacked on About #305. See TESTING.md. CI and visual acceptance pending.

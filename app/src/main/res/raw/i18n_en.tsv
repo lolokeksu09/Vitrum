@@ -1580,3 +1580,15 @@ S	Расширенные настройки сети	Advanced network settings
 S	Дополнительные параметры DNS	Advanced DNS settings
 S	Поддельный DNS включён	Fake DNS on
 S	Поддельный DNS выключен	Fake DNS off
+S	Экономия заряда отключена	Battery optimization off
+S	Экономия заряда включена	Battery optimization on
+S	Система реже закрывает VPN в фоне.	The system is less likely to stop VPN in the background.
+S	Система может закрыть VPN в фоне.	The system may stop VPN in the background.
+S	Скрыть инструкцию	Hide instructions
+S	Инструкция для телефона	Phone instructions
+S	Интервал обновления	Update interval
+S	Интервал проверок	Check interval
+S	{0} сут.	{0} d
+S	{0} ч	{0} h
+S	{0} мин	{0} min
+S	Минимальный интервал — 15 минут.	Minimum interval is 15 minutes.

@@ -382,6 +382,41 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+capture settings-connect settings:connect dark en
+assert_label settings-connect "When the app opens"
+assert_label settings-connect "When the phone starts"
+assert_game_label connection-help-entry "Phone instructions"
+python3 tools/showcase-ui-assert.py emulator-showcase/connection-help-entry.xml absent "Item names depend on the firmware version." | tee -a emulator-showcase/navigation.txt
+tap_label connection-help-entry "Phone instructions"
+assert_game_label connection-help-expanded "Item names depend on the firmware version."
+adb exec-out screencap -p > emulator-showcase/captures/connection-help-android13-demo.png
+capture connection-schedule-entry settings:connect dark en
+assert_game_label connection-auto-entry "Auto-update"
+tap_label connection-auto-entry "Auto-update"
+assert_game_label connection-interval-entry "Update interval"
+tap_label connection-interval-entry "Update interval"
+assert_game_label connection-interval-expanded "Every, minutes (at least 15)"
+adb exec-out screencap -p > emulator-showcase/captures/connection-interval-android13-demo.png
+capture connection-monitor-entry settings:connect light en
+assert_game_label connection-monitor-entry "Background monitoring"
+tap_label connection-monitor-entry "Background monitoring"
+assert_game_label connection-monitor-enabled "Wi-Fi only"
+assert_game_label connection-monitor-interval "Check interval"
+tap_label connection-monitor-interval "Check interval"
+assert_game_label connection-monitor-expanded "Every, minutes (at least 15)"
+adb exec-out screencap -p > emulator-showcase/captures/connection-monitor-android13-demo.png
+capture connection-history-entry settings:connect dark en
+assert_game_label connection-history-entry "Clear"
+tap_label connection-history-entry "Clear"
+assert_label connection-history-confirm "Clear measurement history?"
+adb shell input keyevent 4
+sleep 2
+assert_game_label connection-history-cancel "Clear"
+adb shell settings put system font_scale 2.0
+capture connection-200 settings:connect light ru
+assert_game_label connection-200 "При открытии приложения"
+assert_game_label connection-200-monitor "Фоновый мониторинг"
+adb shell settings put system font_scale 1.0
 capture settings-network settings:network dark en
 assert_label settings-network "Encrypted DNS (DoH)"
 assert_game_label network-advanced "Advanced network settings"
@@ -537,7 +572,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
