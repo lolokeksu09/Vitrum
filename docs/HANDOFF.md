@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+Routing Rules candidate: compact saved-setting summary with expandable existing diagram, visible bypass warning, primary rule creation and existing help. Stacked on Automation #310. CI and actual visual review pending.
+
 Automation candidate: compact master switches, schedule summary, expandable scenarios, trusted networks and server assignments with existing edit/permission guards. Stacked on #309. See TESTING.md; actual CI and visual acceptance pending.
 
 Routing Advanced candidate: compact primary settings and independently expandable technical sections with summaries. Existing routing actions and editable-profile guards preserved. Stacked on Connection #308; exact-head CI and visual acceptance pending.

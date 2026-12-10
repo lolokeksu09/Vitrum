@@ -154,9 +154,6 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         val flow = remember(ui) { RoutingFlowPolicy.summarize(ui.rules, ui.presets,
             ui.exceptRu, ui.useWhitelist, ui.appMode, ui.apps, ui.defaultAction) }
         val direct = flow.direct + flow.otherDirect
-        RoutingFlowPanel(flow, onApps = { section = 1 },
-            onRules = { scrollScope.launch { sectionScroll.animateScrollTo(rulesOffset.coerceAtLeast(0)) } },
-            onExtras = { section = 2 }, onPreview = openRoutePreview)
         if (direct > 0 || ui.appMode != 0 || ui.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
             Column(Modifier.padding(14.dp)) {
                 Text(I18n.tr("Часть соединений может идти мимо VPN"), color = Pal.Amber,
@@ -166,15 +163,20 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        RoutingFlowPanel(flow, onApps = { section = 1 },
+            onRules = { scrollScope.launch { sectionScroll.animateScrollTo(rulesOffset.coerceAtLeast(0)) } },
+            onExtras = { section = 2 }, onPreview = openRoutePreview)
         Spacer(Modifier.height(1.dp).onGloballyPositioned { rulesOffset = it.positionInParent().y.toInt() })
         if (editable) {
-        GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше.")
+        GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше." + "\n\n" + "Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняется в меню правила. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми.")
         if (ruleAudit.conflicts.isNotEmpty()) Text(I18n.tr("Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика."),
             Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
         if (ruleAudit.limited) Text(I18n.tr("Анализ пересечений ограничен: до 256 правил, 64 значений на правило и 100 000 сравнений."),
             Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Panel {
-            if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет. Пример: Домены · netflix.com · Через VPN"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
+            if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ui.rules.forEachIndexed { i, r ->
                 key(ui.profile, r) {
                     var actions by remember { mutableStateOf(false) }
@@ -208,15 +210,14 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                     if (i < ui.rules.lastIndex) HorizontalDivider(Modifier.padding(start = 36.dp), color = Tone.divider)
                 }
             }
-            TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
         }
-        Text(I18n.tr("Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняется в меню правила. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми."),
-            Modifier.padding(start = 6.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GroupTitle("Прочий трафик", "Что делать с трафиком, который не подошёл ни под одно правило. По умолчанию он идёт через VPN. «Напрямую»: через VPN идёт только то, что вы выбрали правилами, остальное с вашим обычным IP. «Блокировать»: остальное не пройдёт совсем.")
         Panel { Column(Modifier.padding(16.dp)) { Segmented(acts, ui.defaultAction) { if (it == 0) model.defaultAction(ui.profile, 0) else if (it != ui.defaultAction) askDefault = ui.profile to it } } }
         } else {
             GroupTitle("Правила")
             Panel {
+                if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет"), Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ui.rules.forEachIndexed { index, rule ->
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text((index + 1).toString(), Modifier.widthIn(min = 28.dp), style = MaterialTheme.typography.labelMedium)

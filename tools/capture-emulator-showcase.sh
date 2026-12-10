@@ -382,6 +382,31 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+# Rules presentation: expand/collapse, editor and preview cancellation, no saved mutations.
+capture routing-rules-compact routing dark en
+assert_game_label routing-rules-flow "Routing flow"
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-rules-flow.xml absent "Android TUN" | tee -a emulator-showcase/navigation.txt
+tap_label routing-rules-flow "Routing flow"
+assert_game_label routing-rules-tun "Android TUN"
+assert_game_label routing-rules-xray "Xray rules"
+adb exec-out screencap -p > emulator-showcase/captures/routing-rules-expanded-android13-demo.png
+capture routing-rules-editor-entry routing dark en
+assert_game_label routing-rules-add "Add rule"
+tap_label routing-rules-add "Add rule"
+assert_label routing-rules-editor "Rule"
+tap_label routing-rules-editor "Cancel"
+capture routing-rules-preview-entry routing light en
+assert_game_label routing-rules-preview "Check app route"
+tap_label routing-rules-preview "Check app route"
+assert_label routing-rules-preview-dialog "App route · based on settings"
+adb shell input keyevent 4
+sleep 2
+assert_game_label routing-rules-preview-return "Check app route"
+adb shell settings put system font_scale 2.0
+capture routing-rules-200 routing dark ru
+assert_game_label routing-rules-200-flow "Схема маршрутизации"
+assert_game_label routing-rules-200-add "Новое правило"
+adb shell settings put system font_scale 1.0
 # Disclosure-only navigation; never toggle a routing switch or request a download.
 capture routing-advanced-entry routing dark en
 tap_label routing-advanced-entry "Advanced"
@@ -645,7 +670,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()
