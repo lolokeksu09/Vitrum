@@ -3,6 +3,7 @@
 ## Unreleased — V42 connection timing candidate
 
 - Use monotonic elapsed time for existing connection-watcher intervals; preserve retry limits, probe conditions, history dates and session ownership.
+- Coalesce network handovers, defer pending reconnect during known network loss, and retain network events during an established-session restart.
 
 ## Unreleased — V41 catalog performance candidate
 

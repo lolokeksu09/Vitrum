@@ -5,7 +5,8 @@ package app.rayclient
  * A lost network remains the reference until a new onAvailable: reconnect must occur only when
  * a network is available again, while previous manual HTTP evidence expires immediately.
  */
-internal data class NetworkEvidenceState<T>(val last: T? = null, val lost: Boolean = false)
+internal data class NetworkEvidenceState<T>(val last: T? = null, val lost: Boolean = false,
+    val reconnectPending: Boolean = false)
 
 internal data class NetworkEvidenceEvent<T>(
     val state: NetworkEvidenceState<T>,
@@ -23,7 +24,7 @@ internal object NetworkEvidencePolicy {
         val changed = connected && previous.last != null &&
             (previous.last != network || previous.lost)
         return NetworkEvidenceEvent(
-            NetworkEvidenceState(last = network),
+            NetworkEvidenceState(last = network, reconnectPending = reconnectEnabled && (previous.reconnectPending || changed)),
             invalidateProof = changed,
             reconnect = changed && reconnectEnabled
         )
@@ -37,8 +38,21 @@ internal object NetworkEvidencePolicy {
         val tracked = previous.last != null && previous.last == network
         return NetworkEvidenceEvent(
             state = if (tracked) previous.copy(lost = true) else previous,
-            invalidateProof = tracked && connected,
+            invalidateProof = tracked && !previous.lost && connected,
             reconnect = false
         )
     }
+
+    /** A queued handover is claimed only with a currently available network. A later
+     * loss suspends it, and a later replacement coalesces into the same request.
+     * Caller serializes callbacks, claims and session retirement under pidLock. */
+    fun <T> claimReconnect(state: NetworkEvidenceState<T>, enabled: Boolean): Pair<NetworkEvidenceState<T>, Boolean> {
+        if (!enabled) return state.copy(reconnectPending = false) to false
+        if (!state.reconnectPending || state.lost || state.last == null) return state to false
+        return state.copy(reconnectPending = false) to true
+    }
+
+    /** The established session survives a transient Xray restart; blocked/stopped sessions do not. */
+    fun established(tunnelOpen: Boolean, since: Long, blocked: Boolean): Boolean =
+        tunnelOpen && since > 0L && !blocked
 }

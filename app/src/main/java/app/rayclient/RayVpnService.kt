@@ -62,7 +62,6 @@ class RayVpnService : VpnService() {
     private val sessions = VpnSessionGate()
     private val gen: Int get() = sessions.generation
     private val workers = VpnSessionWorkers()
-    @Volatile private var netChanged = false
     @Volatile private var pendingSwitchId: String? = null
     @Volatile private var pendingSwitchManual = true
     @Volatile private var usesHy = false
@@ -87,7 +86,7 @@ class RayVpnService : VpnService() {
                 val g = advanceSession()
                 sessions.commit(g) {
                     pendingSwitchId = null; pendingSwitchManual = true; switching = false
-                    netChanged = false
+                    networkEvidence = NetworkEvidenceState()
                     ConnectionEvidence.invalidate()
                     VpnEventHistory.record(VpnEventType.START_REQUEST)
                 }
@@ -329,21 +328,22 @@ class RayVpnService : VpnService() {
                     synchronized(pidLock) {
                     if (gen != owner || netCb !== this) return
                     val change = NetworkEvidencePolicy.available(
-                        networkEvidence, network, connected, AppState.reconnectNet
+                        networkEvidence, network, NetworkEvidencePolicy.established(pfd != null, since, blocked),
+                        AppState.reconnectNet
                     )
                     networkEvidence = change.state
                     if (change.invalidateProof) {
                         ConnectionEvidence.invalidate()
                         VpnEventHistory.record(VpnEventType.NETWORK_AVAILABLE)
                     }
-                    if (change.reconnect) netChanged = true
                     }
                 }
 
                 override fun onLost(network: Network) {
                     synchronized(pidLock) {
                     if (gen != owner || netCb !== this) return
-                    val change = NetworkEvidencePolicy.lost(networkEvidence, network, connected)
+                    val change = NetworkEvidencePolicy.lost(networkEvidence, network,
+                        NetworkEvidencePolicy.established(pfd != null, since, blocked))
                     networkEvidence = change.state
                     // A successful HTTP probe before network loss does not verify access now.
                     // Defer Xray relaunch until onAvailable signals a usable replacement network.
@@ -595,7 +595,8 @@ class RayVpnService : VpnService() {
     /** Capture and compare under pidLock; never hold the lock during network IO. */
     private fun probeOwner(g: Int): VpnProbeOwner? {
         if (g != gen || pfd == null || pid <= 0 || !connected || busy || blocked ||
-            switching || netChanged || reloadRequests.pending || Pinger.probePath.isBlank()) return null
+            switching || networkEvidence.lost || networkEvidence.reconnectPending ||
+            reloadRequests.pending || Pinger.probePath.isBlank()) return null
         val server = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return null
         return VpnProbeOwner(FailoverObservationOwner(since, server.id, ConnectionEvidence.token, pid),
             server.link, Pinger.probePath)
@@ -669,7 +670,9 @@ class RayVpnService : VpnService() {
             }
             val changed = synchronized(pidLock) {
                 if (g != gen) return
-                netChanged.also { if (it) netChanged = false }
+                val (next, claimed) = NetworkEvidencePolicy.claimReconnect(networkEvidence, AppState.reconnectNet)
+                networkEvidence = next
+                claimed
             }
             if (changed) {
                 wd.reset()
@@ -910,7 +913,6 @@ class RayVpnService : VpnService() {
         AppState.myIp = ""
         AppState.gameLive = null
         failoverAdvisory = null
-        netChanged = false
         // A persistence failure must not prevent release of the TUN or publication of
         // the fail-closed state. Retired monitor finally blocks cannot save for us.
         runCatching { TrafficLog.save(this) }

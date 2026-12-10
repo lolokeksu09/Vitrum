@@ -61,4 +61,62 @@ class NetworkEvidencePolicyTest {
         assertTrue(stopped.state.lost)
         assertFalse(NetworkEvidencePolicy.available(old, "wifi", false, true).reconnect)
     }
+
+    @Test fun queuedHandoverWaitsWhenReplacementIsLostBeforeClaim() {
+        val wifi = NetworkEvidenceState(last = "wifi")
+        val lte = NetworkEvidencePolicy.available(wifi, "lte", true, true).state
+        assertTrue(lte.reconnectPending)
+        val lost = NetworkEvidencePolicy.lost(lte, "lte", true).state
+        val (waiting, premature) = NetworkEvidencePolicy.claimReconnect(lost, true)
+        assertFalse(premature)
+        assertTrue(waiting.reconnectPending)
+        val back = NetworkEvidencePolicy.available(waiting, "wifi", true, true).state
+        val (claimed, restart) = NetworkEvidencePolicy.claimReconnect(back, true)
+        assertTrue(restart)
+        assertFalse(claimed.reconnectPending)
+        assertFalse(NetworkEvidencePolicy.claimReconnect(claimed, true).second)
+    }
+
+    @Test fun networkChangesDuringAnEstablishedRestartRemainPendingForNextPass() {
+        // The service temporarily publishes connected=false, but retains TUN and since.
+        val active = NetworkEvidencePolicy.established(true, 1000L, false)
+        assertTrue(active)
+        val first = NetworkEvidencePolicy.available(NetworkEvidenceState(last = "wifi"), "lte", active, true)
+        val (claimed, restart) = NetworkEvidencePolicy.claimReconnect(first.state, true)
+        assertTrue(restart)
+        val next = NetworkEvidencePolicy.available(claimed, "wifi", active, true)
+        assertTrue(next.invalidateProof)
+        assertTrue(NetworkEvidencePolicy.claimReconnect(next.state, true).second)
+        assertFalse(NetworkEvidencePolicy.established(false, 1000L, false))
+        assertFalse(NetworkEvidencePolicy.established(true, 0L, false))
+        assertFalse(NetworkEvidencePolicy.established(true, 1000L, true))
+    }
+
+    @Test fun duplicateAndUnrelatedEventsDoNotDiscardPendingOrInvalidateAgain() {
+        val queued = NetworkEvidencePolicy.available(NetworkEvidenceState(last = "wifi"), "lte", true, true).state
+        val duplicate = NetworkEvidencePolicy.available(queued, "lte", true, true)
+        assertFalse(duplicate.invalidateProof)
+        assertFalse(duplicate.reconnect)
+        assertTrue(duplicate.state.reconnectPending)
+        val stale = NetworkEvidencePolicy.lost(duplicate.state, "wifi", true)
+        assertEquals(duplicate.state, stale.state)
+        assertFalse(stale.invalidateProof)
+        val lost = NetworkEvidencePolicy.lost(stale.state, "lte", true)
+        assertTrue(lost.invalidateProof)
+        val repeated = NetworkEvidencePolicy.lost(lost.state, "lte", true)
+        assertFalse(repeated.invalidateProof)
+        assertEquals(lost.state, repeated.state)
+    }
+
+    @Test fun disablingReconnectCancelsQueuedWorkButPreservesEvidenceInvalidation() {
+        val queued = NetworkEvidencePolicy.available(NetworkEvidenceState(last = "wifi"), "lte", true, true).state
+        val (cancelled, restart) = NetworkEvidencePolicy.claimReconnect(queued, false)
+        assertFalse(restart)
+        assertFalse(cancelled.reconnectPending)
+        assertFalse(NetworkEvidencePolicy.claimReconnect(cancelled, true).second)
+        val changed = NetworkEvidencePolicy.available(cancelled, "wifi", true, false)
+        assertTrue(changed.invalidateProof)
+        assertFalse(changed.state.reconnectPending)
+        assertFalse(NetworkEvidencePolicy.claimReconnect(NetworkEvidenceState<String>(), true).second)
+    }
 }
