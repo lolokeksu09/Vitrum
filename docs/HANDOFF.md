@@ -2,9 +2,11 @@
 
 Last synchronized: 2026-12-10.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.0](releases/v2.2.0.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.1](releases/v2.2.1.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
+
+[V2.2.2 / 304](releases/v2.2.2.md): all 13 settings PRs integrated in candidate #317 targeting main; release version prepared, final exact-head qualification pending. #305–#312 passed three workflows each; #316 startup fetch failed with HTTP 503/504 before application launch and was rerun. No gates waived. No publication or merge yet.
 
 Final settings candidates: Appearance and Traffic, with effective theme preview, compact preferences, on-demand limit editor and separate history reset. Stacked on Data #316; combined to recover the previously interrupted Appearance delivery. Actual CI and visual acceptance pending.
 

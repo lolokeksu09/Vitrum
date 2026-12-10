@@ -1,6 +1,18 @@
 # Vitrum Changelog
 
-## Vitrum 2.2.1 — integrated UI and navigation candidate (not published)
+## Vitrum 2.2.2 (304) — settings redesign candidate (not published)
+
+[Scope and release gates](docs/releases/v2.2.2.md)
+
+- Compact presentation for all 12 settings destinations and all three routing tabs.
+- Full-window routing app pickers with native Android icons, search and selected-only filtering.
+- Expandable technical options, retained primary actions, confirmations and privacy warnings.
+- Bilingual help, current summaries, theme preview and large-font showcase coverage.
+- No intended VPN, routing, storage, permissions, signing or native-runtime changes.
+
+Exact integrated CI, screenshot review, merge and signed testing release pending.
+
+## Vitrum 2.2.1 — signed testing pre-release (2026-12-10)
 
 [Release scope and gates](docs/releases/v2.2.1.md)
 
@@ -13,7 +25,7 @@
 - Evidence-driven feature delivery, JUnit XML gate and visual workflow on source changes.
 - Visual corrections: failed latency stays error-colored even on selected server; pending/unknown are neutral; atlas uses existing edge-to-edge dialog setup.
 
-Predecessor V39 CI and artifacts verified; exact integrated-tree checks and signing remain pending.
+Published as [testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.1). Release API records official APK SHA-256 `8b74679e1c2215f5baf2892b877dd5aa2595dcdbe2b2614e2a59b81296757768`; physical acceptance pending.
 
 ## Vitrum 2.2.0 — signed testing pre-release (2026-12-09)
 
