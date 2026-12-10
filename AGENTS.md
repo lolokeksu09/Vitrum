@@ -10,9 +10,12 @@ Architecture, verification limits, and release procedure: `docs/ARCHITECTURE.md`
 2. Stay within the agreed scope; do not perform adjacent work without approval.
 3. Distinguish source-code facts, CI results, external information, and assumptions.
 4. The maintainer tests the app on a physical device. CI is not device QA.
-5. Keep changes minimal. Explain consequences before breaking changes, migrations, or network-behavior changes.
+5. Keep scope focused, but deliver the whole agreed capability in one feature branch/PR, not intermediate mini-patches. Explain consequences before breaking changes, migrations, or network-behavior changes.
 6. Preserve exact project, file, variable, and technical names.
 7. Never invent commands, URLs, branches, remotes, or verification results.
+
+## Feature completion contract
+Read [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) before implementation. Baseline → acceptance → full feature → review → root-cause correction → final evidence is mandatory. Fix defects on the same feature PR; never bypass gates or fabricate evidence. Select relevant skills only, preserve existing invariants, and stop on a genuine blocker. No unattended merge/publication or automatic permission escalation.
 
 ## Secrets
 - Never print or commit the signing key `keystore/vitrum-release.jks`, its password, tokens, subscription URLs, real server links, or panel responses.

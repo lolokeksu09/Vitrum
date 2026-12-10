@@ -521,10 +521,10 @@ private fun CatalogQualityMetrics(row: CatalogRow, supportingColor: Color) {
     val scheme = MaterialTheme.colorScheme
     val kind = CatalogQualityPolicy.kind(row.ping)
     val color = when {
-        row.selected -> supportingColor
         kind == CatalogPingKind.FAILED -> scheme.error
-        kind == CatalogPingKind.MEASURED -> pingColor(row.ping!!)
-        else -> supportingColor
+        kind != CatalogPingKind.MEASURED -> scheme.onSurfaceVariant
+        row.selected -> supportingColor
+        else -> pingColor(row.ping!!)
     }
     FlowRow(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

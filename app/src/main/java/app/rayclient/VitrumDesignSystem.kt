@@ -10,6 +10,7 @@ internal object VitrumPalette {
     const val DARK_ACTION = 0xFF146346L
     const val DARK_ON_ACCENT = 0xFF08291CL
     const val DARK_SELECTED = 0xFF16352AL
+    const val DARK_ERROR = 0xFFFF8585L
     const val LIGHT_BG = 0xFFF5F6F5L
     const val LIGHT_SURFACE = 0xFFFFFFFFL
     const val LIGHT_TEXT = 0xFF17211DL
@@ -17,6 +18,7 @@ internal object VitrumPalette {
     const val LIGHT_ACCENT = 0xFF146346L
     const val LIGHT_ON_ACCENT = 0xFFFFFFFFL
     const val LIGHT_SELECTED = 0xFFDCEFE4L
+    const val LIGHT_ERROR = 0xFFB3261EL
 }
 
 /** Shared V23 geometry: controls use these tokens rather than per-screen radii. */

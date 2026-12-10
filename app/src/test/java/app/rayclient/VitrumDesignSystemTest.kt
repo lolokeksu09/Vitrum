@@ -28,6 +28,10 @@ class VitrumDesignSystemTest {
             assertContrast(LIGHT_MUTED, LIGHT_SURFACE)
             assertContrast(LIGHT_ACCENT, LIGHT_SELECTED)
             assertContrast(LIGHT_ON_ACCENT, LIGHT_ACCENT)
+            assertContrast(DARK_ERROR, DARK_SELECTED)
+            assertContrast(LIGHT_ERROR, LIGHT_SELECTED)
+            assertContrast(DARK_MUTED, DARK_SELECTED)
+            assertContrast(LIGHT_MUTED, LIGHT_SELECTED)
         }
     }
     @Test fun orbitalControlRespectsMeasuredWidthAndLargeText() {

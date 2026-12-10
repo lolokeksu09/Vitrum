@@ -65,6 +65,7 @@ internal fun ServerAtlasDialog(geography: CatalogGeography, filter: String,
     Dialog(onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = scheme.background) {
+            EdgeToEdgeDialog()
             Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
                 contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = VitrumAdaptiveLayout.HOME_MAX_WIDTH_DP.dp).fillMaxSize()) {
