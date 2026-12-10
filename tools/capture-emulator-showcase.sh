@@ -292,6 +292,21 @@ assert_game_label settings-service-custom "Custom update source"
 tap_label settings-service-custom-entry "Custom update source"
 assert_game_label settings-service-custom-expanded "update.json address (optional)"
 adb exec-out screencap -p > emulator-showcase/captures/settings-custom-android13-demo.png
+assert_game_label settings-service-format "Update file format"
+tap_label settings-service-format "Update file format"
+assert_game_label settings-service-format-open "version" assert-contains
+capture settings-service-memory-entry settings:service light en
+assert_game_label settings-service-memory "Memory limit"
+python3 tools/showcase-ui-assert.py emulator-showcase/settings-service-memory.xml absent "128 MiB" | tee -a emulator-showcase/navigation.txt
+tap_label settings-service-memory "Memory limit"
+assert_game_label settings-service-memory-open "128 MiB"
+assert_game_label settings-service-memory-256 "256 MiB"
+adb exec-out screencap -p > emulator-showcase/captures/settings-service-memory-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture settings-service-200 settings:service dark ru
+assert_game_label settings-service-200-updates "Обновления"
+assert_game_label settings-service-200-memory "Ограничение памяти"
+adb shell settings put system font_scale 1.0
 python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "Root features" | tee -a emulator-showcase/navigation.txt
 capture settings-traffic settings:traffic light en --es vitrum_traffic sample
 assert_label settings-traffic "Traffic statistics"
@@ -322,7 +337,51 @@ assert_game_label traffic-200 "Аналитика трафика"
 adb shell settings put system font_scale 1.0
 adb shell settings put system font_scale 2.0
 capture settings-diagnostics-200 settings:diagnostics dark en
-assert_label settings-diagnostics-200 "Speed test"
+assert_label settings-diagnostics-200 "Connection check"
+assert_game_label settings-diagnostics-200-speed "Speed test"
+adb shell settings put system font_scale 1.0
+# Appearance: effective palette, existing selectors and large font; no preference mutations.
+capture appearance-dark settings:look dark en
+assert_label appearance-dark "Theme preview"
+assert_label appearance-dark "Dark"
+assert_game_label appearance-dark-language "Language"
+assert_game_label appearance-dark-notification "Show speed in the notification"
+capture appearance-light settings:look light en
+assert_label appearance-light "Theme preview"
+assert_label appearance-light "Light"
+adb shell settings put system font_scale 2.0
+capture appearance-200 settings:look dark ru
+assert_game_label appearance-200-preview "Предпросмотр темы"
+assert_game_label appearance-200-language "Русский"
+adb shell settings put system font_scale 1.0
+# Traffic limit disclosure; no limit change or permission request.
+capture traffic-limit-entry settings:traffic dark en --es vitrum_traffic sample
+assert_game_label traffic-limit-entry "Configure limit"
+tap_label traffic-limit-entry "Configure limit"
+assert_game_label traffic-limit-expanded "Monthly limit, GB"
+adb exec-out screencap -p > emulator-showcase/captures/traffic-limit-expanded-android13-demo.png
+# Backup presentation only: Demo deliberately rejects actual backup operations.
+capture data-compact settings:data dark en
+assert_label data-compact "Save backup"
+assert_label data-compact "Restore"
+assert_game_label data-contents "Backup contents"
+python3 tools/showcase-ui-assert.py emulator-showcase/data-contents.xml absent "Stability history, log and databases." | tee -a emulator-showcase/navigation.txt
+tap_label data-contents "Backup contents"
+assert_game_label data-included "Servers, subscriptions, rules and settings."
+assert_game_label data-excluded "Stability history, log and databases."
+adb exec-out screencap -p > emulator-showcase/captures/data-expanded-android13-demo.png
+capture data-reset-entry settings:data light en
+assert_game_label data-reset-notice "VPN will disconnect and the app will close. Reset cannot be undone."
+assert_game_label data-reset-action "Erase everything"
+tap_label data-reset-action "Erase everything"
+assert_label data-reset-confirm "Erase all data?"
+adb shell input keyevent 4
+sleep 2
+assert_game_label data-reset-cancel "Erase everything"
+adb shell settings put system font_scale 2.0
+capture data-200 settings:data light ru
+assert_game_label data-200-save "Сохранить копию"
+assert_game_label data-200-reset "Стереть всё"
 adb shell settings put system font_scale 1.0
 capture settings-search settings dark en --es vitrum_settings_query backup
 assert_label settings-search "Search results"
@@ -382,6 +441,341 @@ capture settings-search-empty settings light en --es vitrum_settings_query unmat
 assert_label settings-search-empty "No results found"
 tap_label settings-search-reset "Reset search"
 assert_label settings-search-reset-result "Connection and network"
+# App routing: Demo-only mode toggle, picker filtering and cancellation; no saved changes.
+capture routing-apps-entry routing dark en
+tap_label routing-apps-entry "Apps"
+assert_label routing-apps-main "Routing mode"
+tap_label routing-apps-main "Selected only"
+assert_game_label routing-apps-select "Choose apps (" assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/routing-apps-android13-demo.png
+# Use the existing contains lookup for a dynamic selected count.
+dump_ui routing-apps-select
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/routing-apps-select.xml tap-contains "Choose apps (")"
+adb shell input tap ${point}
+sleep 2
+assert_label routing-app-picker "Show selected"
+assert_label routing-app-picker "Package names"
+tap_label routing-app-picker "Show selected"
+assert_label routing-app-selected-filter "Show selected"
+tap_label routing-app-selected-filter "Show selected"
+tap_label routing-app-picker "Search"
+adb shell input text app.rayclient
+adb shell input keyevent 4
+sleep 2
+assert_label routing-app-search "Vitrum"
+assert_label routing-app-search "app.rayclient"
+adb exec-out screencap -p > emulator-showcase/captures/routing-app-picker-android13-demo.png
+tap_label routing-app-search "Cancel"
+capture routing-app-preview-entry routing light en
+assert_game_label routing-app-preview "Check app route"
+tap_label routing-app-preview "Check app route"
+assert_label routing-app-preview-list "Find an app"
+tap_label routing-app-preview-list "Find an app"
+adb shell input text app.rayclient
+adb shell input keyevent 4
+sleep 2
+assert_label routing-app-preview-search "Vitrum"
+assert_label routing-app-preview-search "app.rayclient"
+adb exec-out screencap -p > emulator-showcase/captures/routing-app-preview-android13-demo.png
+tap_label routing-app-preview-search "Vitrum"
+assert_label routing-app-preview-form "Change app"
+tap_label routing-app-preview-form "Change app"
+assert_label routing-app-preview-return "Find an app"
+adb shell input keyevent 4
+sleep 2
+# Rules presentation: expand/collapse, editor and preview cancellation, no saved mutations.
+capture routing-rules-compact routing dark en
+assert_game_label routing-rules-flow "Routing flow"
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-rules-flow.xml absent "Android TUN" | tee -a emulator-showcase/navigation.txt
+tap_label routing-rules-flow "Routing flow"
+assert_game_label routing-rules-tun "Android TUN"
+assert_game_label routing-rules-xray "Xray rules"
+adb exec-out screencap -p > emulator-showcase/captures/routing-rules-expanded-android13-demo.png
+capture routing-rules-editor-entry routing dark en
+assert_game_label routing-rules-add "Add rule"
+tap_label routing-rules-add "Add rule"
+assert_label routing-rules-editor "Rule"
+tap_label routing-rules-editor "Cancel"
+capture routing-rules-preview-entry routing light en
+assert_game_label routing-rules-preview "Check app route"
+tap_label routing-rules-preview "Check app route"
+assert_label routing-rules-preview-dialog "App route · based on settings"
+adb shell input keyevent 4
+sleep 2
+assert_game_label routing-rules-preview-return "Check app route"
+adb shell settings put system font_scale 2.0
+capture routing-rules-200 routing dark ru
+assert_game_label routing-rules-200-flow "Схема маршрутизации"
+assert_game_label routing-rules-200-add "Новое правило"
+adb shell settings put system font_scale 1.0
+# Disclosure-only navigation; never toggle a routing switch or request a download.
+capture routing-advanced-entry routing dark en
+tap_label routing-advanced-entry "Advanced"
+assert_label routing-advanced-main "All except RU"
+adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-android13-demo.png
+assert_game_label routing-advanced-whitelist "Mobile internet whitelist"
+assert_game_label routing-advanced-filters "Filters and network"
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-advanced-filters.xml absent "Block ads" | tee -a emulator-showcase/navigation.txt
+tap_label routing-advanced-filters "Filters and network"
+assert_game_label routing-filters-expanded "Block ads"
+adb exec-out screencap -p > emulator-showcase/captures/routing-filters-expanded-android13-demo.png
+capture routing-games-entry routing light en
+tap_label routing-games-entry "Advanced"
+assert_game_label routing-games-entry "Games direct"
+tap_label routing-games-entry "Games direct"
+assert_game_label routing-games-expanded "Valve: Steam and CS2"
+adb exec-out screencap -p > emulator-showcase/captures/routing-games-expanded-android13-demo.png
+capture routing-geo-entry routing dark en
+tap_label routing-geo-entry "Advanced"
+assert_game_label routing-geo-entry "Russia databases"
+tap_label routing-geo-entry "Russia databases"
+assert_game_label routing-geo-expanded "Fresh IP database for Russia"
+capture routing-strategy-entry routing light en
+tap_label routing-strategy-entry "Advanced"
+assert_game_label routing-domain-entry "Domain strategy"
+tap_label routing-domain-entry "Domain strategy"
+assert_game_label routing-domain-expanded "IPIfNonMatch"
+assert_game_label routing-domain-options "IPOnDemand"
+assert_game_label routing-domain-options-start "AsIs"
+adb exec-out screencap -p > emulator-showcase/captures/routing-domain-expanded-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture routing-advanced-large-entry routing dark ru
+tap_label routing-advanced-large-entry "Дополнительно"
+assert_game_label routing-advanced-large "Фильтры и сеть"
+adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-large-android13-demo.png
+adb shell settings put system font_scale 1.0
+# Automation disclosures: keep existing assignments and permission actions reachable without enabling them.
+capture settings-auto settings:auto dark en
+assert_label settings-auto "Turn the VPN off on a schedule"
+assert_game_label automation-network "Automatic server selection by network"
+assert_game_label automation-assignments "Server assignments"
+python3 tools/showcase-ui-assert.py emulator-showcase/automation-assignments.xml absent "Default Wi-Fi" | tee -a emulator-showcase/navigation.txt
+tap_label automation-assignments "Server assignments"
+assert_game_label automation-assignments-disabled "Enable automatic selection to edit assignments."
+assert_game_label automation-wifi "Default Wi-Fi"
+assert_game_label automation-open-wifi "Open Wi-Fi"
+adb exec-out screencap -p > emulator-showcase/captures/automation-assignments-android13-demo.png
+capture automation-wifi-rules-entry settings:auto light en
+assert_game_label automation-rules "Per-network Wi-Fi rules"
+tap_label automation-rules "Per-network Wi-Fi rules"
+assert_game_label automation-rules-empty "There are no per-network Wi-Fi rules yet."
+adb exec-out screencap -p > emulator-showcase/captures/automation-wifi-rules-android13-demo.png
+# Demo setting mutations bypass the scheduler, service sync and persistence.
+capture automation-schedule-entry settings:auto dark en
+tap_label automation-schedule-entry "Turn the VPN off on a schedule"
+assert_game_label automation-schedule-summary "Schedule settings"
+tap_label automation-schedule-summary "Schedule settings"
+assert_game_label automation-schedule-from "Turn off at (HH:MM)"
+assert_game_label automation-schedule-to "Turn on at (HH:MM)"
+adb exec-out screencap -p > emulator-showcase/captures/automation-schedule-android13-demo.png
+capture automation-scenarios-entry settings:auto dark en
+assert_game_label automation-scenarios-entry "Scenarios by network type"
+tap_label automation-scenarios-entry "Scenarios by network type"
+assert_game_label automation-scenarios-group "Scenario settings"
+assert_game_label automation-scenario-mobile "Mobile network"
+tap_label automation-scenario-mobile "Mobile network"
+assert_game_label automation-scenario-profile "Routing profile"
+adb exec-out screencap -p > emulator-showcase/captures/automation-scenarios-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture automation-200 settings:auto light ru
+assert_game_label automation-200 "Автовыбор сервера по сети"
+assert_game_label automation-200-assignments "Назначения серверов"
+adb shell settings put system font_scale 1.0
+capture settings-connect settings:connect dark en
+assert_label settings-connect "When the app opens"
+assert_label settings-connect "When the phone starts"
+assert_game_label connection-help-entry "Phone instructions"
+python3 tools/showcase-ui-assert.py emulator-showcase/connection-help-entry.xml absent "Item names depend on the firmware version." | tee -a emulator-showcase/navigation.txt
+tap_label connection-help-entry "Phone instructions"
+assert_game_label connection-help-expanded "Item names depend on the firmware version."
+adb exec-out screencap -p > emulator-showcase/captures/connection-help-android13-demo.png
+capture connection-schedule-entry settings:connect dark en
+assert_game_label connection-auto-entry "Auto-update"
+tap_label connection-auto-entry "Auto-update"
+assert_game_label connection-interval-entry "Update interval"
+tap_label connection-interval-entry "Update interval"
+assert_game_label connection-interval-expanded "Every, minutes (at least 15)"
+adb exec-out screencap -p > emulator-showcase/captures/connection-interval-android13-demo.png
+capture connection-monitor-entry settings:connect light en
+assert_game_label connection-monitor-entry "Background monitoring"
+tap_label connection-monitor-entry "Background monitoring"
+assert_game_label connection-monitor-enabled "Wi-Fi only"
+assert_game_label connection-monitor-interval "Check interval"
+tap_label connection-monitor-interval "Check interval"
+assert_game_label connection-monitor-expanded "Every, minutes (at least 15)"
+adb exec-out screencap -p > emulator-showcase/captures/connection-monitor-android13-demo.png
+capture connection-history-entry settings:connect dark en
+assert_game_label connection-history-entry "Clear"
+tap_label connection-history-entry "Clear"
+assert_label connection-history-confirm "Clear measurement history?"
+adb shell input keyevent 4
+sleep 2
+assert_game_label connection-history-cancel "Clear"
+adb shell settings put system font_scale 2.0
+capture connection-200 settings:connect light ru
+assert_game_label connection-200 "При открытии приложения"
+assert_game_label connection-200-monitor "Фоновый мониторинг"
+adb shell settings put system font_scale 1.0
+capture settings-network settings:network dark en
+assert_label settings-network "Encrypted DNS (DoH)"
+assert_game_label network-advanced "Advanced network settings"
+for hidden in "MTU" "Plain DNS protocol" "DNS domain strategy" "Piece length, bytes"; do
+  python3 tools/showcase-ui-assert.py emulator-showcase/network-advanced.xml absent "$hidden" | tee -a emulator-showcase/navigation.txt
+done
+assert_game_label network-dns-entry "Advanced DNS settings"
+tap_label network-dns-entry "Advanced DNS settings"
+assert_game_label network-dns-expanded "Plain DNS protocol"
+assert_game_label network-dns-strategy "DNS domain strategy"
+adb exec-out screencap -p > emulator-showcase/captures/network-dns-expanded-android13-demo.png
+capture network-fragment-entry settings:network dark en
+assert_game_label network-fragment-entry "TLS fragmentation"
+tap_label network-fragment-entry "TLS fragmentation"
+assert_game_label network-fragment-expanded "Bypassing blocks"
+adb exec-out screencap -p > emulator-showcase/captures/network-fragment-expanded-android13-demo.png
+capture network-fingerprint-entry settings:network light en
+assert_game_label network-fingerprint-entry "TLS fingerprint"
+tap_label network-fingerprint-entry "TLS fingerprint"
+assert_game_label network-fingerprint-expanded "chrome"
+adb exec-out screencap -p > emulator-showcase/captures/network-fingerprint-expanded-android13-demo.png
+capture network-tunnel-entry settings:network dark en
+assert_game_label network-tunnel-entry "Packet size (MTU)"
+tap_label network-tunnel-entry "Packet size (MTU)"
+assert_game_label network-tunnel-expanded "MTU"
+adb exec-out screencap -p > emulator-showcase/captures/network-tunnel-expanded-android13-demo.png
+capture network-ping-entry settings:network light en
+assert_game_label network-ping-entry "Latency test"
+tap_label network-ping-entry "Latency test"
+assert_game_label network-ping-expanded "ICMP"
+adb exec-out screencap -p > emulator-showcase/captures/network-ping-expanded-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture network-200 settings:network light ru
+assert_game_label network-200 "Шифрованный DNS (DoH)"
+assert_game_label network-200-advanced "Расширенные настройки сети"
+adb shell settings put system font_scale 1.0
+capture settings-help settings:help dark en
+assert_label settings-help "Search help"
+assert_label settings-help "Connection"
+assert_label settings-help "Protection"
+assert_label settings-help "Routing"
+assert_label settings-help "Diagnostics"
+python3 tools/showcase-ui-assert.py emulator-showcase/settings-help.xml absent "Subscription" | tee -a emulator-showcase/navigation.txt
+tap_label help-connection-entry "Connection"
+assert_label help-connection-expanded "Subscription"
+tap_label help-subscription-entry "Subscription"
+assert_game_label help-subscription-expanded 'A link the app uses to get the list of servers from your VPN service and keep it updated. It is issued in the service'\''s bot or personal account.' assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/help-expanded-android13-demo.png
+tap_label help-subscription-collapse "Subscription"
+tap_label help-connection-collapse "Connection"
+assert_label help-collapsed "Protection"
+tap_label help-search-entry "Search help"
+adb shell input text DNS
+adb shell input keyevent 4
+sleep 2
+assert_game_label help-search-results "DNS and DoH"
+tap_label help-dns-entry "DNS and DoH"
+assert_game_label help-dns-expanded 'DNS turns a site name into an address. DoH encrypts these requests, so they cannot be spied on or tampered with along the way.' assert-contains
+adb exec-out screencap -p > emulator-showcase/captures/help-search-android13-demo.png
+tap_label help-clear-entry "Clear search"
+assert_label help-search-cleared "Connection"
+tap_label help-empty-entry "Search help"
+adb shell input text unmatched-fixture
+adb shell input keyevent 4
+sleep 2
+assert_label help-empty "No results found"
+tap_label help-empty-reset "Reset search"
+assert_label help-reset "Connection"
+adb shell settings put system font_scale 2.0
+capture help-200 settings:help light ru
+assert_game_label help-200 "Поиск по справке"
+assert_game_label help-200-diagnostics "Диагностика"
+adb shell settings put system font_scale 1.0
+capture settings-about settings:about dark en
+assert_label settings-about "Vitrum"
+assert_label settings-about "Report a problem"
+assert_label settings-about "Source code"
+assert_label settings-about "Licenses and credits"
+assert_label settings-about "Privacy"
+assert_label settings-about "App signature"
+for hidden in "Certificate SHA-256" "Xray-core" "Services the app uses" "Credits"; do
+  python3 tools/showcase-ui-assert.py emulator-showcase/settings-about.xml absent "$hidden" | tee -a emulator-showcase/navigation.txt
+done
+tap_label about-report-entry "Report a problem"
+assert_label about-report-dialog "Problem report"
+adb shell input keyevent 4
+sleep 2
+assert_label about-report-return "Source code"
+tap_label about-source-entry "Source code"
+assert_label about-source-confirm "Open GitHub?"
+adb shell input keyevent 4
+sleep 2
+assert_label about-source-return "Licenses and credits"
+tap_label about-signature-entry "App signature"
+assert_game_label about-signature-expanded "Certificate SHA-256"
+assert_game_label about-signature-copy "Copy the fingerprint"
+adb exec-out screencap -p > emulator-showcase/captures/about-signature-android13-demo.png
+capture about-licenses-entry settings:about dark en
+tap_label about-license-entry "Licenses and credits"
+assert_game_label about-app-license "App license"
+tap_label about-app-license-open "App license"
+assert_label about-license-text "GPL-3.0-only"
+adb shell input keyevent 4
+sleep 2
+assert_game_label about-component "Xray-core"
+tap_label about-component-open "Xray-core"
+assert_label about-component-dialog "Full text"
+tap_label about-component-text "Full text"
+assert_label about-component-license "MPL-2.0"
+adb shell input keyevent 4
+sleep 2
+capture about-privacy-entry settings:about light en
+tap_label about-privacy-open "Privacy"
+assert_game_label about-services "Services the app uses"
+adb exec-out screencap -p > emulator-showcase/captures/about-privacy-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture about-200 settings:about light ru
+assert_game_label about-200-source "Исходный код"
+assert_game_label about-200-licenses "Лицензии и благодарности"
+adb shell settings put system font_scale 1.0
+# Diagnostics disclosure navigation only: no diagnostic request, log mutation or measurement.
+capture diagnostics-compact settings:diagnostics dark en
+assert_label diagnostics-compact "Why it does not connect"
+assert_game_label diagnostics-speed-settings "Speed test settings"
+python3 tools/showcase-ui-assert.py emulator-showcase/diagnostics-speed-settings.xml absent "Test file address (http)" | tee -a emulator-showcase/navigation.txt
+tap_label diagnostics-speed-settings "Speed test settings"
+assert_game_label diagnostics-speed-expanded "Test file address (http)"
+adb exec-out screencap -p > emulator-showcase/captures/diagnostics-speed-expanded-android13-demo.png
+capture diagnostics-log-entry settings:diagnostics light en
+assert_game_label diagnostics-log-level "Log level"
+tap_label diagnostics-log-level "Log level"
+assert_game_label diagnostics-log-options "debug"
+adb exec-out screencap -p > emulator-showcase/captures/diagnostics-log-expanded-android13-demo.png
+capture diagnostics-clear-entry settings:diagnostics light en
+assert_game_label diagnostics-clear-entry "Clear the Xray log"
+tap_label diagnostics-clear-entry "Clear the Xray log"
+assert_label diagnostics-clear-confirm "Cancel"
+tap_label diagnostics-clear-confirm "Cancel"
+assert_game_label diagnostics-clear-return "Clear the Xray log"
+# Protection: presentation-only navigation. Do not change kill switch, app lock or screen privacy.
+capture protection-compact settings:protect dark en
+assert_label protection-compact "Kill switch"
+assert_game_label protection-system "System always-on VPN"
+assert_game_label protection-shield "Privacy Shield"
+assert_game_label protection-privacy "Privacy details"
+tap_label protection-privacy "Privacy details"
+assert_game_label protection-privacy-open "App lock"
+adb exec-out screencap -p > emulator-showcase/captures/protection-privacy-open-android13-demo.png
+capture protection-stability-entry settings:protect light en
+assert_game_label protection-stability "Advanced connection settings"
+python3 tools/showcase-ui-assert.py emulator-showcase/protection-stability.xml absent "Restart Xray for Hysteria2" | tee -a emulator-showcase/navigation.txt
+tap_label protection-stability "Advanced connection settings"
+assert_game_label protection-stability-open "Restart Xray for Hysteria2"
+assert_game_label protection-stability-switch "Server auto-switching"
+adb exec-out screencap -p > emulator-showcase/captures/protection-stability-open-android13-demo.png
+adb shell settings put system font_scale 2.0
+capture protection-200 settings:protect dark ru
+assert_game_label protection-200 "Kill switch"
+assert_game_label protection-200-system "Системный постоянный VPN"
+adb shell settings put system font_scale 1.0
 capture settings-protection settings:protect light en
 assert_game_label settings-protection-data "Open data management"
 tap_label settings-protection-data-entry "Open data management"
@@ -417,7 +811,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "settings-service", "settings-custom", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "diagnostics-compact", "diagnostics-speed-expanded", "diagnostics-log-expanded", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "protection-compact", "protection-privacy-open", "protection-stability-open", "protection-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-service-memory", "settings-service-200", "appearance-dark", "appearance-light", "appearance-200", "traffic-limit-expanded", "data-compact", "data-expanded", "data-200", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

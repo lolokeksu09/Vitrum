@@ -1560,3 +1560,103 @@ S	Открыть	Open
 S	Источник: GitHub	Source: GitHub
 S	Источник: пользовательский сервер	Source: custom server
 S	Открыть управление данными	Open data management
+S	Не удалось проверить подпись	Could not verify the signature
+S	Авторская подпись	Author signature
+S	Подпись отличается от авторской	Signature differs from the author key
+S	Без рекламы и аналитики	No ads or analytics
+S	Исходный код	Source code
+S	Лицензии и благодарности	Licenses and credits
+S	Лицензия приложения	App license
+S	Конфиденциальность	Privacy
+S	Открыть GitHub?	Open GitHub?
+S	Репозиторий Vitrum откроется в браузере.	The Vitrum repository will open in your browser.
+S	api.ipify.org, icanhazip.com, ifconfig.me: проверка IP в «Щите», в том числе автоматическая после подключения, если она включена. Запрос прямого IP требует отдельного согласия.	api.ipify.org, icanhazip.com, ifconfig.me: Shield IP checks, including the optional automatic check after connecting. A direct IP request requires separate consent.
+S	Поиск по справке	Search help
+S	Терминов: {0}	Terms: {0}
+S	Найдено терминов: {0}	Terms found: {0}
+S	Включено	On
+S	Размер пакета (MTU)	Packet size (MTU)
+S	Расширенные настройки сети	Advanced network settings
+S	Дополнительные параметры DNS	Advanced DNS settings
+S	Поддельный DNS включён	Fake DNS on
+S	Поддельный DNS выключен	Fake DNS off
+S	Экономия заряда отключена	Battery optimization off
+S	Экономия заряда включена	Battery optimization on
+S	Система реже закрывает VPN в фоне.	The system is less likely to stop VPN in the background.
+S	Система может закрыть VPN в фоне.	The system may stop VPN in the background.
+S	Скрыть инструкцию	Hide instructions
+S	Инструкция для телефона	Phone instructions
+S	Интервал обновления	Update interval
+S	Интервал проверок	Check interval
+S	{0} сут.	{0} d
+S	{0} ч	{0} h
+S	{0} мин	{0} min
+S	Минимальный интервал — 15 минут.	Minimum interval is 15 minutes.
+S	Дополнительные параметры	Additional settings
+S	Включено: {0}/4	Enabled: {0}/4
+S	Выбрано сервисов: {0}	Selected services: {0}
+S	Настройки расписания	Schedule settings
+S	Окно отключения не задано	No off window configured
+S	Настроенные сети	Configured networks
+S	Сетей: {0}	Networks: {0}
+S	Параметры сценариев	Scenario settings
+S	Назначения серверов	Server assignments
+S	Назначено серверов: {0}	Assigned servers: {0}
+S	Правил: {0}	Rules: {0}
+S	Меняет VPN и профиль при смене сети.	Changes VPN and routing profile when the network changes.
+S	Выбирает назначенный сервер при смене сети.	Selects the assigned server when the network changes.
+S	Включите автовыбор, чтобы изменить назначения.	Enable automatic selection to edit assignments.
+S	Правил нет	No rules
+S	Режим маршрутизации	Routing mode
+S	Имена пакетов	Package names
+S	Выбрано приложений: {0}	Selected apps: {0}
+S	Показать выбранные	Show selected
+S	Изменить приложение	Change app
+S	Защита соединения	Connection protection
+S	Блокирует трафик при сбое VPN, пока туннель активен.	Blocks traffic if the VPN fails while the tunnel is active.
+S	Если система закроет Vitrum, встроенная защита может перестать работать.	If the system closes Vitrum, its built-in protection may stop working.
+S	Для постоянной защиты включите в Android постоянный VPN и блокировку соединений без VPN.	For continuous protection, enable Android always-on VPN and block connections without VPN.
+S	Проверки и журнал	Checks and log
+S	Проверяет IP через VPN и локальные порты. Прямой IP — только с отдельного согласия.	Checks the IP through VPN and local ports. A direct IP request needs separate consent.
+S	Требует подтверждения личности. Снимки экрана запрещены.	Requires identity confirmation. Screenshots are blocked.
+S	Скрывает имя сервера на экране блокировки.	Hides the server name on the lock screen.
+S	Запрещает снимки и запись экрана.	Blocks screenshots and screen recording.
+S	Подробнее о конфиденциальности	Privacy details
+S	Стабильность соединения	Connection stability
+S	Дополнительные параметры соединения	Advanced connection settings
+S	Включено: {0}/3	Enabled: {0}/3
+S	Проверка соединения	Connection check
+S	Настройки теста скорости	Speed test settings
+S	Уровень журнала	Log level
+S	В журнале будут адреса и домены ваших соединений. Включайте подробную запись только на время поиска сбоя.	The log will contain addresses and domains of your connections. Enable detailed logging only while troubleshooting.
+S	При проверке GitHub получает ваш IP и версию приложения.	GitHub receives your IP address and app version during the check.
+S	Проверка отправит запрос на указанный сервер.	Checking sends a request to the specified server.
+S	Не задан	Not configured
+S	Настроен	Configured
+S	Формат файла обновлений	Update file format
+S	Ограничение памяти	Memory limit
+S	Копия защищена паролем	Password-protected backup
+S	Сохраните данные для переустановки или смены телефона.	Keep your data for reinstallation or a new phone.
+S	Храните файл и пароль отдельно. Восстановление заменяет текущие данные.	Keep the file and password separate. Restoring replaces current data.
+S	Сохранение копии…	Saving backup…
+S	Чтение копии…	Reading backup…
+S	Расшифровка копии…	Decrypting backup…
+S	Восстановление копии…	Restoring backup…
+S	Состав резервной копии	Backup contents
+S	Входит в копию	Included
+S	Серверы, подписки, правила и настройки.	Servers, subscriptions, rules and settings.
+S	Не входит в копию	Not included
+S	История стабильности, журнал и базы.	Stability history, log and databases.
+S	В файле хранятся ключи серверов. Без пароля копию открыть нельзя.	The file contains server keys. The backup cannot be opened without its password.
+S	Сброс приложения	Reset app
+S	Удаляет серверы, подписки, правила, историю, настройки и ключ шифрования.	Deletes servers, subscriptions, rules, history, settings and the encryption key.
+S	VPN отключится, приложение закроется. Отменить сброс нельзя.	VPN will disconnect and the app will close. Reset cannot be undone.
+S	Предпросмотр темы	Theme preview
+S	Отклик при нажатиях и подключении.	Feedback on taps and connection.
+S	Скорость обновляется каждую секунду; расход заряда чуть выше.	Speed updates every second; slightly higher battery use.
+S	Как считается трафик	How traffic is counted
+S	Счётчик приложения, не оператора. История до 62 дней.	App counter, not carrier billing. History up to 62 days.
+S	Лимит не задан	No limit configured
+S	Настроить лимит	Configure limit
+S	Управление историей	History management
+S	Удаляется только локальная история трафика.	Only local traffic history is deleted.

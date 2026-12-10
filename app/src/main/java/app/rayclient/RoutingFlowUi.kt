@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -58,11 +62,19 @@ private fun FlowNode(title: String, detail: String? = null,
 @Composable
 internal fun RoutingFlowPanel(summary: RoutingFlowSummary, onApps: () -> Unit,
     onRules: () -> Unit, onExtras: () -> Unit, onPreview: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Panel(Modifier.padding(top = 12.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(I18n.tr("Схема маршрутизации"), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
+                .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
+                .clickable(role = Role.Button) { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(I18n.tr("Схема маршрутизации"), style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f))
+                Icon(RayIcons.Chevron, null, Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(I18n.tr("Сохранённые настройки, не измерение трафика."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
@@ -72,8 +84,24 @@ internal fun RoutingFlowPanel(summary: RoutingFlowSummary, onApps: () -> Unit,
                 0 -> "Все"
                 else -> "Нет данных"
             }
-            FlowNode("Программы", I18n.tr(appLabel) + if (summary.appMode == 1 || summary.appMode == 2)
-                " · " + summary.apps else "", onClick = onApps)
+            val appSummary = I18n.tr(appLabel) + if (summary.appMode == 1 || summary.appMode == 2)
+                " · " + summary.apps else ""
+            if (!expanded) {
+                Text(I18n.tr("Программы") + ": " + appSummary,
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth())
+                Text(I18n.tr("Включённые правила") + ": " + (summary.vpn + summary.direct + summary.blocked) +
+                    " · " + I18n.tr("Выключенные правила") + ": " + summary.disabled,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth())
+                Text(I18n.tr("Прочий трафик") + ": " + I18n.tr(summary.fallback?.let(RoutingFlowPolicy::label) ?: "Нет данных"),
+                    style = MaterialTheme.typography.bodyMedium, color = routeTint(summary.fallback),
+                    modifier = Modifier.fillMaxWidth())
+                Text(I18n.tr("Группы дополнительных исключений") + ": " + summary.otherDirect,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
+            }
+            if (expanded) {
+            FlowNode("Программы", appSummary, onClick = onApps)
             FlowConnector()
             FlowNode("Android TUN", I18n.tr(when (summary.appMode) {
                 1 -> "В VPN попадают только выбранные приложения, остальные идут мимо него."
@@ -100,6 +128,7 @@ internal fun RoutingFlowPanel(summary: RoutingFlowSummary, onApps: () -> Unit,
             Text(I18n.tr("Порядок правил и исключения влияют на результат. Числа показывают настройки, не доли трафика."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            }
             Button(onPreview, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp)) {
                 Text(I18n.tr("Проверить маршрут приложения"), textAlign = TextAlign.Center)
             }

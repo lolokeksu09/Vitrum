@@ -2,9 +2,37 @@
 
 Last synchronized: 2026-12-10.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.0](releases/v2.2.0.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.1](releases/v2.2.1.md). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
+
+[V2.2.2 / 304](releases/v2.2.2.md): all 13 settings PRs integrated in candidate #317 targeting main; release version prepared, final exact-head qualification pending. #305–#312 passed three workflows each; #316 startup fetch failed with HTTP 503/504 before application launch and was rerun. No gates waived. No publication or merge yet.
+
+Final settings candidates: Appearance and Traffic, with effective theme preview, compact preferences, on-demand limit editor and separate history reset. Stacked on Data #316; combined to recover the previously interrupted Appearance delivery. Actual CI and visual acceptance pending.
+
+Data and backups candidate: compact password-protected backup actions, contents disclosure and explicit reset separation. Existing backup state machine, dialogs and data-wipe confirmation unchanged. Stacked on Service #315. Actual CI and visual acceptance pending.
+
+Service candidate: compact update source, privacy notice, manual/automatic update controls and memory summary, with technical details on demand. Stacked on Diagnostics #314. Actual CI and visual acceptance pending.
+
+Diagnostics candidate: connection checks first, separate speed comparison and journal sections, editable technical settings on demand. Existing consent, cancellation and result behavior preserved. Stacked on Protection #313; actual CI and visual acceptance pending.
+
+Protection candidate: grouped primary protection, checks/log and privacy controls; on-demand stability settings and preserved limitation/consent notices. Stacked on #312. Actual CI and visual acceptance pending.
+
+Routing Apps candidate: icon-backed full-window selection and prediction, optional package names, selected filter and preserved draft/prediction behavior. Shared picker also benefits Gaming. Stacked on #311; exact CI and visual acceptance pending.
+
+Routing Rules candidate: compact saved-setting summary with expandable existing diagram, visible bypass warning, primary rule creation and existing help. Stacked on Automation #310. CI and actual visual review pending.
+
+Automation candidate: compact master switches, schedule summary, expandable scenarios, trusted networks and server assignments with existing edit/permission guards. Stacked on #309. See TESTING.md; actual CI and visual acceptance pending.
+
+Routing Advanced candidate: compact primary settings and independently expandable technical sections with summaries. Existing routing actions and editable-profile guards preserved. Stacked on Connection #308; exact-head CI and visual acceptance pending.
+
+Connection settings candidate: compact background status and on-demand instructions, human-readable exact schedule summaries with existing editors; startup and history controls retained. Stacked on Network #307. See TESTING.md; CI and visual acceptance pending.
+
+Network and DNS candidate: primary DNS/DoH/traffic settings, advanced controls on demand with current summaries; existing settings effects unchanged. Stacked on Help #306; exact-head qualification pending.
+
+Help page candidate: compact categorized glossary, bilingual search, on-demand explanations; all 16 original definitions retained. Stacked on About #305. See TESTING.md. CI and visual acceptance pending.
+
+About page compact redesign: identity, support and source at top; full licenses/credits, service disclosures and signer evidence on demand. No version or network changes. See TESTING.md. CI and real screenshots pending.
 
 [V40 / 2.2.1 / versionCode 303](releases/v2.2.1.md) integrates V33–V39 and engineering PR #296 in one reviewable tree, plus observed visual corrections. Combined CI, visual acceptance and signed testing release pending. See TESTING.md.
 

@@ -14,9 +14,9 @@
 
 **Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
 
-**In development:** [2.2.1 integrated interface and navigation candidate](docs/releases/v2.2.1.md), not yet published.
+**In development:** [2.2.2 settings redesign candidate](docs/releases/v2.2.2.md), not yet published.
 
-**Testing pre-release 2.2.0.** Signed APK published 2026-12-09; physical acceptance remains pending. Back up your data and install the author-signed APK over the existing app. [Download the APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.0/Vitrum-2.2.0.apk) · [Changes, SHA-256 and verification](docs/releases/v2.2.0.md).
+**Testing pre-release 2.2.1.** Signed APK published 2026-12-10; physical acceptance remains pending. Back up your data before upgrading. [Download the APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.1/Vitrum-2.2.1.apk) · [Changes and verification](docs/releases/v2.2.1.md).
 
 ## Quick start
 

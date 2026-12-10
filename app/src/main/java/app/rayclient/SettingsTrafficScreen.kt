@@ -4,13 +4,19 @@ package app.rayclient
 
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,23 +30,37 @@ internal fun MainActivity.SettingsTraffic() {
     val diagnostics by diagnostic.state.collectAsStateWithLifecycle()
     var confirmTrafficClear by remember { mutableStateOf(false) }
     TrafficAnalyticsPanel(ui.overview.daily)
-    Text(I18n.tr("Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней."), Modifier.padding(vertical = 8.dp),
+    var limitExpanded by rememberSaveable { mutableStateOf(false) }
+    GroupTitle("Как считается трафик", "Сколько данных прошло через приложение, пока VPN был подключён: счётчик системы для приложения (зашифрованный обмен с сервером, прямой трафик и служебные запросы). Нужен, чтобы следить за лимитом тарифа. Это не счёт оператора: он может отличаться. Хранится только на телефоне, до 62 дней.")
+    Text(I18n.tr("Счётчик приложения, не оператора. История до 62 дней."), Modifier.padding(horizontal = 4.dp),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     HomeSectionHeading("Лимит трафика")
     Panel {
         val limit = ui.limit
         Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
             verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
-            OutlinedTextField(limit.text, model::setLimit, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
-                label = { Text(I18n.tr("Лимит за месяц, ГБ")) }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })
-            if (limit.enabled) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.settings.mobileOnly) { model.setMobileOnly(it) }
+            if (!limit.enabled) Text(I18n.tr("Лимит не задан"), style = MaterialTheme.typography.titleMedium)
             if (limit.enabled) {
                 Text(I18n.tr("Использовано") + ": " + I18n.tr(size(limit.used)) + " / " + I18n.tr(size(limit.bytes)),
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                 UsageBar(limit.progress, Modifier.fillMaxWidth(), color = when (limit.level) { 100 -> Pal.Red; 80 -> Pal.Amber; else -> Pal.Green }, height = 6.dp)
             }
-            TextButton({ confirmTrafficClear = true }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) { Text(I18n.tr("Сбросить статистику")) }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
+            .semantics { stateDescription = I18n.tr(if (limitExpanded) "Развёрнуто" else "Свёрнуто") }
+            .clickable(role = Role.Button) { limitExpanded = !limitExpanded }
+            .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(I18n.tr("Настроить лимит"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Icon(RayIcons.Chevron, null, Modifier.size(20.dp).rotate(if (limitExpanded) 90f else 0f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (limitExpanded) Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(limit.text, model::setLimit, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
+                label = { Text(I18n.tr("Лимит за месяц, ГБ")) }, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                supportingText = { Text(I18n.tr("Пусто или 0: не предупреждать. Иначе уведомление при 80 % и при 100 % лимита, по разу в месяц.")) })
+            if (limit.enabled) SwitchRow("Лимит только по мобильной сети", "Wi-Fi в лимит не входит. Тип сети определяется раз в несколько секунд, поэтому разбивка приблизительная; общий итог выше не меняется.", ui.settings.mobileOnly) { model.setMobileOnly(it) }
         }
     }
     GroupTitle("Трафик по приложениям", "Какие приложения расходуют трафик по Wi-Fi и по мобильной сети. Нужен «Доступ к истории использования» (особое разрешение, выдаётся в системных настройках). Приложение читает только счётчики трафика на этом телефоне и никуда их не отправляет.")
@@ -75,6 +95,17 @@ internal fun MainActivity.SettingsTraffic() {
                     if (!r.mobileKnown) Text(I18n.tr("Мобильную сеть система не отдала: показан только Wi-Fi."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                     if (r.rows.size > 15) Text(I18n.tr("Показаны 15 самых больших из ${r.rows.size}."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+    }
+    GroupTitle("Управление историей")
+    Panel {
+        Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(I18n.tr("Удаляется только локальная история трафика."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton({ confirmTrafficClear = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text(I18n.tr("Сбросить статистику"))
             }
         }
     }

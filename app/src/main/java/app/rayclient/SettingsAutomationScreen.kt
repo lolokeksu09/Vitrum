@@ -4,13 +4,19 @@ package app.rayclient
 
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -19,37 +25,50 @@ internal fun MainActivity.SettingsAutomation() {
     val act = this
     val model = settingsViewModel
     val ui by model.state.collectAsStateWithLifecycle()
+    var expanded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun toggle(id: String) {
+        expanded = ArrayList(expanded).apply { if (!remove(id)) add(id) }
+    }
         GroupTitle("Расписание VPN", "В заданное время (например, ночью) приложение выключает VPN, а утром включает снова. Включает только если выбран сервер и выдано разрешение VPN. Срабатывает с задержкой до нескольких минут: система экономит заряд. Если включены «Сценарии по типу сети», действует то, что сработало последним.")
         Panel {
             SwitchRow("Выключать VPN по расписанию", "Окно «VPN выключен» задаётся ниже, может переходить через полночь.", ui.schedOn) { model.setSchedOn(it) }
             if (ui.schedOn) {
-                var from by remember { mutableStateOf(VpnSchedule.format(ui.schedFrom)) }; var to by remember { mutableStateOf(VpnSchedule.format(ui.schedTo)) }
+                var from by remember { mutableStateOf(VpnSchedule.format(ui.schedFrom)) }
+                var to by remember { mutableStateOf(VpnSchedule.format(ui.schedTo)) }
+                val sameTime = ui.schedFrom == ui.schedTo
+                Divider()
+                AutomationDisclosure("Настройки расписания",
+                    if (sameTime) I18n.tr("Окно отключения не задано") else VpnSchedule.format(ui.schedFrom) + " – " + VpnSchedule.format(ui.schedTo),
+                    "schedule" in expanded, { toggle("schedule") }, warning = sameTime) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(from, { v -> from = v.take(5); VpnSchedule.parse(from)?.let { model.setSchedFrom(it) } }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(I18n.tr("Выключить в (ЧЧ:ММ)")) }, isError = VpnSchedule.parse(from) == null)
                     OutlinedTextField(to, { v -> to = v.take(5); VpnSchedule.parse(to)?.let { model.setSchedTo(it) } }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(I18n.tr("Включить в (ЧЧ:ММ)")) }, isError = VpnSchedule.parse(to) == null)
-                    if (ui.schedFrom == ui.schedTo) Text(I18n.tr("Время начала и конца совпадает: окна нет, расписание ничего не делает."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                    if (sameTime) Text(I18n.tr("Время начала и конца совпадает: окна нет, расписание ничего не делает."), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
+                }
                 }
             }
         }
-        GroupTitle("Сценарии", "Приложение само меняет настройки при смене типа сети: Wi-Fi, мобильная сеть или роуминг. Действует в момент смены сети, а не всё время.")
+        GroupTitle("Сценарии", "Приложение следит за сетью (небольшое уведомление) и при смене Wi-Fi, мобильной сети или роуминга само включает или выключает VPN, меняет профиль маршрутизации и kill switch. Действует при смене типа сети, а не всё время.")
         Panel {
-            SwitchRow("Сценарии по типу сети", "Приложение следит за сетью (небольшое уведомление) и при смене Wi-Fi, мобильной сети или роуминга само включает или выключает VPN, меняет профиль маршрутизации и kill switch. Действует при смене типа сети, а не всё время.", ui.scenariosOn) {
+            SwitchRow("Сценарии по типу сети", "Меняет VPN и профиль при смене сети.", ui.scenariosOn) {
                 model.setScenariosOn(it) }
             if (ui.scenariosOn) {
                 Divider()
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(I18n.tr("Сейчас: ") + (Scenarios.current(act)?.let { Scenarios.names[it] } ?: I18n.tr("не определено")), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(I18n.tr("Сейчас: ") + (Scenarios.current(act)?.let { I18n.tr(Scenarios.names[it]) } ?: I18n.tr("не определено")), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton({ model.template() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Шаблон «в дороге»")) }
                 }
             }
         }
         if (ui.scenariosOn) {
             GroupTitle("Доверенные Wi-Fi сети", "В этих сетях (дом, работа) приложение само выключает VPN при подключении, остальное из сценария «Wi-Fi» остаётся. Название сети Android считает данными о местоположении, поэтому нужно разрешение «Местоположение». Приложение местоположение не определяет и не сохраняет: оно только читает название сети, к которой вы подключены. Список хранится зашифрованно. Без разрешения (или при выключенной геолокации в телефоне) название недоступно и VPN в таких сетях не выключается: безопасный вариант по умолчанию.")
+            var perm by remember { mutableStateOf(Scenarios.hasLocationPermission(act)) }
+            val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted -> perm = granted; if (granted) model.syncScenarios() }
             Panel {
-                var perm by remember { mutableStateOf(Scenarios.hasLocationPermission(act)) }
-                val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted -> perm = granted; if (granted) model.syncScenarios() }
+                AutomationDisclosure("Настроенные сети", I18n.tr("Сетей: ${ui.trustedSsids.size}"),
+                    "trusted" in expanded, { toggle("trusted") }) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!perm) {
                         Text(I18n.tr("Чтобы читать название сети, разрешите доступ к местоположению."), style = MaterialTheme.typography.bodyMedium)
@@ -67,13 +86,19 @@ internal fun MainActivity.SettingsAutomation() {
                         }
                     }
                 }
+                }
             }
         }
-        if (ui.scenariosOn) for (i in 0..3) {
+        if (ui.scenariosOn) {
+        GroupTitle("Параметры сценариев")
+        Panel {
+        for (i in 0..3) {
             val s = ui.scen[i]
-            if (i == Scenarios.OPEN) GroupTitle("Когда: ${Scenarios.names[i]}", "Wi-Fi без пароля. Тип защиты сети система сообщает на Android 12 и новее; на более старых это правило не сработает. Пока для открытой Wi-Fi настроен сценарий, «Доверенные сети» на неё не действуют: сеть с таким же названием может поднять кто угодно.")
-            else GroupTitle("Когда: ${Scenarios.names[i]}")
-            Panel {
+            val id = "scenario-$i"
+            val vpnSummary = listOf("Не менять", "Включить", "Выключить").getOrElse(s.vpn) { "—" }
+            AutomationDisclosure(Scenarios.names[i], "VPN: " + I18n.tr(vpnSummary),
+                id in expanded, { toggle(id) }) {
+                if (i == Scenarios.OPEN) GroupTitle("Когда: ${Scenarios.names[i]}", "Wi-Fi без пароля. Тип защиты сети система сообщает на Android 12 и новее; на более старых это правило не сработает. Пока для открытой Wi-Fi настроен сценарий, «Доверенные сети» на неё не действуют: сеть с таким же названием может поднять кто угодно.")
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("VPN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Segmented(listOf(I18n.tr("Не менять"), I18n.tr("Включить"), I18n.tr("Выключить")), s.vpn) { model.setScenarioVpn(i, it) }
@@ -87,19 +112,29 @@ internal fun MainActivity.SettingsAutomation() {
                     Segmented(listOf(I18n.tr("Как в настройках"), I18n.tr("Включить"), I18n.tr("Выключить")), s.ks) { model.setScenarioKillSwitch(i, it) }
                 }
             }
+            if (i < 3) Divider()
+        }
+        }
         }
 
         val networkPolicy = ui.networkPolicy
-        GroupTitle("Выбор сервера по сети", "Назначьте отдельный сервер для Wi-Fi, мобильной сети, роуминга и конкретных Wi-Fi сетей. При смене сети используется существующий защищённый механизм переключения. Ручной выбор действует до следующей смены сети. Для открытой Wi-Fi используется только отдельное назначение.")
+        GroupTitle("Выбор сервера по сети", "Назначьте отдельный сервер для Wi-Fi, мобильной сети, роуминга и конкретных Wi-Fi сетей. При смене сети используется существующий защищённый механизм переключения. Ручной выбор действует до следующей смены сети. Для открытой Wi-Fi используется только отдельное назначение." + "\n" + "При включении приложение следит за сетью и выбирает назначенный сервер. Если сервер удалён или недоступен, текущий выбор не подменяется.")
         Panel {
             SwitchRow(
                 "Автовыбор сервера по сети",
-                "При включении приложение следит за сетью и выбирает назначенный сервер. Если сервер удалён или недоступен, текущий выбор не подменяется.",
+                "Выбирает назначенный сервер при смене сети.",
                 networkPolicy.enabled
             ) {
                 model.setNetworkEnabled(it)
             }
+            val assigned = listOf(networkPolicy.wifiServerId, networkPolicy.mobileServerId,
+                networkPolicy.roamingServerId, networkPolicy.openWifiServerId).count { !it.isNullOrBlank() }
+            Divider()
+            AutomationDisclosure("Назначения серверов", I18n.tr("Назначено серверов: $assigned"),
+                "assignments" in expanded, { toggle("assignments") }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!networkPolicy.enabled) Text(I18n.tr("Включите автовыбор, чтобы изменить назначения."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 NetworkServerPicker("Wi-Fi по умолчанию", networkPolicy.wifiServerId, networkPolicy.enabled) { id ->
                     model.assignNetwork(NetworkAssignment.WIFI, id)
                 }
@@ -112,14 +147,18 @@ internal fun MainActivity.SettingsAutomation() {
                 NetworkServerPicker("Открытая Wi-Fi", networkPolicy.openWifiServerId, networkPolicy.enabled) { id ->
                     model.assignNetwork(NetworkAssignment.OPEN_WIFI, id)
                 }
-                Divider()
-                Text(I18n.tr("Правила для отдельных Wi-Fi"), style = MaterialTheme.typography.titleSmall)
+            }
+            }
+            Divider()
+            var locationGranted by remember { mutableStateOf(Scenarios.hasLocationPermission(act)) }
+            val askLocation = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+            ) { granted -> locationGranted = granted }
+            AutomationDisclosure("Правила для отдельных Wi-Fi", I18n.tr("Правил: ${networkPolicy.ssidRules.size}"),
+                "wifi-rules" in expanded, { toggle("wifi-rules") }) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(I18n.tr("Они имеют приоритет над Wi-Fi по умолчанию. Открытая сеть не использует эти правила, даже если имя совпадает."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                var locationGranted by remember { mutableStateOf(Scenarios.hasLocationPermission(act)) }
-                val askLocation = androidx.activity.compose.rememberLauncherForActivityResult(
-                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-                ) { granted -> locationGranted = granted }
                 if (!locationGranted) {
                     FilledTonalButton({ askLocation.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(I18n.tr("Разрешить чтение названия Wi-Fi"))
@@ -154,5 +193,26 @@ internal fun MainActivity.SettingsAutomation() {
                     }
                 }
             }
+            }
         }
+}
+
+/** A separate disclosure target: opening settings never changes automation or permissions. */
+@Composable
+private fun AutomationDisclosure(title: String, summary: String, expanded: Boolean, onToggle: () -> Unit,
+                                 warning: Boolean = false, content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
+        .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
+        .clickable(role = Role.Button, onClick = onToggle)
+        .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(I18n.tr(title), style = MaterialTheme.typography.titleSmall)
+            Text(summary, style = MaterialTheme.typography.bodySmall,
+                color = if (warning) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(RayIcons.Chevron, null, Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (expanded) content()
 }

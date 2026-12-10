@@ -38,7 +38,7 @@ object Licenses {
     )
 
     val services = listOf(
-        "api.ipify.org, icanhazip.com, ifconfig.me: узнать ваш IP (проверка «Щита»). Запрос идёт, только когда вы сами запускаете проверку.",
+        "api.ipify.org, icanhazip.com, ifconfig.me: проверка IP в «Щите», в том числе автоматическая после подключения, если она включена. Запрос прямого IP требует отдельного согласия.",
         "cp.cloudflare.com: замер задержки серверов (адрес можно изменить в настройках).",
         "raw.githubusercontent.com: ежедневное обновление белого списка, если он включён.",
         "stat.ripe.net: подсети игровых серверов Steam, Riot и Battle.net, если вы их включили.",
