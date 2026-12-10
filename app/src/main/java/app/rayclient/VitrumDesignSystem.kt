@@ -42,23 +42,6 @@ internal object VitrumVisualTokens {
         )
 }
 
-/** Stable legacy indices keep demo and existing state compatible. */
-internal object RootTabs {
-    const val HOME = 0
-    const val SETTINGS = 1
-    const val SERVERS = 2
-    const val ROUTING = 3
-    val order = listOf(HOME, SERVERS, ROUTING, SETTINGS)
-    fun valid(tab: Int) = tab in order
-    fun select(state: RootNavigationState, tab: Int): RootNavigationState {
-        require(valid(tab))
-        return state.copy(tab = tab, servers = false)
-    }
-    fun back(state: RootNavigationState): RootNavigationState =
-        if (state.servers) state.copy(servers = false)
-        else state.copy(tab = HOME)
-}
-
 /** Use actual available width, not the device's nominal screen width. */
 internal object VitrumAdaptiveLayout {
     const val HOME_MAX_WIDTH_DP = 680

@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V39 navigation candidate: RootViewModel owns typed settings and root navigation, with stable routes, explicit back priority and non-sensitive Bundle restoration. Existing platform permission/modal boundaries retained. See TESTING.md; exact-head CI and lifecycle acceptance pending.
+
 V38 settings candidate: typed destination catalog, language-independent bilingual ranked search, dedicated backup/data page, advanced update disclosure. Existing settings and mutation/consent semantics retained. See TESTING.md. Exact-head CI and visual acceptance pending.
 
 V37 Privacy Shield and traffic dashboard candidate: compact evidence distribution, recommendation priority, period-first traffic analytics, explicit missing states and separate limit. See TESTING.md. No network, accounting, storage or release changes; exact-head CI and visual review pending.

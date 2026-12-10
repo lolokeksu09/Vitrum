@@ -335,6 +335,32 @@ assert_game_label settings-data-cancel "Erase everything"
 adb shell input keyevent 4
 sleep 2
 assert_label settings-search-return "Search results"
+# A real tab switch and configuration change must retain the search and selected page.
+tap_label settings-search-reopen "Data and backups"
+assert_label nav-data-before-switch "Save backup"
+tap_label nav-data-home "Home"
+assert_label nav-data-home-result "Connect"
+tap_label nav-home-settings "Settings"
+assert_label nav-data-retained "Save backup"
+# Rotate the isolated emulator and restore its previous settings even on failure.
+old_rotation="$(adb shell settings get system user_rotation | tr -d '\r')"
+old_auto_rotation="$(adb shell settings get system accelerometer_rotation | tr -d '\r')"
+restore_rotation() {
+  if [[ "$old_rotation" == null ]]; then adb shell settings delete system user_rotation; else adb shell settings put system user_rotation "$old_rotation"; fi
+  if [[ "$old_auto_rotation" == null ]]; then adb shell settings delete system accelerometer_rotation; else adb shell settings put system accelerometer_rotation "$old_auto_rotation"; fi
+}
+trap restore_rotation EXIT
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 4
+assert_game_label nav-data-landscape "Save backup"
+restore_rotation
+trap - EXIT
+sleep 4
+assert_game_label nav-data-portrait "Save backup"
+adb shell input keyevent 4
+sleep 2
+assert_label nav-search-retained "Search results"
 tap_label settings-search-clear "Clear search"
 assert_label settings-search-cleared "Connection and network"
 capture settings-search-empty settings light en --es vitrum_settings_query unmatched-fixture
@@ -348,6 +374,12 @@ assert_label settings-protection-data-destination "Save backup"
 adb shell input keyevent 4
 sleep 2
 assert_label settings-protection-return "Protection"
+adb shell input keyevent 4
+sleep 2
+assert_label nav-protection-hub "Search settings"
+adb shell input keyevent 4
+sleep 2
+assert_label nav-protection-home "Connect"
 capture navigation-home home dark en
 tap_label nav-home Servers
 assert_label nav-servers "Search by name"

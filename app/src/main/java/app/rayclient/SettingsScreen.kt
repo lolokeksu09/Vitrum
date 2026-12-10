@@ -13,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -62,30 +61,27 @@ internal fun MainActivity.DiagDialog() {
 internal fun MainActivity.Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
 
 @Composable
-internal fun MainActivity.SettingsTab() {
-    var pageId by rememberSaveable { mutableStateOf(if (Demo.active) SettingsCatalog.resolve(Demo.settingsPage)?.id else null) }
-    var settingsQuery by rememberSaveable { mutableStateOf(if (Demo.active) Demo.settingsQuery else "") }
-    var fromProtection by rememberSaveable { mutableStateOf(false) }
-    val page = SettingsCatalog.resolve(pageId)
+internal fun MainActivity.SettingsTab(navigation: SettingsNavigationState,
+    onOpen: (SettingsDestination) -> Unit, onQuery: (String) -> Unit, onBack: () -> Unit) {
+    val page = navigation.destination
+    val settingsQuery = navigation.query
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val hubScroll = rememberScrollState()
-    LaunchedEffect(settingsQuery) { hubScroll.scrollTo(0) }
-    fun open(destination: SettingsDestination, nested: Boolean = false) {
+    var appliedQueryRevision by rememberSaveable { mutableIntStateOf(navigation.queryRevision) }
+    LaunchedEffect(navigation.queryRevision) {
+        if (appliedQueryRevision != navigation.queryRevision) {
+            hubScroll.scrollTo(0)
+            appliedQueryRevision = navigation.queryRevision
+        }
+    }
+    fun open(destination: SettingsDestination) {
         focus.clearFocus()
-        fromProtection = nested
-        pageId = destination.id
+        onOpen(destination)
     }
     fun back() {
         focus.clearFocus()
-        if (page == SettingsDestination.DATA && fromProtection) {
-            fromProtection = false
-            pageId = SettingsDestination.PROTECT.id
-        } else if (page != null) {
-            fromProtection = false
-            pageId = null
-        } else settingsQuery = ""
+        onBack()
     }
-    BackHandler(enabled = page != null || settingsQuery.isNotBlank()) { back() }
     AnimatedContent(page, transitionSpec = {
         fadeIn(tween(120)) togetherWith fadeOut(tween(100))
     }, label = "settingsPage") { p ->
@@ -98,12 +94,12 @@ internal fun MainActivity.SettingsTab() {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll)) {
                     if (p == null) {
                         RayScreenHeader("Настройки", Modifier.padding(top = 12.dp, bottom = 8.dp))
-                        OutlinedTextField(settingsQuery, { settingsQuery = it },
+                        OutlinedTextField(settingsQuery, onQuery,
                             Modifier.fillMaxWidth().padding(bottom = 4.dp), singleLine = true,
                             leadingIcon = { Icon(RayIcons.Search, null) },
                             label = { Text(I18n.tr("Поиск настроек")) },
                             trailingIcon = {
-                                if (settingsQuery.isNotEmpty()) IconButton({ settingsQuery = "" }, Modifier.size(48.dp)) {
+                                if (settingsQuery.isNotEmpty()) IconButton({ onQuery("") }, Modifier.size(48.dp)) {
                                     Icon(RayIcons.Close, I18n.tr("Очистить поиск"))
                                 }
                             })
@@ -125,7 +121,7 @@ internal fun MainActivity.SettingsTab() {
                                 Text(I18n.tr("Попробуйте другое слово или сбросьте запрос."),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center)
-                                FilledTonalButton({ settingsQuery = "" }, Modifier.heightIn(min = 48.dp)) {
+                                FilledTonalButton({ onQuery("") }, Modifier.heightIn(min = 48.dp)) {
                                     Text(I18n.tr("Сбросить поиск"))
                                 }
                             }
@@ -136,7 +132,7 @@ internal fun MainActivity.SettingsTab() {
                             textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else when (p) {
-                        SettingsDestination.PROTECT -> SettingsProtection { open(SettingsDestination.DATA, true) }
+                        SettingsDestination.PROTECT -> SettingsProtection { open(SettingsDestination.DATA) }
                         SettingsDestination.CONNECT -> SettingsConnection()
                         SettingsDestination.AUTO -> SettingsAutomation()
                         SettingsDestination.NETWORK -> SettingsNetwork()
