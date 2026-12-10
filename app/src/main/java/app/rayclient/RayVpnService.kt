@@ -62,7 +62,6 @@ class RayVpnService : VpnService() {
     private val sessions = VpnSessionGate()
     private val gen: Int get() = sessions.generation
     private val workers = VpnSessionWorkers()
-    @Volatile private var netChanged = false
     @Volatile private var pendingSwitchId: String? = null
     @Volatile private var pendingSwitchManual = true
     @Volatile private var usesHy = false
@@ -87,7 +86,7 @@ class RayVpnService : VpnService() {
                 val g = advanceSession()
                 sessions.commit(g) {
                     pendingSwitchId = null; pendingSwitchManual = true; switching = false
-                    netChanged = false
+                    networkEvidence = NetworkEvidenceState()
                     ConnectionEvidence.invalidate()
                     VpnEventHistory.record(VpnEventType.START_REQUEST)
                 }
@@ -329,21 +328,22 @@ class RayVpnService : VpnService() {
                     synchronized(pidLock) {
                     if (gen != owner || netCb !== this) return
                     val change = NetworkEvidencePolicy.available(
-                        networkEvidence, network, connected, AppState.reconnectNet
+                        networkEvidence, network, NetworkEvidencePolicy.established(pfd != null, since, blocked),
+                        AppState.reconnectNet
                     )
                     networkEvidence = change.state
                     if (change.invalidateProof) {
                         ConnectionEvidence.invalidate()
                         VpnEventHistory.record(VpnEventType.NETWORK_AVAILABLE)
                     }
-                    if (change.reconnect) netChanged = true
                     }
                 }
 
                 override fun onLost(network: Network) {
                     synchronized(pidLock) {
                     if (gen != owner || netCb !== this) return
-                    val change = NetworkEvidencePolicy.lost(networkEvidence, network, connected)
+                    val change = NetworkEvidencePolicy.lost(networkEvidence, network,
+                        NetworkEvidencePolicy.established(pfd != null, since, blocked))
                     networkEvidence = change.state
                     // A successful HTTP probe before network loss does not verify access now.
                     // Defer Xray relaunch until onAvailable signals a usable replacement network.
@@ -595,7 +595,8 @@ class RayVpnService : VpnService() {
     /** Capture and compare under pidLock; never hold the lock during network IO. */
     private fun probeOwner(g: Int): VpnProbeOwner? {
         if (g != gen || pfd == null || pid <= 0 || !connected || busy || blocked ||
-            switching || netChanged || reloadRequests.pending || Pinger.probePath.isBlank()) return null
+            switching || networkEvidence.lost || networkEvidence.reconnectPending ||
+            reloadRequests.pending || Pinger.probePath.isBlank()) return null
         val server = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return null
         return VpnProbeOwner(FailoverObservationOwner(since, server.id, ConnectionEvidence.token, pid),
             server.link, Pinger.probePath)
@@ -616,7 +617,8 @@ class RayVpnService : VpnService() {
 
     private fun watchLoop(g: Int, name0: String) {
         var name = name0
-        var restarts = 0; var lastStart = System.currentTimeMillis(); var lastCheck = lastStart
+        var restarts = 0
+        val timing = ConnectionWatchTiming(android.os.SystemClock::elapsedRealtime)
         val wd = OwnedFailoverWatch()
         val advisory = SmartFailoverWatch()
         while (g == gen && pid > 0) {
@@ -635,7 +637,7 @@ class RayVpnService : VpnService() {
                 val nextName = manualSwitch(g, requested, name)
                 if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null) || nextName == null) return
                 name = nextName
-                lastStart = System.currentTimeMillis(); lastCheck = lastStart; restarts = 0
+                timing.restarted(resetCheck = true); restarts = 0
                 wd.reset()
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
@@ -661,21 +663,23 @@ class RayVpnService : VpnService() {
                         if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log")) else { ConnLog.stopReader(); ConnLog.clear() }
                     }) return
                     if (!relaunch(g)) return
-                    Thread.sleep(1500); lastStart = System.currentTimeMillis()
+                    Thread.sleep(1500); timing.restarted()
                     if (!confirmRelaunch(g, cur.name)) return
                 }
                 continue
             }
             val changed = synchronized(pidLock) {
                 if (g != gen) return
-                netChanged.also { if (it) netChanged = false }
+                val (next, claimed) = NetworkEvidencePolicy.claimReconnect(networkEvidence, AppState.reconnectNet)
+                networkEvidence = next
+                claimed
             }
             if (changed) {
                 wd.reset()
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
                 if (!restartCurrentRoute(g, name, "Смена сети…")) return
-                lastStart = System.currentTimeMillis()
+                timing.restarted()
                 continue
             }
             val checkedPid = pid
@@ -691,19 +695,20 @@ class RayVpnService : VpnService() {
                     logTail = raw.takeLast(1500)
                     hint = if (listOf("i/o timeout", "connection refused", "REALITY", "no such host").any { it in raw.takeLast(800) }) friendly(raw.takeLast(800)) else ""
                 }) return
-                val now = System.currentTimeMillis()
-                if (now - lastStart > 60_000) restarts = 0
-                if (connected && HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, now - lastStart)) {
+                val now = timing.now()
+                if (timing.stable(now)) restarts = 0
+                if (connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
+                    HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
                     // Hysteria2 по таймеру: Xray перезапускается, туннель остаётся открытым
                     wd.reset()
                 advisory.reset()
                 if (!sessions.commit(g) { failoverAdvisory = null }) return
                     if (!restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…")) return
-                    lastStart = System.currentTimeMillis()
+                    timing.restarted()
                     continue
                 }
-                if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && now - lastStart > 12_000 && now - lastCheck >= 10_000) {
-                    lastCheck = now
+                if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && timing.probeDue(now)) {
+                    timing.checked(now)
                     val observation = synchronized(pidLock) {
                         probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() }
                     } ?: continue
@@ -730,7 +735,7 @@ class RayVpnService : VpnService() {
                             advisory.reset()
                             if (!sessions.commit(g) { failoverAdvisory = null }) return
                             name = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name
-                            lastStart = System.currentTimeMillis(); lastCheck = lastStart; restarts = 0
+                            timing.restarted(resetCheck = true); restarts = 0
                         }
                         else -> {}
                     }
@@ -739,14 +744,29 @@ class RayVpnService : VpnService() {
             } else {
                 if (processDecision == WatchProcessDecision.FAILED) { if (clearDeadProcess(g, checkedPid)) fail(g, "xray остановился", withLog = true); return }   // only current watcher can fail its session
                 if (!beginXrayRestart(g)) return
-                restarts++
-                if (!sessions.commit(g) { state = "Переподключение ($restarts/3)…"; updateNotification(state) }) return
-                Thread.sleep(restarts * 1000L)
-                if (g != gen || pfd == null) return
-                if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return
-                if (!relaunch(g)) return
-                Thread.sleep(1500); lastStart = System.currentTimeMillis()
-                if (!confirmRelaunch(g, name)) return
+                val current = { g == gen && pfd != null }
+                val recovery = CrashRestart.run(restarts, current) { attempt ->
+                    if (!sessions.commit(g) {
+                        state = "Переподключение ($attempt/3)…"
+                        updateNotification(state)
+                    }) return@run false
+                    Thread.sleep(attempt * 1000L)
+                    if (!current()) return@run false
+                    if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return@run false
+                    relaunch(g, recoverableFailure = true)
+                }
+                restarts = recovery.attempts
+                when (recovery.outcome) {
+                    CrashRestartOutcome.CANCELLED -> return
+                    CrashRestartOutcome.EXHAUSTED -> {
+                        fail(g, "xray не запустился", withLog = true)
+                        return
+                    }
+                    CrashRestartOutcome.STARTED -> {
+                        Thread.sleep(1500); timing.restarted()
+                        if (!confirmRelaunch(g, name)) return
+                    }
+                }
             }
         }
     }
@@ -909,7 +929,6 @@ class RayVpnService : VpnService() {
         AppState.myIp = ""
         AppState.gameLive = null
         failoverAdvisory = null
-        netChanged = false
         // A persistence failure must not prevent release of the TUN or publication of
         // the fail-closed state. Retired monitor finally blocks cannot save for us.
         runCatching { TrafficLog.save(this) }

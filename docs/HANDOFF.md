@@ -6,6 +6,12 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V42 crash recovery block: bounded failed-spawn retry within existing three-attempt budget and generation guards; defer optional Hysteria restart during known network loss. Five regression cases authored. Previous V41 and V42 handover revisions passed 3/3 workflows. Combined revision and physical acceptance pending.
+
+V42 handover block: coalesced network-state-owned reconnect requests; defer claim during known loss, retain events during established-session restart, honor disabled reconnect and session retirement. Four regression cases authored; physical handover acceptance pending.
+
+V42 first connection reliability slice: monotonic watcher interval accounting, unchanged thresholds and session ownership. Separate stacked PR on the V41 branch, not merged into #318. Four JVM regression cases authored; physical clock-change/network-transition acceptance pending.
+
 V41 energy block: avoid date resolution for empty traffic samples and reuse unchanged traffic JSON within the same day. Existing sampling, save and limit-check cadence preserved. All five planned source blocks are now present in #318; four additional regression cases authored. Final CI and physical CPU/PSS/startup/energy measurements pending.
 
 V41 startup block: remove root dialog's eager full diagnostic subscription; observe only owned report, preserving generation invalidation and global report delivery. Four focused tests authored. Exact CI and measured startup improvement pending.
