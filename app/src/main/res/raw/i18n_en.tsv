@@ -1172,6 +1172,7 @@ S	VPN выключен	VPN is off
 S	Ищем отвечающий сервер	Finding a responsive server
 S	Ожидается соединение с сервером	Waiting for the server connection
 S	Не удалось установить VPN	Could not establish VPN
+S	Тестовая ошибка подключения	Test connection error
 S	Xray работает, утечки проверяются отдельно	Xray is running; leak tests are separate
 S	Отменить подключение	Cancel connection
 S	Подбираю…	Selecting…

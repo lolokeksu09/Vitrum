@@ -100,6 +100,8 @@ capture home-blocked home light en --es vitrum_state blocked
 assert_label home-blocked "Disconnect"
 capture home-error home light en --es vitrum_state error
 assert_label home-error "Connect"
+assert_label home-error "Test connection error"
+python3 tools/showcase-ui-assert.py emulator-showcase/home-error.xml absent "Тестовая ошибка подключения" | tee -a emulator-showcase/navigation.txt
 capture home-selecting home dark en --es vitrum_state selecting
 assert_label home-selecting "Selecting…"
 capture home-unselected home dark en --es vitrum_state unselected
