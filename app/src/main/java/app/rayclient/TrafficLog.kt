@@ -24,12 +24,15 @@ internal data class TrafficOverview(val today: TrafficTotals, val week: TrafficT
 object TrafficLog {
     const val KEEP_DAYS = 62
     private const val KEY = "traffic"
+    // Only one immutable serialized snapshot; accessed under the existing TrafficLog monitor.
+    private var serialized: Pair<LocalDate, String>? = null
     private val days = java.util.TreeMap<String, LongArray>()   // "2026-10-07" → [получено, отправлено, из них по мобильной сети (всего байт)]
     var tick by mutableLongStateOf(0L)   // меняется при каждой записи: страница статистики перерисовывается
 
     /** mobile: в этот момент интернет шёл по мобильной сети (тогда эти байты ещё и считаются в «мобильных»). */
     @Synchronized fun add(day: String, rx: Long, tx: Long, mobile: Boolean = false) {
         if (rx <= 0 && tx <= 0) return
+        serialized = null
         val a = days.getOrPut(day) { LongArray(3) }; a[0] += rx.coerceAtLeast(0); a[1] += tx.coerceAtLeast(0)
         if (mobile) a[2] += rx.coerceAtLeast(0) + tx.coerceAtLeast(0)
         tick++
@@ -105,12 +108,14 @@ object TrafficLog {
     }
 
     @Synchronized fun toJson(today: LocalDate = LocalDate.now()): String {
+        serialized?.let { if (it.first == today) return it.second }
         val oldest = today.minusDays(KEEP_DAYS.toLong() - 1).toString()
         val o = JSONObject(); for ((d, a) in days) if (d >= oldest) o.put(d, org.json.JSONArray().put(a[0]).put(a[1]).put(a[2]))
-        return o.toString()
+        return o.toString().also { serialized = today to it }
     }
 
     @Synchronized fun fromJson(s: String) {
+        serialized = null
         days.clear()
         runCatching {
             val o = JSONObject(s)
@@ -119,7 +124,7 @@ object TrafficLog {
         tick++
     }
 
-    @Synchronized fun clear() { days.clear(); tick++ }
+    @Synchronized fun clear() { serialized = null; days.clear(); tick++ }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ray", Context.MODE_PRIVATE)
     fun load(ctx: Context) = fromJson(prefs(ctx).getString(KEY, "{}") ?: "{}")

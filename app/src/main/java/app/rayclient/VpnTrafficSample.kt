@@ -9,6 +9,9 @@ internal data class VpnTrafficSample(
     val txDelta: Long,
     val accountable: Boolean
 ) {
+    /** Zero deltas never entered the daily log; avoid even resolving the date for them. */
+    val hasTrafficDelta: Boolean get() = accountable && (rxDelta > 0L || txDelta > 0L)
+
     companion object {
         fun calculate(previousRx: Long, previousTx: Long, rx: Long, tx: Long,
                       startRx: Long, startTx: Long, elapsedNanos: Long): VpnTrafficSample {

@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VpnTrafficSampleTest {
+    @Test fun dailyLogOnlyReceivesPositiveAccountableDeltas() {
+        for (valid in listOf(false, true)) {
+            for (rx in listOf(-1L, 0L, 1L)) {
+                for (tx in listOf(-1L, 0L, 1L)) {
+                    val sample = VpnTrafficSample(0, 0, 0, rx, tx, valid)
+                    assertEquals(valid && !(rx <= 0L && tx <= 0L), sample.hasTrafficDelta)
+                }
+            }
+        }
+        val sampler = VpnTrafficSampler(100, 100, 0)
+        assertFalse(sampler.sample(100, 100, 1_000_000_000).hasTrafficDelta)
+        assertTrue(sampler.sample(101, 100, 2_000_000_000).hasTrafficDelta)
+    }
+
     @Test fun ratesUseActualElapsedTimeAndKeepSessionTotal() {
         val sample = VpnTrafficSample.calculate(100, 200, 500, 300, 50, 100, 2_000_000_000)
         assertEquals(200L, sample.downPerSecond)

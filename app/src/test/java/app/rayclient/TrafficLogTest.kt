@@ -77,6 +77,46 @@ class TrafficLogTest {
         assertEquals(5L to 6L, TrafficLog.lastDays(1, today))
     }
 
+    @Test fun unchangedIdleSamplesReuseSerializedHistory() {
+        TrafficLog.add(today.toString(), 10, 5, true)
+        val first = TrafficLog.toJson(today)
+        val revision = TrafficLog.tick
+        repeat(60) {
+            TrafficLog.add(today.toString(), 0, 0)
+            assertSame(first, TrafficLog.toJson(today))
+        }
+        assertEquals(revision, TrafficLog.tick)
+        assertEquals(TrafficTotals(10, 5, 15), TrafficLog.monthTotals(today))
+    }
+
+    @Test fun serializationInvalidatesOnActualTrafficClearAndImport() {
+        val date = today.toString()
+        TrafficLog.add(date, 1, 2, true)
+        val first = TrafficLog.toJson(today)
+        TrafficLog.add(date, -1, 5)
+        val next = TrafficLog.toJson(today)
+        assertNotEquals(first, next)
+        assertEquals(7L, org.json.JSONObject(next).getJSONArray(date).getLong(1))
+        TrafficLog.clear()
+        assertEquals("{}", TrafficLog.toJson(today))
+        TrafficLog.fromJson(first)
+        assertEquals(first, TrafficLog.toJson(today))
+        TrafficLog.fromJson("invalid")
+        assertEquals("{}", TrafficLog.toJson(today))
+    }
+
+    @Test fun midnightAndClockRollbackRecomputeRetentionWithoutNewTraffic() {
+        val boundary = today.minusDays((TrafficLog.KEEP_DAYS - 1).toLong()).toString()
+        TrafficLog.add(boundary, 2, 3)
+        TrafficLog.add(today.toString(), 10, 20)
+        val first = TrafficLog.toJson(today)
+        assertTrue(org.json.JSONObject(first).has(boundary))
+        val next = TrafficLog.toJson(today.plusDays(1))
+        assertFalse(org.json.JSONObject(next).has(boundary))
+        assertTrue(org.json.JSONObject(next).has(today.toString()))
+        assertEquals(first, TrafficLog.toJson(today))
+    }
+
     @Test fun brokenJsonGivesEmptyLog() {
         TrafficLog.add("2026-10-07", 5, 6); TrafficLog.fromJson("не json"); assertEquals(0L to 0L, TrafficLog.lastDays(1, today))
         TrafficLog.fromJson("""{"плохая дата":[1,2],"2026-10-07":[3,4]}"""); assertEquals(3L to 4L, TrafficLog.lastDays(1, today))

@@ -882,7 +882,7 @@ class RayVpnService : VpnService() {
             val d = sample.downPerSecond; val u = sample.upPerSecond
             if (!sessions.commit(g) {
                 Speed.add(d, u, sample.sessionTotal)
-                if (sample.accountable) TrafficLog.add(TrafficLog.today(), sample.rxDelta, sample.txDelta, mobile)
+                if (sample.hasTrafficDelta) TrafficLog.add(TrafficLog.today(), sample.rxDelta, sample.txDelta, mobile)
                 // «Показывать скорость в уведомлении» (по умолчанию выключено): раз в секунду, только пока подключено
                 if (AppState.notifSpeed && connected && state.startsWith("Подключено")) updateNotification("$state · ↓ ${speed(d)} ↑ ${speed(u)}")
                 if (maintenance.due(now)) {

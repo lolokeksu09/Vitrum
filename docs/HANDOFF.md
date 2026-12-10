@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V41 energy block: avoid date resolution for empty traffic samples and reuse unchanged traffic JSON within the same day. Existing sampling, save and limit-check cadence preserved. All five planned source blocks are now present in #318; four additional regression cases authored. Final CI and physical CPU/PSS/startup/energy measurements pending.
+
 V41 startup block: remove root dialog's eager full diagnostic subscription; observe only owned report, preserving generation invalidation and global report delivery. Four focused tests authored. Exact CI and measured startup improvement pending.
 
 V41 memory block: cap routing app icon LRU at 3 MiB of charged allocations (maximum 96 entries); release on dialog disposal and reject late inserts. Preserve icon size and selection. Three deterministic budget tests authored; exact revision CI and physical memory profiling pending.
