@@ -2,7 +2,9 @@
 
 Public releases are listed in root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
 
-- [Vitrum 2.2.1 integrated interface and navigation candidate](v2.2.1.md) — unpublished.
+- [Vitrum 2.2.3 integrated performance and stability candidate](v2.2.3.md) — unpublished; physical acceptance pending.
+- [Vitrum 2.2.2 settings redesign testing pre-release](v2.2.2.md) — published 2026-12-10; physical acceptance pending.
+- [Vitrum 2.2.1 integrated interface and navigation testing pre-release](v2.2.1.md) — published 2026-12-10; physical acceptance pending.
 - [Vitrum 2.2.0 signed testing pre-release](v2.2.0.md) — published 2026-12-09; physical acceptance pending.
 - [Historical 2.2.0 event-history notes](v2.2.0-legacy.md) — preserved old versionCode 220 record, not the current release.
 - [Vitrum 2.1.16 signed testing pre-release](v2.1.16.md) — published 2026-12-09; physical acceptance pending.

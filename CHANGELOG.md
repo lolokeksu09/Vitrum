@@ -1,54 +1,58 @@
 # Vitrum Changelog
 
-## Unreleased — V49 QR import stability candidate
+## Vitrum 2.2.3 (305) — integrated performance and stability candidate (not published)
+
+[Scope and release gates](docs/releases/v2.2.3.md). V41–V49 integrated in main; 21/21 V43–V49 CI workflows and final main PR checks passed before version bump. Physical acceptance and signed build pending.
+
+### V49 QR import stability candidate
 
 - Retain image import ownership in RootViewModel rather than detached Activity threads; cancel obsolete publication when another image, camera or external link supersedes it.
 - Serialize blocking image decoding in one IO lane; release the bitmap on every exit and verify decoded dimensions before allocating pixels.
 - Keep the existing confirmation dialog; suppress image results after restore or while app lock is active. No network, storage or signing changes.
 
-## Unreleased — V48 startup candidate
+### V48 startup candidate
 
 - Lazily initialize home dashboard streams on first access, with one authoritative seed instead of two eager repository reads.
 - Reuse already ordered history deques during startup restore and compile the history-key regex once; retain stable sorting for unordered legacy rows.
 - Keep startup security, asset installation, maintenance, VPN permissions and storage schema unchanged.
 
-## Unreleased — V47 home rendering candidate
+### V47 home rendering candidate
 
 - Separate home traffic download/upload histories, current readings and individual totals into independently observed scopes.
 - Build sparkline paths, gradient and stroke in a draw cache, invalidated by the corresponding history, color or drawing dimensions, instead of each draw pass.
 - Preserve graph coordinates, colors, labels, accessibility sizing, adaptive layout and traffic accounting. Runtime frame/recomposition measurements pending.
 
-## Unreleased — V46 health storage candidate
+### V46 health storage candidate
 
 - Avoid rewriting an unchanged health-history snapshot after a confirmed atomic save in the same process.
 - Invalidate acknowledgement on new samples, retention/size eviction, clear and restore; retry failed writes and recreate missing or metadata-changed files.
 - Keep pruning, save call cadence, locking, file schema and fsync/atomic replacement for dirty snapshots. No new storage or migration.
 
-## Unreleased — V45 health history memory candidate
+### V45 health history memory candidate
 
 - Encode health history directly into a buffered atomic file candidate, without a complete JSON object tree, full JSON string or full UTF-8 byte-array copy during ordinary saves.
 - Share the encoder with backup export, preserve hashed keys, sample ordering, method codes and legacy import; reject raw links at the encoder boundary.
 - Preserve fsync and atomic replacement, including partial-write failure cleanup. Physical memory measurements pending.
 
-## Unreleased — V44 background work lifetime candidate
+### V44 background work lifetime candidate
 
 - Retire an observed-cancelled periodic subscription/monitor execution; stop walking remaining subscriptions instead of issuing no-op calls.
 - Coalesce identical automatic whitelist and ASN maintenance requests until their existing action finishes; recheck current eligibility at entry and release the reservation on failure.
 - Preserve WorkManager names, constraints, intervals, manual refreshes, fetch timeouts and VPN behavior. Physical resource savings not measured.
 
-## Unreleased — V43 resource projection candidate
+### V43 resource projection candidate
 
 - Reuse the Home catalog selection/alternative projection only while observing the same immutable server snapshot and selected ID.
 - Reuse calendar keys across traffic samples and the exact traffic overview until its date or data changes; keep missing observations, month limits and accounting semantics.
 - Use one captured calendar date for the Home daily-traffic cache. No changes to VPN monitoring cadence, requests, storage format or signing. Physical resource measurements pending.
 
-## Unreleased — V42 connection timing candidate
+### V42 connection timing candidate
 
 - Use monotonic elapsed time for existing connection-watcher intervals; preserve retry limits, probe conditions, history dates and session ownership.
 - Coalesce network handovers, defer pending reconnect during known network loss, and retain network events during an established-session restart.
 - Share the existing crash retry budget across failed process launches and child deaths; defer optional timed Hysteria restarts during known network loss.
 
-## Unreleased — V41 catalog performance candidate
+### V41 catalog performance candidate
 
 - Reuse catalog metadata across search/filter and unrelated updates while preserving fresh history, current measurements, selection and cancellation.
 - Add deterministic work-count and invalidation regressions.
@@ -57,7 +61,7 @@
 - Avoid eager full diagnostics and server ranking in the root report dialog; observe only the validated report.
 - Avoid zero-delta daily-log date work and repeated same-day serialization of unchanged history, preserving accounting and persistence cadence. Device performance measurement pending.
 
-## Vitrum 2.2.2 (304) — settings redesign candidate (not published)
+## Vitrum 2.2.2 (304) — settings redesign testing pre-release (published 2026-12-10)
 
 [Scope and release gates](docs/releases/v2.2.2.md)
 

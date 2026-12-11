@@ -1,24 +1,14 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-10.  
+Last synchronized: 2026-12-11.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.1](releases/v2.2.1.md). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.2](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.2). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
 
-V49 Stability Engine candidate: QR image decoding under retained RootViewModel ownership, single IO lane, cancellation and guaranteed bitmap release. Four coroutine regression methods authored; exact CI and physical QR picker/rotation/lock acceptance pending. Stacked on V48 #325 (`a51dd9aa3e773ffe835d73e1fa4db92fb839f9d0`), two workflows PASS, screenshot running at review. No merge or release performed.
+2.2.3 (305) release preparation: V41–V49 are integrated in main at `0bb57141945acd3c8dce8731925ef926c28ecde3`. All seven V43–V49 PRs #320–326 merged; 21/21 exact-head workflows and 7/7 Codex reviews passed. Main tree matches tested V49 tree `43824031476aba265cebb1b73e7ee60cb78aa11a`; final main PR checks [48753255944](https://github.com/lolokeksu09/Vitrum/actions/runs/48753255944) PASS. V49 test report: 903 passed / 908 total, 5 skipped, 0 failures/errors; Android 13 startup and 280 navigation checks passed. Release version bump and signed artifact still require exact candidate checks. Physical Rust/ARM64 acceptance and before/after resource measurement remain pending. Only the existing maintainer-authorized testing pre-release path is appropriate; no stable promotion. See [2.2.3 release candidate](releases/v2.2.3.md).
 
-V48 Startup Engine candidate: lazy dashboard stream initialization with a single current seed, and ordered history restore fast path. Three JVM regression methods authored; exact CI and cold-start timing pending. Stacked on V47 #324 (`aa8c22f88cd1dab75fa3d5c81407e6baba3dca78`), V43–V47 all three workflows PASS. No merge or release performed.
-
-V47 Rendering Engine candidate: independently observed home traffic scopes and draw-phase cached sparklines with unchanged geometry and design. Five JVM geometry cases authored. Exact CI, screenshot comparison and device frame/recomposition measurement pending. Stacked on V46 #323 (`230b154056741429692b7d3f9974ec619565c12c`), two workflows PASS, screenshot running at review. V44 and V45 3/3 workflow PASS. No network, storage schema, version or signing changes.
-
-V46 Storage Engine candidate: process-local successful-write acknowledgement for private health history, invalidated on every history mutation and prune; unchanged acknowledged snapshots avoid full serialization/fsync/replacement. Missing or metadata-changed file forces write. Six focused JVM methods authored. Exact CI and device I/O measurement pending; parent V45 #322 CI running. No format, scheduling, VPN or signing changes.
-
-V45 Memory Engine candidate: streaming health history serialization into a buffered, fsynced atomic candidate; shared encoder for backups, unchanged history schema and retention. Seven focused JVM cases authored, including 100,000-sample streaming sink and 10,000-sample actual-file round trip. Exact CI and physical heap/PSS measurement pending. Stacked on V44 #321 at `0c1665e56cb27047ce35db13a12ee203e7b6e14c`; parent CI was running. No VPN, storage migration, version or signing changes.
-
-V44 background work candidate: cooperative retirement for periodic subscription/monitor executions and process-local single-flight admission for identical automatic whitelist and ASN refreshes. Existing schedule, network targets, manual paths and VPN ownership unchanged. Six JVM regression methods authored; exact CI and device background/energy acceptance pending. Stacked on V43 #320 at `585ea871f105eaacdc5fbeaab295440ed3909a80`, three workflows PASS. V42 post-merge check PASS.
-
-V43 resource projection candidate: active Home collector reuses immutable catalog metadata; synchronous action snapshots remain fresh. TrafficLog reuses one date plan and one exact overview, invalidating on add, clear, import and date changes. Six focused JVM regression methods authored; CI and CPU/PSS/energy measurements pending. V41/V42 integrated at `306408aa12c439ca68643bdb359de30a3995fb6b`; post-merge CI must be checked separately. No version, VPN, native or signing changes.
+Historical implementation notes below predate this integration; use the integration evidence above for current status.
 
 V42 crash recovery block: bounded failed-spawn retry within existing three-attempt budget and generation guards; defer optional Hysteria restart during known network loss. Five regression cases authored. Previous V41 and V42 handover revisions passed 3/3 workflows. Combined revision and physical acceptance pending.
 
