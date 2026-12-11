@@ -11,6 +11,7 @@
 | Нативный процесс и Lite | [vitrum-process/](native/vitrum-process) → [LiteVpnService.java](lite/src/main/java/app/rayclient/lite/LiteVpnService.java) |
 | Performance QA (startup/PSS) | [main-app-startup-smoke.sh](tools/main-app-startup-smoke.sh) → [startup-performance-qa.py](tools/startup-performance-qa.py) → [TESTING.md](docs/TESTING.md) |
 | Performance QA (UI frames/CPU) | [capture-emulator-showcase.sh](tools/capture-emulator-showcase.sh) → [showcase-performance-qa.py](tools/showcase-performance-qa.py) |
+| QA history / cumulative changes | [qa-history.py](tools/qa-history.py) → [TESTING.md](docs/TESTING.md) |
 | Текущее состояние и релизы | [HANDOFF.md](docs/HANDOFF.md) → [RELEASING.md](docs/RELEASING.md) → [TESTING.md](docs/TESTING.md) |
 
 ## Дерево ключевых файлов
