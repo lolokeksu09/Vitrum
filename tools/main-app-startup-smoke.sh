@@ -53,4 +53,6 @@ launch_and_check() {
 
 launch_and_check debug app/build/outputs/apk/debug/app-debug.apk
 launch_and_check release emulator-report/release-ui-only.apk
+# Run real saved-state acceptance after both performance workloads, not inside their measurements.
+python3 tools/main-app-reliability-qa.py --apk emulator-report/release-ui-only.apk --out emulator-report/reliability
 echo "UI-only x86_64 Android 13 emulator; this does NOT test the author-signed ARM64 release APK or actual VPN traffic" >> emulator-report/limitations.txt
