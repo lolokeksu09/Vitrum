@@ -23,7 +23,7 @@ jobs:
   capture:
     if: github.repository == 'lolokeksu09/Vitrum'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45 # Capture-profile polling margin; no additional emulator job.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +33,13 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Validate visual comparison before emulator startup
+        run: |
+          set -euo pipefail
+          bash -n tools/capture-emulator-showcase.sh
+          python3 -m venv "$RUNNER_TEMP/visual-diff-venv"
+          "$RUNNER_TEMP/visual-diff-venv/bin/python" -m pip install --disable-pip-version-check Pillow==12.3.0
+          "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py --self-test
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -55,9 +62,6 @@ jobs:
           VISUAL_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/visual-diff-venv"
-          "$RUNNER_TEMP/visual-diff-venv/bin/python" -m pip install --disable-pip-version-check Pillow==12.3.0
-          "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py --self-test
           "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py \
             --repo "$GITHUB_REPOSITORY" --base-sha "$VISUAL_BASE_SHA" --run-id "$GITHUB_RUN_ID" \
             --current emulator-showcase/captures --out emulator-showcase/visual-review
