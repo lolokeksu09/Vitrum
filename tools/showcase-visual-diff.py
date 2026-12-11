@@ -5,6 +5,7 @@ import csv
 import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -146,7 +147,7 @@ def classify(row):
     return "content_review"
 
 
-def compare(current, previous, out, baseline):
+def compare(current, previous, out, baseline, current_run=None):
     out.mkdir(parents=True, exist_ok=False)
     before, after = images(previous) if previous else {}, images(current)
     old_profiles = profiles(previous) if previous else {}
@@ -160,6 +161,9 @@ def compare(current, previous, out, baseline):
         row = {"name": name, "status": "unchanged", "changed_pixels": None,
                "changed_percent": None, "strong_percent": None, "bbox": None,
                "before_size": list(old.size) if old else None, "after_size": list(new.size) if new else None}
+        # Hash the original decoded RGB pixels, independently of PNG encoder metadata.
+        row["before_rgb_sha256"] = hashlib.sha256(old.tobytes()).hexdigest() if old else None
+        row["after_rgb_sha256"] = hashlib.sha256(new.tobytes()).hexdigest() if new else None
         row["before_profile"] = old_profiles.get(name)
         row["after_profile"] = new_profiles.get(name)
         row["profile_status"] = profile_status(row["before_profile"], row["after_profile"])
@@ -195,7 +199,7 @@ def compare(current, previous, out, baseline):
                 overlay.save(folder / "diff.png")
         row["triage"] = classify(row)
         rows.append(row)
-    report = {"baseline": baseline, "comparison": "COMPARED" if previous else "NO_BASELINE",
+    report = {"baseline": baseline, "current_run": current_run, "comparison": "COMPARED" if previous else "NO_BASELINE",
               "counts": {s: sum(r["status"] == s for r in rows)
                          for s in ("unchanged", "changed", "new", "missing", "resized")},
               "triage_counts": {s: sum(r["triage"] == s for r in rows) for s in
@@ -277,6 +281,7 @@ def render_review_sheets(report, out):
                 queue.append({"id": review_id, "screen": name, "triage": group,
                               "review_status": "NEEDS_REVIEW", "suggested_check": GROUP_ACTION[group],
                               "profile_status": row["profile_status"], "changed_percent": metric,
+                              "before_rgb_sha256": row["before_rgb_sha256"], "after_rgb_sha256": row["after_rgb_sha256"],
                               "strong_percent": row["strong_percent"], "bbox": row["bbox"],
                               "sheet": f"review-sheets/{filename}", "evidence": available})
                 links.append(f'<li><a href="../index.html#screen-{stem}">{review_id} — {html.escape(name)}</a></li>')
@@ -287,7 +292,7 @@ def render_review_sheets(report, out):
     if len(queue) != expected or len({r["screen"] for r in queue}) != expected:
         raise ValueError("Review sheet inventory mismatch")
     (out / "review-queue.json").write_text(json.dumps({
-        "comparison": report["comparison"], "baseline": report["baseline"],
+        "comparison": report["comparison"], "baseline": report["baseline"], "current_run": report["current_run"],
         "note": "Review candidates only, not confirmed defects. No automatic visual acceptance.",
         "counts": {g: sum(r["triage"] == g for r in queue) for g in REVIEW_GROUPS},
         "items": queue}, indent=2) + "\n", encoding="utf-8")
@@ -459,7 +464,9 @@ def main():
             download(args.repo, baseline, archive)
             previous = Path(tmp) / "images"
             unpack_images(archive, previous)
-        report = compare(args.current, previous, args.out, baseline)
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        current_run = {"run_id": args.run_id, "run_attempt": int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")), "source_sha": revision}
+        report = compare(args.current, previous, args.out, baseline, current_run)
         print(report["comparison"], report["counts"])
 
 
