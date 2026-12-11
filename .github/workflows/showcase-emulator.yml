@@ -14,6 +14,8 @@ on:
       - 'tools/showcase-ui-assert.py'
       - 'tools/showcase-visual-diff.py'
       - 'tools/showcase-review-closure.py'
+      - 'tools/showcase-performance-qa.py'
+      - 'tools/startup-performance-qa.py'
       - '.github/workflows/showcase-emulator.yml'
 
 permissions:
@@ -42,6 +44,7 @@ jobs:
           "$RUNNER_TEMP/visual-diff-venv/bin/python" -m pip install --disable-pip-version-check Pillow==12.3.0
           "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py --self-test
           python3 tools/showcase-review-closure.py --self-test
+          python3 tools/showcase-performance-qa.py self-test
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -68,6 +71,21 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --base-sha "$VISUAL_BASE_SHA" --run-id "$GITHUB_RUN_ID" \
             --current emulator-showcase/captures --out emulator-showcase/visual-review
           cat emulator-showcase/visual-review/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare UI performance with integrated successful baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERFORMANCE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/showcase-performance-qa.py report --folder emulator-showcase/performance --repo "$GITHUB_REPOSITORY" --base-sha "$PERFORMANCE_BASE_SHA"
+          cat emulator-showcase/performance/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload UI performance evidence
+        if: always() && hashFiles('emulator-showcase/performance/*-sample.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-ui-performance-qa
+          path: emulator-showcase/performance/
+          if-no-files-found: error
       - name: Upload visual comparison evidence
         if: always() && hashFiles('emulator-showcase/visual-review/report.json') != ''
         uses: actions/upload-artifact@v7

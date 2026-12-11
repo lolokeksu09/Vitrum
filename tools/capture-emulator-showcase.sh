@@ -867,16 +867,23 @@ adb shell input keyevent 4
 sleep 2
 assert_label nav-protection-home "Connect"
 capture navigation-home home dark en
-tap_label nav-home Servers
-assert_label nav-servers "Search by name"
-tap_label nav-servers-before-routes Routes
-assert_label nav-routes Rules
-tap_label nav-routes-before-settings Settings
-assert_label nav-settings "Search settings"
-adb shell input keyevent 4
-sleep 2
-assert_label nav-back Connect
-adb shell pidof app.rayclient >/dev/null
+# Same verified route, three repetitions in the already running debug emulator.
+for perf_sample in 1 2 3; do
+  python3 tools/showcase-performance-qa.py begin --folder emulator-showcase/performance --sample "$perf_sample" --apk app/build/outputs/apk/debug/app-debug.apk
+  prefix=nav
+  if [[ "$perf_sample" != 1 ]]; then prefix="perf-$perf_sample-nav"; fi
+  tap_label "$prefix-home" Servers
+  assert_label "$prefix-servers" "Search by name"
+  tap_label "$prefix-servers-before-routes" Routes
+  assert_label "$prefix-routes" Rules
+  tap_label "$prefix-routes-before-settings" Settings
+  assert_label "$prefix-settings" "Search settings"
+  adb shell input keyevent 4
+  sleep 2
+  assert_label "$prefix-back" Connect
+  adb shell pidof app.rayclient >/dev/null
+  python3 tools/showcase-performance-qa.py end --folder emulator-showcase/performance --sample "$perf_sample"
+done
 adb logcat -d -b crash -v threadtime > emulator-showcase/navigation-crash.txt
 ! grep -Eq 'Process: app\.rayclient|FATAL EXCEPTION.*app\.rayclient' emulator-showcase/navigation-crash.txt
 
