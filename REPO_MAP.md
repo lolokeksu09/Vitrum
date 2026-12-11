@@ -9,6 +9,7 @@
 | VPN и диагностика щита | [RayVpnService.kt](app/src/main/java/app/rayclient/RayVpnService.kt) → [Shield.kt](app/src/main/java/app/rayclient/Shield.kt) → [ShieldTest.kt](app/src/test/java/app/rayclient/ShieldTest.kt) |
 | Выбор игрового сервера | [SmartGamingPolicy.kt](app/src/main/java/app/rayclient/SmartGamingPolicy.kt) → [SmartGamingPolicyTest.kt](app/src/test/java/app/rayclient/SmartGamingPolicyTest.kt) |
 | Нативный процесс и Lite | [vitrum-process/](native/vitrum-process) → [LiteVpnService.java](lite/src/main/java/app/rayclient/lite/LiteVpnService.java) |
+| Performance QA (startup/PSS) | [main-app-startup-smoke.sh](tools/main-app-startup-smoke.sh) → [startup-performance-qa.py](tools/startup-performance-qa.py) → [TESTING.md](docs/TESTING.md) |
 | Текущее состояние и релизы | [HANDOFF.md](docs/HANDOFF.md) → [RELEASING.md](docs/RELEASING.md) → [TESTING.md](docs/TESTING.md) |
 
 ## Дерево ключевых файлов
