@@ -12,10 +12,12 @@ on:
       - 'app/src/debug/**'
       - 'tools/capture-emulator-showcase.sh'
       - 'tools/showcase-ui-assert.py'
+      - 'tools/showcase-visual-diff.py'
       - '.github/workflows/showcase-emulator.yml'
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   capture:
@@ -24,6 +26,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Needed to select an already-integrated comparison baseline.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -45,6 +49,26 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: bash tools/capture-emulator-showcase.sh
+      - name: Compare captured screens with an integrated successful baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VISUAL_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/visual-diff-venv"
+          "$RUNNER_TEMP/visual-diff-venv/bin/python" -m pip install --disable-pip-version-check Pillow==12.3.0
+          "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py --self-test
+          "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py \
+            --repo "$GITHUB_REPOSITORY" --base-sha "$VISUAL_BASE_SHA" --run-id "$GITHUB_RUN_ID" \
+            --current emulator-showcase/captures --out emulator-showcase/visual-review
+          cat emulator-showcase/visual-review/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload visual comparison evidence
+        if: always() && hashFiles('emulator-showcase/visual-review/report.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-visual-review
+          path: emulator-showcase/visual-review/
+          if-no-files-found: error
       - name: Upload screenshot and verification evidence
         if: always()
         uses: actions/upload-artifact@v7
