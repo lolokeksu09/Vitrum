@@ -236,8 +236,13 @@ def render(bundle, out):
         coords = [(35 + 550 * i / max(1, len(values) - 1), 115 - 90 * (v-low)/span) for i,v in enumerate(values)]
         path = " ".join(f"{x:.1f},{y:.1f}" for x,y in coords)
         status = "CUMULATIVE REGRESSION CANDIDATE" if row.get("cumulative_signal") else row["status"]
-        page.append(f'<section><h2>{html.escape(key)}</h2><p class="warn">{html.escape(status)}</p>'
-                    f'<svg viewBox="0 0 620 145" role="img" aria-label="{html.escape(key)} history"><polyline points="{path}" fill="none" stroke="#93c5fd" stroke-width="2"/>')
+        page.append(f'<section><h2>{html.escape(key)}</h2><p class="warn">{html.escape(status)}</p>')
+        # Direct regression/improvement results must be visible even when the cumulative flag is false.
+        if row["status"] == "COMPARED":
+            for label, comparison in (("Latest", row["latest"]), ("Earliest", row["earliest"])):
+                css = ' class="warn"' if comparison["status"] == "REGRESSION_CANDIDATE" else ""
+                page.append(f'<p{css}>{label}: {comparison["delta"]:+.2f} {html.escape(comparison["unit"])} — {html.escape(comparison["status"])}</p>')
+        page.append(f'<svg viewBox="0 0 620 145" role="img" aria-label="{html.escape(key)} history"><polyline points="{path}" fill="none" stroke="#93c5fd" stroke-width="2"/>')
         for (x,y), value in zip(coords,values):
             page.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="#93c5fd"><title>{value:.3f}</title></circle>')
         page.append(f'</svg><table><tr><th>Run</th><th>Source</th><th>Value ({html.escape(THRESHOLDS[key][2])})</th></tr>')
@@ -281,6 +286,15 @@ def self_test():
                 "trends": trends(current, [latest, earliest]), "visual": None}, folder)
         assert "CUMULATIVE REGRESSION CANDIDATE" in (folder / "index.html").read_text()
         assert json.loads((folder / "history.json").read_text())["current"] == current
+        direct = fixture(4, 800)
+        direct_trends = trends(direct, [earliest])
+        assert not direct_trends["debug.startup_ms"]["cumulative_signal"]
+        render({"current": direct, "history": {"startup": [earliest], "ui": []},
+                "trends": direct_trends, "visual": None}, Path(tmp) / "direct")
+        page = (Path(tmp) / "direct" / "index.html").read_text()
+        assert "Latest: +300.00 ms — REGRESSION_CANDIDATE" in page
+        assert "Earliest: +300.00 ms — REGRESSION_CANDIDATE" in page
+        assert "CUMULATIVE REGRESSION CANDIDATE" not in page
     print("PASS: QA history and cumulative comparison self-test")
 
 
