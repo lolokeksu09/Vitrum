@@ -7,6 +7,7 @@
 | Задача | С чего начать |
 |---|---|
 | VPN и диагностика щита | [RayVpnService.kt](app/src/main/java/app/rayclient/RayVpnService.kt) → [Shield.kt](app/src/main/java/app/rayclient/Shield.kt) → [ShieldTest.kt](app/src/test/java/app/rayclient/ShieldTest.kt) |
+| Отправка команд VPN | [VpnCommandDispatch.kt](app/src/main/java/app/rayclient/VpnCommandDispatch.kt) → [VpnCommandDispatchTest.kt](app/src/test/java/app/rayclient/VpnCommandDispatchTest.kt) |
 | Выбор игрового сервера | [SmartGamingPolicy.kt](app/src/main/java/app/rayclient/SmartGamingPolicy.kt) → [SmartGamingPolicyTest.kt](app/src/test/java/app/rayclient/SmartGamingPolicyTest.kt) |
 | Нативный процесс и Lite | [vitrum-process/](native/vitrum-process) → [LiteVpnService.java](lite/src/main/java/app/rayclient/lite/LiteVpnService.java) |
 | Performance QA (startup/PSS) | [main-app-startup-smoke.sh](tools/main-app-startup-smoke.sh) → [startup-performance-qa.py](tools/startup-performance-qa.py) → [TESTING.md](docs/TESTING.md) |

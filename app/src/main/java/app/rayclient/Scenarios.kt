@@ -175,9 +175,9 @@ object Scenarios {
 
     private fun performStep(ctx: Context, step: VpnStep, needPermissionMessage: String) {
         when (step) {
-            VpnStep.START -> runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_START)) }
+            VpnStep.START -> VpnCommandDispatch.request(ctx, VpnCommand.START, VpnCommandOrigin.AUTOMATION)
             VpnStep.NEED_PERMISSION -> AppState.message = needPermissionMessage
-            VpnStep.STOP -> ctx.startService(Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_STOP))
+            VpnStep.STOP -> VpnCommandDispatch.request(ctx, VpnCommand.STOP, VpnCommandOrigin.AUTOMATION)
             VpnStep.NONE -> {}
         }
     }

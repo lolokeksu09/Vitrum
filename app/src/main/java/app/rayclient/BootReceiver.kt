@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import androidx.core.content.ContextCompat
 
 class BootReceiver : BroadcastReceiver() {
     companion object {
@@ -19,6 +18,6 @@ class BootReceiver : BroadcastReceiver() {
         if (AppState.scenariosOn) Scenarios.syncService(c, apply = true)
         // Без разрешения VPN (prepare != null) автозапуск невозможен: нужно один раз подтвердить его в приложении.
         if (AppState.autoBoot && AppState.selectedId != null && VpnService.prepare(c) == null)
-            ContextCompat.startForegroundService(c, Intent(c, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
+            VpnCommandDispatch.request(c, VpnCommand.START, VpnCommandOrigin.BOOT)
     }
 }
