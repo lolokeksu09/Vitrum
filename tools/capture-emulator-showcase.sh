@@ -190,15 +190,15 @@ sleep 2
 assert_label home-unselected-return "Select server"
 # Bounded scroll on an actual accessibility scrollable node; no guessed coordinates.
 assert_game_label() {
-  local name="$1" label="$2" mode="${3:-assert}" point attempt
-  for attempt in 0 1 2 3 4; do
+  local name="$1" label="$2" mode="${3:-assert}" point attempt limit="${4:-4}"
+  for ((attempt=0; attempt<=limit; attempt++)); do
     dump_ui "$name"
     if python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" "$mode" "$label" 2>/dev/null; then
       printf 'PASS: game label %s (scrolls=%s)\n' "$label" "$attempt" | tee -a emulator-showcase/navigation.txt
       return 0
     fi
-    if [[ "$attempt" == 4 ]]; then
-      echo "::error::Game label not found after bounded scrolling: $label"
+    if [[ "$attempt" == "$limit" ]]; then
+      echo "::error::UI label not found after bounded scrolling: $label"
       return 1
     fi
     point="$(python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" swipe-up "")"
@@ -585,6 +585,18 @@ capture routing-rules-200 routing dark ru
 assert_game_label routing-rules-200-flow "Схема маршрутизации"
 assert_game_label routing-rules-200-add "Новое правило"
 set_capture_font 1.0
+# Long rules: independently scroll to the first and last real row, open editor and cancel.
+capture routing-long-entry routing dark en --ez vitrum_long_rules true
+assert_game_label routing-long-first "qa-rule-01.example.com" assert-contains 8
+capture_frame "routing-long-first"
+assert_game_label routing-long-last "qa-rule-24.example.com" assert-contains 24
+capture_frame "routing-long-last"
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/routing-long-last.xml tap-contains "qa-rule-24.example.com")"
+adb shell input tap ${point}
+sleep 2
+assert_label routing-long-editor "Rule"
+tap_label routing-long-editor "Cancel"
+assert_game_label routing-long-return "qa-rule-24.example.com" assert-contains
 # Disclosure-only navigation; never toggle a routing switch or request a download.
 capture routing-advanced-entry routing dark en
 tap_label routing-advanced-entry "Advanced"

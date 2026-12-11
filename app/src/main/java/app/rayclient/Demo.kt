@@ -83,6 +83,13 @@ object Demo {
                 AppState.rules.clear()
                 AppState.rules += Rule(0, "example.com", 0)
                 AppState.rules += Rule(1, "203.0.113.0/24", 2)
+                // Explicit isolated debug-only long-list fixture; existing default capture remains unchanged.
+                if (intent.getBooleanExtra("vitrum_long_rules", false)) {
+                    AppState.rules.clear()
+                    repeat(24) { index ->
+                        AppState.rules += Rule(0, "qa-rule-" + (index + 1).toString().padStart(2, '0') + ".example.com", 0)
+                    }
+                }
                 AppState.appMode = 0
                 AppState.defaultAction = 0
             }
