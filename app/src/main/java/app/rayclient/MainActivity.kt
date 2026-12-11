@@ -440,10 +440,10 @@ class MainActivity : ComponentActivity() {
                 ShieldDialog()
         JournalDialog()
         GameDialog()
-        AppState.updateInfo?.let { u ->
+        AppState.updateInfo?.takeIf { !AppState.frozen && !Demo.active }?.let { u ->
             RayDialogFrame(
                 title = I18n.tr("Доступна версия ${u.version}"),
-                onDismiss = { AppState.updateInfo = null },
+                onDismiss = { synchronized(AppState) { if (AppState.updateInfo === u) AppState.updateInfo = null } },
                 content = {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(I18n.tr(u.notes.ifBlank { "Описание не указано." }), style = MaterialTheme.typography.bodyMedium)
@@ -453,11 +453,20 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 confirmButton = {
-                    TextButton({ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) }; AppState.updateInfo = null },
+                    TextButton({
+                        synchronized(AppState) {
+                            if (AppState.updateInfo === u && !AppState.frozen && !Demo.active) {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) }
+                                    .onFailure { AppState.message = "Не удалось открыть страницу загрузки" }
+                                AppState.updateInfo = null
+                            }
+                        }
+                    },
                         Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Скачать")) }
                 },
                 dismissButton = {
-                    TextButton({ AppState.updateInfo = null }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Позже")) }
+                    TextButton({ synchronized(AppState) { if (AppState.updateInfo === u) AppState.updateInfo = null } },
+                        Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Позже")) }
                 }
             )
         }

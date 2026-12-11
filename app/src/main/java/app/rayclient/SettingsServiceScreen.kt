@@ -45,8 +45,9 @@ private fun MainActivity.SettingsMaintenance() {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Text(I18n.tr("Проверка отправит запрос на указанный сервер."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton({ model.checkUpdate() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(I18n.tr("Проверить сейчас"))
+            FilledTonalButton({ model.checkUpdate() }, enabled = !ui.updateChecking,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(I18n.tr(if (ui.updateChecking) "Проверка…" else "Проверить сейчас"))
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
