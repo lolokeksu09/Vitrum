@@ -235,14 +235,23 @@ private fun readLimited(u: URL, limit: Int): String = (u.openConnection() as Htt
 
 internal fun AppState.refreshAllSubs() = subs.toList().forEach { refreshSub(it) }
 
+// Automatic maintenance is process-scoped; manual refresh actions retain their original ownership.
+private val automaticWhitelist = MaintenanceSingleFlight<Unit>()
+private val automaticAsn = MaintenanceSingleFlight<Set<String>>()
+
 internal fun AppState.autoUpdate() {
+    if (frozen || Demo.active) return
     val day = 24 * 3600 * 1000L
     // сервис может сам попросить обновляться чаще или реже (profile-update-interval, в часах)
     fun periodOf(s: Sub) = (if (s.intervalH > 0) s.intervalH * 60 else updMinutes).coerceAtLeast(15) * 60_000L
     if (autoUpd) subs.toList().filter { System.currentTimeMillis() - it.updated > periodOf(it) }.forEach { refreshSub(it) }
-    val wl = File(ctx!!.filesDir, "whitelist.txt")
-    if (useWhitelist && System.currentTimeMillis() - wl.lastModified() > day) Thread {
-        runCatching {
+    val app = context().applicationContext
+    val wl = File(app.filesDir, "whitelist.txt")
+    fun whitelistDue() = !frozen && !Demo.active && useWhitelist &&
+        System.currentTimeMillis() - wl.lastModified() > day
+    if (whitelistDue()) automaticWhitelist.submit(Unit) {
+        // Recheck before any IO: an earlier refresh or setting change may have made this unnecessary.
+        if (whitelistDue()) runCatching {
             Whitelist.clean(readLimited(URL(WHITELIST_URL), 2_000_000))?.let { cleaned ->
                 synchronized(AppState) {
                     if (!frozen && !Demo.active && useWhitelist)
@@ -250,10 +259,18 @@ internal fun AppState.autoUpdate() {
                 }
             }
         }
-    }.start()
-    if (presets.any { p -> PRESETS.any { it.id == p && it.asns.isNotEmpty() } }) Thread { AsnPrefixes.refresh(ctx!!, presets.toSet(), force = false) }.start()
-    val cm = ctx!!.getSystemService(android.net.ConnectivityManager::class.java)
-    if (ruGeo && System.currentTimeMillis() - ruGeoAt > day && !cm.isActiveNetworkMetered) GeoData.update(ctx!!)
+    }
+    val asnPresets = presets.toSet().filterTo(mutableSetOf()) { id ->
+        PRESETS.any { it.id == id && it.asns.isNotEmpty() }
+    }.toSet()
+    if (asnPresets.isNotEmpty()) automaticAsn.submit(asnPresets) {
+        if (!frozen && !Demo.active) {
+            val current = asnPresets.intersect(presets.toSet())
+            if (current.isNotEmpty()) AsnPrefixes.refresh(app, current, force = false)
+        }
+    }
+    val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+    if (ruGeo && System.currentTimeMillis() - ruGeoAt > day && !cm.isActiveNetworkMetered) GeoData.update(app)
 }
 
 private fun AppState.mayDeleteServers(affectedServerIds: Set<String>): Boolean {

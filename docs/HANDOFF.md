@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V44 background work candidate: cooperative retirement for periodic subscription/monitor executions and process-local single-flight admission for identical automatic whitelist and ASN refreshes. Existing schedule, network targets, manual paths and VPN ownership unchanged. Six JVM regression methods authored; exact CI and device background/energy acceptance pending. Stacked on V43 #320 at `585ea871f105eaacdc5fbeaab295440ed3909a80`, three workflows PASS. V42 post-merge check PASS.
+
 V43 resource projection candidate: active Home collector reuses immutable catalog metadata; synchronous action snapshots remain fresh. TrafficLog reuses one date plan and one exact overview, invalidating on add, clear, import and date changes. Six focused JVM regression methods authored; CI and CPU/PSS/energy measurements pending. V41/V42 integrated at `306408aa12c439ca68643bdb359de30a3995fb6b`; post-merge CI must be checked separately. No version, VPN, native or signing changes.
 
 V42 crash recovery block: bounded failed-spawn retry within existing three-attempt budget and generation guards; defer optional Hysteria restart during known network loss. Five regression cases authored. Previous V41 and V42 handover revisions passed 3/3 workflows. Combined revision and physical acceptance pending.
