@@ -3,7 +3,7 @@
 package app.rayclient
 
 import androidx.compose.ui.graphics.Path
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,33 +29,62 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.platform.LocalDensity
 
-/** Колонка панели скорости: крупное число и живой график за последние 40 секунд. */
+/** Each direction observes only its own samples. The graph reads them in the draw cache. */
 @Composable
-private fun SpeedCol(mod: Modifier, label: String, value: String, color: Color, history: List<Long>) {
+private fun SpeedCol(mod: Modifier, label: String, color: Color, screen: State<HomeUiState>, download: Boolean) {
+    val history = remember(screen, download) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (download) screen.value.source.down else screen.value.source.up
+        }
+    }
     Column(mod.padding(horizontal = VitrumVisualTokens.CONTENT_PADDING.dp, vertical = 10.dp)) {
         Text(I18n.tr(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = UiValuePolicy.detailLines(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1))
-        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-        Canvas(Modifier.fillMaxWidth().height(38.dp).padding(top = 6.dp)) {
-            if (history.size < 2) return@Canvas
-            val mx = (history.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
-            drawLine(color.copy(alpha = 0.18f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
-            val dx = size.width / (history.size - 1)
-            val line = Path()
-            history.forEachIndexed { k, v ->
-                val x = k * dx; val y = size.height - (v.coerceAtLeast(0L) / mx).coerceIn(0f, 1f) * size.height
-                if (k == 0) line.moveTo(x, y) else line.lineTo(x, y)
+        HomeSpeedValue(history)
+        HomeSpeedGraph(history, color)
+    }
+}
+
+@Composable
+private fun HomeSpeedValue(history: State<List<Long>>) {
+    val latest by remember(history) {
+        derivedStateOf(structuralEqualityPolicy()) { history.value.lastOrNull() ?: 0L }
+    }
+    Text(speed(latest), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun HomeSpeedGraph(history: State<List<Long>>, color: Color) {
+    val graph = remember(history, color) {
+        Modifier.drawWithCache {
+            val samples = history.value
+            if (samples.size < 2) {
+                onDrawBehind {}
+            } else {
+                val line = Path()
+                HomeSpeedGeometry.points(samples, size.width, size.height) { index, x, y ->
+                    if (index == 0) line.moveTo(x, y) else line.lineTo(x, y)
+                }
+                val area = Path().apply {
+                    addPath(line)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                val fill = Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.02f)))
+                val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+                val baselineWidth = 1.dp.toPx()
+                onDrawBehind {
+                    drawLine(color.copy(alpha = 0.18f), Offset(0f, size.height - 1f),
+                        Offset(size.width, size.height - 1f), baselineWidth)
+                    drawPath(area, fill)
+                    drawPath(line, color, style = stroke)
+                }
             }
-            val area = Path().apply {
-                addPath(line)
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.02f))))
-            drawPath(line, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
     }
+    Box(Modifier.fillMaxWidth().height(38.dp).padding(top = 6.dp).then(graph))
 }
 
 @Composable
@@ -258,46 +287,42 @@ private fun SmartRecommendationContent(recommendation: SmartRecommendation, onAc
 
 @Composable
 private fun MainActivity.HomeTrafficPanel(screen: State<HomeUiState>) {
-    val traffic by remember(screen) { derivedStateOf(structuralEqualityPolicy()) { screen.value.traffic } }
-    val downHist = traffic.down
-    val upHist = traffic.up
-    val down = downHist.lastOrNull() ?: 0L
-    val up = upHist.lastOrNull() ?: 0L
-    val total = traffic.total
     Panel {
         HomeSectionHeading("Трафик", Modifier.padding(start = VitrumVisualTokens.CONTENT_PADDING.dp,
             end = VitrumVisualTokens.CONTENT_PADDING.dp, top = 10.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (VitrumAdaptiveLayout.stackTraffic(maxWidth.value, LocalDensity.current.fontScale)) {
             Column(Modifier.fillMaxWidth()) {
-            SpeedCol(Modifier.fillMaxWidth(), "↓ Загрузка", speed(down), Pal.Green, downHist)
+            SpeedCol(Modifier.fillMaxWidth(), "↓ Загрузка", Pal.Green, screen, download = true)
             HorizontalDivider(color = Tone.divider)
-            SpeedCol(Modifier.fillMaxWidth(), "↑ Отдача", speed(up), Pal.Blue, upHist)
+            SpeedCol(Modifier.fillMaxWidth(), "↑ Отдача", Pal.Blue, screen, download = false)
             }
         } else {
             Row(Modifier.height(IntrinsicSize.Min)) {
-                SpeedCol(Modifier.weight(1f), "↓ Загрузка", speed(down), Pal.Green, downHist)
+                SpeedCol(Modifier.weight(1f), "↓ Загрузка", Pal.Green, screen, download = true)
                 Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(Tone.divider))
-                SpeedCol(Modifier.weight(1f), "↑ Отдача", speed(up), Pal.Blue, upHist)
+                SpeedCol(Modifier.weight(1f), "↑ Отдача", Pal.Blue, screen, download = false)
             }
         }
         }
         HorizontalDivider(color = Tone.divider)
         AdaptiveActionPair(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            first = { metric ->
-                Column(metric, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(I18n.tr("За сессию"), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(size(total), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-                }
-            },
-            second = { metric ->
-                Column(metric, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(I18n.tr("Сегодня"), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(size(traffic.today), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-                }
-            })
+            first = { metric -> HomeTrafficMetric(metric, "За сессию", screen, today = false) },
+            second = { metric -> HomeTrafficMetric(metric, "Сегодня", screen, today = true) })
+    }
+}
+
+@Composable
+private fun HomeTrafficMetric(modifier: Modifier, label: String, screen: State<HomeUiState>, today: Boolean) {
+    val bytes by remember(screen, today) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (today) screen.value.source.today else screen.value.source.total
+        }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(I18n.tr(label), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(size(bytes), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
     }
 }
 
