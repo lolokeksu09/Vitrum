@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V45 health history memory candidate
+
+- Encode health history directly into a buffered atomic file candidate, without a complete JSON object tree, full JSON string or full UTF-8 byte-array copy during ordinary saves.
+- Share the encoder with backup export, preserve hashed keys, sample ordering, method codes and legacy import; reject raw links at the encoder boundary.
+- Preserve fsync and atomic replacement, including partial-write failure cleanup. Physical memory measurements pending.
+
 ## Unreleased — V44 background work lifetime candidate
 
 - Retire an observed-cancelled periodic subscription/monitor execution; stop walking remaining subscriptions instead of issuing no-op calls.

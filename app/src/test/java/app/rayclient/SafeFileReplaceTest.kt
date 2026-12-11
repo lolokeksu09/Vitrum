@@ -6,6 +6,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SafeFileReplaceTest {
+    @Test fun utf8StreamingCandidateFinishesEncoderAndReplacesFile() {
+        val dir = Files.createTempDirectory("utf8-stream").toFile()
+        try {
+            val target = File(dir, "live").apply { writeText("old") }
+            val value = "История " + String(Character.toChars(0x1F680))
+            SafeFileReplace.writeUtf8(target) { writer ->
+                value.forEach { writer.append(it) }
+            }
+            assertArrayEquals(value.toByteArray(Charsets.UTF_8), target.readBytes())
+            assertEquals(listOf("live"), dir.list()!!.toList())
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun partialUtf8WriteNeverReplacesLiveFileAndCanRetry() {
+        val dir = Files.createTempDirectory("utf8-fail").toFile()
+        try {
+            val target = File(dir, "live").apply { writeText("old") }
+            try {
+                SafeFileReplace.writeUtf8(target) { writer ->
+                    repeat(20_000) { writer.append('a') }
+                    throw java.io.IOException("synthetic write failure")
+                }
+                fail("partial candidate accepted")
+            } catch (_: java.io.IOException) {}
+            assertEquals("old", target.readText())
+            assertEquals(listOf("live"), dir.list()!!.toList())
+            SafeFileReplace.writeUtf8(target) { it.append("new") }
+            assertEquals("new", target.readText())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun verifiedCandidateReplacesExistingFile() {
         val dir = Files.createTempDirectory("safe-file").toFile()
         try {
