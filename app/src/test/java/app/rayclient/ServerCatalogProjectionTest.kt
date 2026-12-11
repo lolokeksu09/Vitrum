@@ -302,4 +302,80 @@ class ServerCatalogProjectionTest {
         assertEquals(21000, baselineReads)
         assertEquals(1000, optimizedReads)
     }
+
+    @Test fun comparisonWithoutSelectionsNeverReadsCatalog() {
+        val unread = object : AbstractList<CatalogRow>() {
+            override val size: Int get() = error("Unexpected catalog traversal")
+            override fun get(index: Int): CatalogRow = error("Unexpected catalog access")
+        }
+        assertEquals(emptyList<String>(), CatalogComparison.retainRows(emptyList(), unread))
+    }
+
+    @Test fun comparisonStopsOnceAllRequestedRowsFoundAndPreservesOrder() {
+        val rows = project().comparisonRows
+        var reads = 0
+        val prefix = object : AbstractList<CatalogRow>() {
+            override val size = rows.size
+            override fun get(index: Int): CatalogRow {
+                reads++
+                return rows[index]
+            }
+        }
+        assertEquals(listOf(nl.id, de.id), CatalogComparison.retainRows(listOf(nl.id, de.id, nl.id), prefix))
+        assertEquals(2, reads)
+        assertEquals(listOf(nl.id), CatalogComparison.retainRows(listOf("missing", nl.id), rows))
+    }
+
+    @Test fun favoriteOnlySubscriptionIsRetainedButItsRowsAreNotDuplicated() {
+        val allFavorite = source.copy(favorites = setOf(de.link, nl.link, manual.link))
+        val ui = project(allFavorite)
+        assertEquals(listOf(de.id, nl.id, manual.id), ui.favorites.map { it.server.id })
+        assertTrue(ui.manual.isEmpty())
+        assertEquals(listOf("sub", empty.id), ui.groups.map { it.subscription.id })
+        assertTrue(ui.groups.all { it.rows.isEmpty() })
+        val filtered = project(allFavorite, CatalogFilters(query = "Frankfurt"))
+        assertEquals(listOf(de.id), filtered.favorites.map { it.server.id })
+        assertEquals("sub", filtered.groups.single().subscription.id)
+        assertTrue(filtered.groups.single().rows.isEmpty())
+        assertTrue(project(allFavorite, CatalogFilters(favoritesOnly = true)).groups.isEmpty())
+    }
+
+    @Test fun rowReuseChecksEveryChangedPresentationField() {
+        val method = MethodStat(HealthMethod.HEAD, 3, 1.0, 40, 1000)
+        val old = CatalogProjection.build(source, CatalogFilters(), true,
+            { Stat(3, 1.0, 40, emptyList(), listOf(method)) })
+        fun changed(input: CatalogSource = source, health: Stat = Stat(3, 1.0, 40, emptyList(), listOf(method))) {
+            val next = CatalogProjection.build(input, CatalogFilters(), true, { health }, previousRows = old.comparisonRows)
+            val cold = CatalogProjection.build(input, CatalogFilters(), true, { health })
+            assertEquals(cold, next)
+            assertNotSame(old.comparisonRows.first(), next.comparisonRows.first())
+        }
+        changed(source.copy(servers = listOf(de.copy(name = "Renamed"), nl, manual)))
+        changed(source.copy(selectedId = de.id))
+        changed(source.copy(favorites = emptySet()))
+        changed(source.copy(subscriptions = listOf(source.subscriptions.first().copy(name = "Renamed"), empty)))
+        changed(source.copy(pings = source.pings + (de.id to 42)))
+        changed(source.copy(pingNotes = mapOf(de.id to "changed")))
+        changed(health = Stat(4, 1.0, 40, emptyList(), listOf(method)))
+        changed(health = Stat(3, .5, 40, emptyList(), listOf(method)))
+        changed(health = Stat(3, 1.0, 55, emptyList(), listOf(method)))
+        changed(health = Stat(3, 1.0, 40, emptyList(), emptyList()))
+    }
+
+    @Test fun thousandServerProjectionsReuseUnchangedRowsWhileKeepingHistoryFresh() {
+        val big = source.copy(servers = (0 until 1000).map { i ->
+            Server("synthetic-$i", "Synthetic $i", "fixture-$i", null)
+        }, favorites = emptySet(), pings = emptyMap(), selectedId = null)
+        var reads = 0
+        val metadata = CatalogMetadataCache()
+        val first = CatalogProjection.build(big, CatalogFilters(), true,
+            { reads++; null }, metadataCache = metadata)
+        val second = CatalogProjection.build(big.copy(pings = mapOf("synthetic-10" to 10)),
+            CatalogFilters(query = "Synthetic 10"), true, { reads++; null },
+            previousRows = first.comparisonRows, metadataCache = metadata)
+        assertEquals(2000, reads)
+        assertEquals(999, first.comparisonRows.zip(second.comparisonRows).count { (a, b) -> a === b })
+        assertEquals(10, second.comparisonRows[10].ping)
+        assertEquals(second.comparisonRows.filter { it.server.name.contains("Synthetic 10") }, second.manual)
+    }
 }

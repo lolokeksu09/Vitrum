@@ -108,6 +108,20 @@ internal object CatalogComparison {
     fun retain(ids: List<String>, current: Set<String>): List<String> =
         ids.filter { it in current }.distinct().take(LIMIT)
 
+    /** No catalog traversal when no comparisons are selected; store only requested IDs. */
+    fun retainRows(ids: List<String>, rows: List<CatalogRow>): List<String> {
+        if (ids.isEmpty()) return emptyList()
+        val remaining = ids.toMutableSet()
+        val found = HashSet<String>()
+        for (row in rows) {
+            if (remaining.remove(row.server.id)) {
+                found.add(row.server.id)
+                if (remaining.isEmpty()) break
+            }
+        }
+        return retain(ids, found)
+    }
+
     /** Same-method samples only. Future/malformed records are unknown, not failures.
      * P90 is the nearest-rank percentile, reported only with ten successful observations. */
     fun summarize(samples: Collection<Sample>, period: CatalogHistoryPeriod, now: Long): List<ComparisonMethodStat> {
