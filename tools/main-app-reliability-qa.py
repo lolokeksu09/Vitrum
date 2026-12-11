@@ -30,7 +30,7 @@ BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\Z")
 
 def resumed(text):
     for field in ("topResumedActivity", "mResumedActivity", "ResumedActivity"):
-        matches = re.findall(r"\b" + field + r"\s*[:=]\s*ActivityRecord\{[^\n}]*?\bu\d+\s+([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\s+t(\d+)(?=[\s}])", text)
+        matches = re.findall(r"\b" + field + r"\s*[:=]\s*ActivityRecord\{[^\n}]*?\bu\d+\s+([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\}?\s+t(\d+)(?=[\s}])", text)
         if matches:
             if len(set(matches)) != 1:
                 raise ValueError("Ambiguous resumed activity")
@@ -283,6 +283,10 @@ def self_test():
     assert resumed("topResumedActivity=ActivityRecord{abc u0 app.rayclient/.MainActivity t7}") == {
         "package": PACKAGE, "activity": ".MainActivity", "task": 7}
     assert resumed("mResumedActivity: ActivityRecord{abc u0 com.android.launcher3/.Launcher t1}")["task"] == 1
+    # Exact format retained in failed Android 13 run 48857961495, artifact 16561453030.
+    assert resumed("    topResumedActivity=ActivityRecord{e163ee0 u0 app.rayclient/.MainActivity} t22}") == {
+        "package": PACKAGE, "activity": ".MainActivity", "task": 22}
+    assert resumed("ResumedActivity: ActivityRecord{e163ee0 u0 app.rayclient/.MainActivity} t22}")["task"] == 22
     assert resumed("topResumedActivity=null") is None
     assert resumed("ResumedActivity: ActivityRecord{abc u0 app.rayclient/app.rayclient.MainActivity t7 f}}")["task"] == 7
     assert resumed("topResumedActivity=ActivityRecord{abc u0 app.rayclient/.MainActivity t7x}") is None
