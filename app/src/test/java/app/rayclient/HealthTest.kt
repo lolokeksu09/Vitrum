@@ -5,6 +5,58 @@ import org.junit.Test
 
 class HealthTest {
     private val H = 3600_000L
+    @Test fun unchangedHistorySkipsRepeatedAtomicReplacements() {
+        val directory = java.nio.file.Files.createTempDirectory("health-clean").toFile()
+        val now = 2_000_000_000_000L
+        try {
+            Health.clear()
+            Health.add("a", true, 80, now)
+            val file = java.io.File(directory, "health.json")
+            assertTrue(Health.saveIfChanged(file, now))
+            val saved = file.readText()
+            repeat(60) { assertFalse(Health.saveIfChanged(file, now + it)) }
+            assertEquals(saved, file.readText())
+            Health.add("a", false, 0, now + 60)
+            assertTrue(Health.saveIfChanged(file, now + 60))
+            assertEquals(Health.toJson(), file.readText())
+            assertFalse(Health.saveIfChanged(file, now + 60))
+        } finally { Health.clear(); directory.deleteRecursively() }
+    }
+
+    @Test fun retentionExpiryMakesPreviouslyCleanHistoryDirty() {
+        val directory = java.nio.file.Files.createTempDirectory("health-retention").toFile()
+        val now = 2_000_000_000_000L
+        try {
+            Health.clear()
+            Health.add("old", true, 80, now)
+            val file = java.io.File(directory, "health.json")
+            assertTrue(Health.saveIfChanged(file, now))
+            assertFalse(Health.saveIfChanged(file, now + 7 * 24 * H))
+            assertTrue(Health.saveIfChanged(file, now + 7 * 24 * H + 1))
+            assertEquals("{}", file.readText())
+            assertFalse(Health.saveIfChanged(file, now + 7 * 24 * H + 1))
+        } finally { Health.clear(); directory.deleteRecursively() }
+    }
+
+    @Test fun clearAndImportForceNewConfirmedWriteEvenWithoutNewProbe() {
+        val directory = java.nio.file.Files.createTempDirectory("health-import").toFile()
+        val now = 2_000_000_000_000L
+        try {
+            Health.clear()
+            Health.add("a", true, 80, now)
+            val file = java.io.File(directory, "health.json")
+            assertTrue(Health.saveIfChanged(file, now))
+            val saved = file.readText()
+            Health.clear()
+            assertTrue(Health.saveIfChanged(file, now))
+            assertEquals("{}", file.readText())
+            Health.fromJson(saved, now)
+            assertTrue(Health.saveIfChanged(file, now))
+            assertEquals(saved, file.readText())
+            assertFalse(Health.saveIfChanged(file, now))
+        } finally { Health.clear(); directory.deleteRecursively() }
+    }
+
     @Test fun streamingSnapshotMatchesLegacySchemaAndRestoresHistory() {
         val now = 2_000_000_000_000L
         val directory = java.nio.file.Files.createTempDirectory("health-stream").toFile()

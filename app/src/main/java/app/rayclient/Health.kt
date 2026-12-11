@@ -33,6 +33,7 @@ object Health {
     private const val FILE_LIMIT = 8 * 1024 * 1024
     private val map = LinkedHashMap<String, ArrayDeque<Sample>>()
     private var total = 0
+    private val diskSnapshot = HealthDiskSnapshot()
 
     /** Derived catalog summaries only, keyed by the existing non-credential history hash.
      * Bounded by the history buckets; invalidated on writes, eviction and restore. */
@@ -50,7 +51,10 @@ object Health {
                 val before = q.size
                 q.removeAll { sample -> sample.t < now - KEEP_MS }
                 total -= before - q.size
-                if (before != q.size) catalogCache.remove(entry.key)
+                if (before != q.size) {
+                    catalogCache.remove(entry.key)
+                    diskSnapshot.invalidate()
+                }
                 if (q.isEmpty()) it.remove()
             }
             lastPrune = now
@@ -58,12 +62,14 @@ object Health {
         while (map.size > SERVER_LIMIT) {
             val oldest = map.minByOrNull { (_, q) -> q.maxOf { it.t } } ?: break
             total -= oldest.value.size
+            diskSnapshot.invalidate()
             map.remove(oldest.key)
             catalogCache.remove(oldest.key)
         }
         while (total > TOTAL_LIMIT) {
             val oldest = map.minByOrNull { (_, q) -> q.first().t } ?: break
             oldest.value.removeFirst()
+            diskSnapshot.invalidate()
             catalogCache.remove(oldest.key)
             total--
             if (oldest.value.isEmpty()) map.remove(oldest.key)
@@ -84,6 +90,7 @@ object Health {
     @Synchronized fun add(link: String, ok: Boolean, ms: Int, now: Long = System.currentTimeMillis(),
         method: HealthMethod = HealthMethod.UNKNOWN) {
         val key = k(link)
+        diskSnapshot.invalidate()
         catalogCache.remove(key)
         val q = map.getOrPut(key) { ArrayDeque() }
         q.addLast(Sample(now, ok, if (ok) ms else -1, method))
@@ -171,6 +178,7 @@ object Health {
     @Synchronized fun count(): Int = total
 
     @Synchronized fun clear() {
+        diskSnapshot.invalidate()
         map.clear(); catalogCache.clear(); total = 0; lastPrune = Long.MIN_VALUE; onChange?.invoke()
     }
 
@@ -203,6 +211,7 @@ object Health {
             }
             if (q.isNotEmpty()) loaded[key] = ArrayDeque(q.sortedBy { it.t })
         }
+        diskSnapshot.invalidate()
         map.clear()
         map.putAll(loaded)
         catalogCache.clear()
@@ -219,11 +228,15 @@ object Health {
         }
         onChange?.invoke()
     }
+    /** Pruning must run even on a clean revision; it may itself change persisted history.
+     * Return true only if a replacement was actually written. */
+    @Synchronized internal fun saveIfChanged(target: File, now: Long): Boolean {
+        prune(now, true)
+        return diskSnapshot.persist(target) { writeSnapshot(target) }
+    }
+
     @Synchronized fun save(ctx: Context) {
         if (AppState.frozen) return
-        runCatching {
-            prune(System.currentTimeMillis(), true)
-            writeSnapshot(File(ctx.filesDir, "health.json"))
-        }
+        runCatching { saveIfChanged(File(ctx.filesDir, "health.json"), System.currentTimeMillis()) }
     }
 }

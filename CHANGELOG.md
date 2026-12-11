@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V46 health storage candidate
+
+- Avoid rewriting an unchanged health-history snapshot after a confirmed atomic save in the same process.
+- Invalidate acknowledgement on new samples, retention/size eviction, clear and restore; retry failed writes and recreate missing or metadata-changed files.
+- Keep pruning, save call cadence, locking, file schema and fsync/atomic replacement for dirty snapshots. No new storage or migration.
+
 ## Unreleased — V45 health history memory candidate
 
 - Encode health history directly into a buffered atomic file candidate, without a complete JSON object tree, full JSON string or full UTF-8 byte-array copy during ordinary saves.
