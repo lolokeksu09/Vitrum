@@ -1660,3 +1660,5 @@ S	Лимит не задан	No limit configured
 S	Настроить лимит	Configure limit
 S	Управление историей	History management
 S	Удаляется только локальная история трафика.	Only local traffic history is deleted.
+S	Не удалось проверить обновления	Could not check for updates
+S	Не удалось открыть страницу загрузки	Could not open the download page
