@@ -8,6 +8,7 @@ on:
       - 'tools/main-app-emulator-run.sh'
       - 'tools/startup-performance-qa.py'
       - 'tools/main-app-reliability-qa.py'
+      - 'tools/backup-reliability-emulator.sh'
       - 'tools/qa-history.py'
       - '.github/workflows/main-app-startup-emulator.yml'
       - 'build.gradle.kts'
@@ -21,7 +22,7 @@ permissions:
 jobs:
   main-ui-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 50 # Existing performance samples plus normal-app saved-task acceptance.
+    timeout-minutes: 55 # Existing lifecycle/measurement plus isolated Clone backup instrumentation.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,7 +34,7 @@ jobs:
           cache: gradle
       - name: Validate Performance QA before emulator startup
         run: |
-          bash -n tools/main-app-startup-smoke.sh
+          bash -n tools/main-app-startup-smoke.sh && bash -n tools/main-app-emulator-run.sh && bash -n tools/backup-reliability-emulator.sh
           python3 tools/startup-performance-qa.py self-test
           python3 tools/qa-history.py --self-test
           python3 tools/main-app-reliability-qa.py --self-test
@@ -82,6 +83,13 @@ jobs:
         with:
           name: vitrum-performance-qa
           path: emulator-report/performance/
+          if-no-files-found: error
+      - name: Upload backup reliability evidence
+        if: always() && hashFiles('emulator-report/backup-reliability/identity.txt') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-backup-reliability-qa
+          path: emulator-report/backup-reliability/
           if-no-files-found: error
       - name: Upload reliability evidence
         if: always() && hashFiles('emulator-report/reliability/report.json') != ''

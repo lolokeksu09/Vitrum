@@ -9,5 +9,6 @@ test -n "$MANAGER" || { echo "::error::Android sdkmanager missing in $SDK"; exit
 "$MANAGER" "platforms;android-37.0" "build-tools;37.0.0"
 # Include the same verified GeoIP/GeoSite/whitelist assets as the production build.
 tools/FETCH_BINARIES.sh --linux
-./gradlew :app:assembleDebug :app:assembleRelease -PvitrumReleaseBackend=c --no-daemon --console=plain
+./gradlew :app:assembleDebug :app:assembleRelease :app:assembleClone :app:assembleCloneAndroidTest -PvitrumReleaseBackend=c --no-daemon --console=plain
 bash tools/main-app-startup-smoke.sh
+bash tools/backup-reliability-emulator.sh
