@@ -7,6 +7,7 @@ on:
       - 'tools/main-app-startup-smoke.sh'
       - 'tools/main-app-emulator-run.sh'
       - 'tools/startup-performance-qa.py'
+      - 'tools/main-app-reliability-qa.py'
       - 'tools/qa-history.py'
       - '.github/workflows/main-app-startup-emulator.yml'
       - 'build.gradle.kts'
@@ -20,7 +21,7 @@ permissions:
 jobs:
   main-ui-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # Ten bounded launch/PSS samples in the existing job.
+    timeout-minutes: 50 # Existing performance samples plus normal-app saved-task acceptance.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,6 +36,7 @@ jobs:
           bash -n tools/main-app-startup-smoke.sh
           python3 tools/startup-performance-qa.py self-test
           python3 tools/qa-history.py --self-test
+          python3 tools/main-app-reliability-qa.py --self-test
       - name: Enable KVM on runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -80,6 +82,13 @@ jobs:
         with:
           name: vitrum-performance-qa
           path: emulator-report/performance/
+          if-no-files-found: error
+      - name: Upload reliability evidence
+        if: always() && hashFiles('emulator-report/reliability/report.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-main-reliability-qa
+          path: emulator-report/reliability/
           if-no-files-found: error
       - name: Upload sanitized emulator crash reports and screenshots
         if: always()
