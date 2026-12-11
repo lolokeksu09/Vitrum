@@ -884,6 +884,8 @@ for perf_sample in 1 2 3; do
   adb shell pidof app.rayclient >/dev/null
   python3 tools/showcase-performance-qa.py end --folder emulator-showcase/performance --sample "$perf_sample"
 done
+python3 tools/showcase-performance-qa.py background --folder emulator-showcase/performance
+assert_label perf-background-return Connect
 adb logcat -d -b crash -v threadtime > emulator-showcase/navigation-crash.txt
 ! grep -Eq 'Process: app\.rayclient|FATAL EXCEPTION.*app\.rayclient' emulator-showcase/navigation-crash.txt
 

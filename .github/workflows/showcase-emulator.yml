@@ -26,7 +26,7 @@ jobs:
   capture:
     if: github.repository == 'lolokeksu09/Vitrum'
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # Capture-profile polling margin; no additional emulator job.
+    timeout-minutes: 47 # One-minute background probe and existing capture margin.
     steps:
       - uses: actions/checkout@v7
         with:

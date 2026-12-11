@@ -174,10 +174,11 @@ def begin(folder, index, apk):
     env, identity, process = context(), shared.run_identity(), exact_pid()
     with apk.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    pss_before = read_pss(process)
     shared.adb("shell", "dumpsys", "gfxinfo", PACKAGE, "reset")
     shared.ensure_alive(process)
     state = {"sample": index, "identity": identity, "environment": env, "apk_sha256": digest,
-             "pid": process, "start": snapshot(process)}
+             "pid": process, "pss_before_kib": pss_before, "start": snapshot(process)}
     with (folder / f"{index}-start.json").open("x", encoding="utf-8") as stream:
         json.dump(state, stream)
 
@@ -190,10 +191,172 @@ def end(folder, index):
     raw = shared.adb("shell", "dumpsys", "gfxinfo", PACKAGE, "framestats")
     (folder / f"{index}-framestats.txt").write_text(raw + "\n", encoding="utf-8")
     shared.ensure_alive(process)
-    result = dict(state, end=finish, cpu=cpu_delta(state["start"], finish), rendering=frame_metrics(raw))
+    result = dict(state, end=finish, cpu=cpu_delta(state["start"], finish), rendering=frame_metrics(raw),
+                  pss_after_kib=read_pss(process))
     with (folder / f"{index}-sample.json").open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2)
     print(f"UI performance sample {index}: {result['rendering']['valid_frames']} frames; CPU {result['cpu']['status']}")
+
+
+RESOURCE_PROTOCOL = "resource-retention-background-v1"
+BACKGROUND_INTERVAL = 15
+BACKGROUND_POINTS = 5
+PSS_FLOOR = 10 * 1024
+PSS_FRACTION = .20
+
+
+def read_pss(process):
+    shared.ensure_alive(process)
+    value = shared.parse_pss(shared.adb("shell", "dumpsys", "meminfo", "-s", process))
+    shared.ensure_alive(process)
+    return value
+
+
+def foreground_package(text):
+    # Android 13 reports topResumedActivity; mResumedActivity is a fallback.
+    for field in ("topResumedActivity", "mResumedActivity"):
+        matches = re.findall(r"\b" + field + r"\s*[:=]\s*ActivityRecord\{[^\n]*?\bu\d+\s+([A-Za-z0-9_.]+)/", text)
+        if matches:
+            if len(set(matches)) != 1:
+                raise ValueError("Ambiguous resumed activity")
+            return matches[0]
+    return None
+
+
+def wait_foreground(expected, process):
+    for attempt in range(11):
+        shared.ensure_alive(process)
+        package = foreground_package(shared.adb("shell", "dumpsys", "activity", "activities"))
+        if package == expected:
+            return
+        if attempt != 10:
+            time.sleep(.5)
+    raise ValueError("Expected foreground package not confirmed: " + expected)
+
+
+def background(folder):
+    samples = [json.loads((folder / f"{i}-sample.json").read_text()) for i in range(1, SAMPLES + 1)]
+    process = exact_pid()
+    identity = shared.run_identity()
+    if any(s["pid"] != process or s["identity"] != identity for s in samples):
+        raise ValueError("Background workload process or source identity mismatch")
+    wait_foreground(PACKAGE, process)
+    home = shared.adb("shell", "cmd", "package", "resolve-activity", "--brief",
+                      "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+    component = home.splitlines()[-1].strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+", component):
+        raise ValueError("Could not resolve emulator HOME activity")
+    launcher = component.split("/")[0]
+    if launcher == PACKAGE:
+        raise ValueError("Vitrum must not be the HOME activity")
+    foreground_pss = read_pss(process)
+    shared.adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    wait_foreground(launcher, process)
+    # Settle once after leaving the foreground, then sample four fixed intervals.
+    time.sleep(3)
+    wait_foreground(launcher, process)
+    started = time.monotonic()
+    points = []
+    for index in range(BACKGROUND_POINTS):
+        time.sleep(max(0, started + index * BACKGROUND_INTERVAL - time.monotonic()))
+        wait_foreground(launcher, process)
+        counters = snapshot(process)
+        value = read_pss(process)
+        wait_foreground(launcher, process)
+        points.append({"point": index, "elapsed_seconds": time.monotonic() - started,
+                       "pss_kib": value, "counters": counters})
+    cpu = cpu_delta(points[0]["counters"], points[-1]["counters"])
+    # Resume the same synthetic Activity/process, never force-stop/relaunch the demo.
+    shared.adb("shell", "am", "start", "-W", "-n", shared.ACTIVITY, timeout=120)
+    wait_foreground(PACKAGE, process)
+    restored_pss = read_pss(process)
+    evidence = {"protocol": RESOURCE_PROTOCOL, "identity": identity, "pid": process,
+                "launcher": launcher, "interval_seconds": BACKGROUND_INTERVAL,
+                "foreground_pss_kib": foreground_pss, "restored_pss_kib": restored_pss,
+                "points": points, "cpu": cpu}
+    with (folder / "background.json").open("x", encoding="utf-8") as stream:
+        json.dump(evidence, stream, indent=2)
+    print("PASS: same process observed in background and resumed")
+
+
+def pss_value(value):
+    if type(value) is not int or value <= 0 or value > 4 * 1024 * 1024:
+        raise ValueError("Invalid resource PSS sample")
+    return value
+
+
+def retention(values):
+    values = [pss_value(v) for v in values]
+    if len(values) < 3:
+        raise ValueError("Insufficient PSS series")
+    delta = values[-1] - values[0]
+    # Require sustained nondecreasing observed points, not just a one-off spike.
+    growth = (delta >= max(PSS_FLOOR, values[0] * PSS_FRACTION)
+              and all(b >= a for a, b in zip(values, values[1:])))
+    return {"series_kib": values, "delta_kib": delta, "peak_kib": max(values),
+            "delta_percent": 100 * delta / values[0],
+            "status": "GROWTH_CANDIDATE" if growth else "NO_SUSTAINED_GROWTH_SIGNAL"}
+
+
+def resource_summary(samples, idle):
+    if [s["sample"] for s in samples] != list(range(1, SAMPLES + 1)):
+        raise ValueError("Incomplete foreground resource series")
+    if idle["protocol"] != RESOURCE_PROTOCOL or idle["interval_seconds"] != BACKGROUND_INTERVAL:
+        raise ValueError("Unexpected background protocol")
+    if any(s["identity"] != idle["identity"] or s["pid"] != idle["pid"] for s in samples):
+        raise ValueError("Resource evidence identity mismatch")
+    points = idle["points"]
+    if [p["point"] for p in points] != list(range(BACKGROUND_POINTS)):
+        raise ValueError("Incomplete background series")
+    elapsed = [p["elapsed_seconds"] for p in points]
+    if any(not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in elapsed):
+        raise ValueError("Invalid background sample timing")
+    if any(b <= a for a, b in zip(elapsed, elapsed[1:])) or elapsed[-1] - elapsed[0] < 55:
+        raise ValueError("Background interval too short")
+    before = [pss_value(s["pss_before_kib"]) for s in samples]
+    after = [pss_value(s["pss_after_kib"]) for s in samples]
+    # Compare completed cycles: first cycle may populate caches.
+    foreground = retention(after)
+    background_result = retention([p["pss_kib"] for p in points])
+    cpu = idle["cpu"]
+    cpu_share = cpu["cpu_share_percent"] if cpu["status"] == "MEASURED" else None
+    if cpu_share is not None and (not math.isfinite(cpu_share) or not 0 <= cpu_share <= 100):
+        raise ValueError("Invalid background CPU share")
+    return {"protocol": RESOURCE_PROTOCOL, "foreground_before_kib": before,
+            "foreground_retention": foreground, "background_retention": background_result,
+            "background_cpu_status": cpu["status"], "background_cpu_share_percent": cpu_share,
+            "background_ticks_per_second": cpu["ticks_per_second"],
+            "foreground_pss_kib": pss_value(idle["foreground_pss_kib"]),
+            "restored_pss_kib": pss_value(idle["restored_pss_kib"])}
+
+
+def resource_compare(current, previous):
+    if previous is None or "resources" not in previous:
+        return {"status": "NO_RESOURCE_BASELINE", "metrics": {}}
+    if current["environment"] != previous["environment"] or not all(
+            current["environment"].get(k) for k in ("host_cpu", "runner_os", "runner_image", "android_fingerprint")):
+        return {"status": "INCOMPARABLE_ENVIRONMENT", "metrics": {}}
+    old, new = previous["resources"], current["resources"]
+    if old["protocol"] != new["protocol"]:
+        return {"status": "INCOMPARABLE_PROTOCOL", "metrics": {}}
+    metrics = {}
+    for key in ("foreground_retention", "background_retention"):
+        before, after = old[key]["delta_kib"], new[key]["delta_kib"]
+        delta = after - before
+        threshold = max(PSS_FLOOR, abs(before) * PSS_FRACTION)
+        metrics[key] = {"baseline_growth_kib": before, "current_growth_kib": after,
+                        "delta_kib": delta, "status": "REGRESSION_CANDIDATE" if delta >= threshold
+                        else "IMPROVEMENT_CANDIDATE" if -delta >= threshold else "WITHIN_ADVISORY_THRESHOLD"}
+    before, after = old["background_cpu_share_percent"], new["background_cpu_share_percent"]
+    if before is None or after is None:
+        metrics["background_cpu_share_percent"] = {"status": "INSUFFICIENT_EVIDENCE"}
+    else:
+        delta = after - before
+        threshold = max(1, before * .20)
+        metrics["background_cpu_share_percent"] = {"before": before, "after": after, "delta": delta,
+            "status": "REGRESSION_CANDIDATE" if delta >= threshold else
+                      "IMPROVEMENT_CANDIDATE" if -delta >= threshold else "WITHIN_ADVISORY_THRESHOLD"}
+    return {"status": "COMPARED", "metrics": metrics}
 
 
 def summarize(samples):
@@ -289,9 +452,13 @@ def report(folder, repo, base):
         raise ValueError("UI performance samples differ in revision, process or environment")
     current = {"identity": identity, "environment": env, "apk_sha256": digest,
                "samples": samples, "summary": summarize(samples)}
+    idle = json.loads((folder / "background.json").read_text())
+    current["resources"] = resource_summary(samples, idle)
+    current["background_evidence"] = idle
     old, origin = baseline(repo, base, identity["run_id"])
     current["baseline"] = origin
     current["comparison"] = compare(current, old)
+    current["resource_comparison"] = resource_compare(current, old)
     current["limitations"] = [
         "Debug x86_64 synthetic UI; animations disabled. Not physical release or VPN runtime.",
         "gfxinfo reports bounded recent frame history; excluded/flagged and insufficient frames are explicit.",
@@ -299,7 +466,9 @@ def report(folder, repo, base):
         "Deadline misses are a rendering proxy, not platform-certified jank or microfreeze detection.",
         "CPU share is main-process tick delta / aggregate guest CPU ticks, including idle across all guest cores.",
         "UI hierarchy checks and deliberate waits are part of the measured workload. CPU counters may be unavailable.",
-        "Median deltas are advisory; no battery or energy claim."
+        "Median deltas are advisory; no battery or energy claim.",
+        "Three navigation cycles and a one-minute disconnected background window are short resource probes, not a long-running leak or active VPN test.",
+        "PSS is affected by caches, shared-page accounting and garbage collection. Growth signals require investigation."
     ]
     (folder / "report.json").write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
     lines = ["## Vitrum UI Performance QA", "", f"Comparison: **{current['comparison']['status']}**", "",
@@ -311,6 +480,17 @@ def report(folder, repo, base):
     for key, metric in current["comparison"]["metrics"].items():
         delta = f" ({metric['delta']:+.3f})" if "delta" in metric else ""
         lines.append(f"\n- {key}: {metric['status']}{delta}")
+    resources = current["resources"]
+    lines.extend(["", "### Resource retention and background", "",
+                  f"Resource comparison: **{current['resource_comparison']['status']}**", "",
+                  "| Probe | PSS series (KiB) | Change (KiB) | Signal |", "|---|---|---:|---|"])
+    for key in ("foreground_retention", "background_retention"):
+        row = resources[key]
+        lines.append(f"| {key} | {' / '.join(map(str, row['series_kib']))} | {row['delta_kib']:+d} | {row['status']} |")
+    share = resources["background_cpu_share_percent"]
+    lines.append(f"\nBackground CPU share: {'unavailable' if share is None else f'{share:.3f}%'} ({resources['background_cpu_status']}).")
+    for key, metric in current["resource_comparison"]["metrics"].items():
+        lines.append(f"\n- {key}: {metric['status']}")
     lines.extend(["", *["- " + item for item in current["limitations"]]])
     (folder / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -352,7 +532,30 @@ def self_test():
     assert compare(dict(fixture, environment={}), fixture)["status"] == "INCOMPARABLE_ENVIRONMENT"
     insufficient = [dict(s, rendering=dict(metrics, status="INSUFFICIENT_FRAMES")) for s in samples]
     assert summarize(insufficient)["frame_p95_ms"]["median"] is None
-    print("PASS: UI frame/CPU measurement and comparison self-test")
+    assert foreground_package("topResumedActivity=ActivityRecord{123 u0 app.rayclient/.MainActivity t4}") == PACKAGE
+    assert foreground_package("mResumedActivity: ActivityRecord{123 u0 com.android.launcher3/.Launcher t1}") == "com.android.launcher3"
+    assert foreground_package("topResumedActivity=null") is None
+    rejects(foreground_package, "topResumedActivity=ActivityRecord{123 u0 a.b/.A t4}\ntopResumedActivity=ActivityRecord{456 u0 c.d/.B t5}")
+    assert retention([40000, 46000, 52000])["status"] == "GROWTH_CANDIDATE"
+    assert retention([40000, 70000, 41000])["status"] == "NO_SUSTAINED_GROWTH_SIGNAL"
+    assert retention([40000, 41000, 42000])["status"] == "NO_SUSTAINED_GROWTH_SIGNAL"
+    rejects(retention, [40000, 0, 50000])
+    identity = {"run_id": 1}
+    probe = [dict(s, identity=identity, pid="42", pss_before_kib=40000,
+                  pss_after_kib=40000 + (s["sample"] - 1) * 6000) for s in samples]
+    idle = {"protocol": RESOURCE_PROTOCOL, "identity": identity, "pid": "42",
+            "interval_seconds": 15, "foreground_pss_kib": 52000, "restored_pss_kib": 45000,
+            "points": [{"point": i, "elapsed_seconds": i * 15, "pss_kib": 45000} for i in range(5)],
+            "cpu": cpu_delta(start, end)}
+    summary = resource_summary(probe, idle)
+    assert summary["foreground_retention"]["status"] == "GROWTH_CANDIDATE"
+    assert summary["background_retention"]["status"] == "NO_SUSTAINED_GROWTH_SIGNAL"
+    rejects(resource_summary, probe, dict(idle, points=idle["points"][:-1]))
+    rejects(resource_summary, probe, dict(idle, pid="43"))
+    resource_fixture = dict(fixture, resources=summary)
+    assert resource_compare(resource_fixture, fixture)["status"] == "NO_RESOURCE_BASELINE"
+    assert resource_compare(resource_fixture, resource_fixture)["metrics"]["foreground_retention"]["status"] == "WITHIN_ADVISORY_THRESHOLD"
+    print("PASS: UI frame/CPU/resource measurement and comparison self-test")
 
 
 def main():
@@ -365,6 +568,8 @@ def main():
         sample.add_argument("--sample", type=int, required=True)
         if mode == "begin":
             sample.add_argument("--apk", type=Path, required=True)
+    idle = sub.add_parser("background")
+    idle.add_argument("--folder", type=Path, required=True)
     summary = sub.add_parser("report")
     summary.add_argument("--folder", type=Path, required=True)
     summary.add_argument("--repo", required=True)
@@ -376,6 +581,8 @@ def main():
         begin(args.folder, args.sample, args.apk)
     elif args.mode == "end":
         end(args.folder, args.sample)
+    elif args.mode == "background":
+        background(args.folder)
     else:
         report(args.folder, args.repo, args.base_sha)
 
