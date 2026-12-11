@@ -3,6 +3,9 @@ package app.rayclient
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import java.time.LocalDate
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -70,7 +73,7 @@ internal interface HomeRepository {
 internal object LegacyHomeRepository : HomeRepository {
     private var healthCacheKey: Triple<String?, Int, Long>? = null
     private var cachedUptime: Double? = null
-    private var trafficCacheKey: Pair<Long, String>? = null
+    private var trafficCacheKey: Pair<Long, LocalDate>? = null
     private var cachedToday = 0L
     @Synchronized private fun uptime(link: String?, version: Int): Double? {
         val key = Triple(link, version, System.currentTimeMillis() / 60_000L)
@@ -81,9 +84,10 @@ internal object LegacyHomeRepository : HomeRepository {
         return cachedUptime
     }
     @Synchronized private fun today(tick: Long): Long {
-        val key = tick to TrafficLog.today()
+        val date = LocalDate.now()
+        val key = tick to date
         if (key != trafficCacheKey) {
-            cachedToday = TrafficLog.lastDays(1).let { it.first + it.second }
+            cachedToday = TrafficLog.lastDays(1, date).let { it.first + it.second }
             trafficCacheKey = key
         }
         return cachedToday
@@ -91,17 +95,25 @@ internal object LegacyHomeRepository : HomeRepository {
     private fun connection() = HomeConnection(RayVpnService.connected, RayVpnService.busy,
         RayVpnService.blocked, RayVpnService.switching, AppState.quickBusy, RayVpnService.since,
         AppState.selectedId, ConnectionEvidence.token, Pinger.probePath)
-    override val snapshots = ConnectionEvidence.observe { snapshotFlow { current() } }
-    override fun current(): HomeSource {
+    // Cache belongs to an active collector, not to the application singleton.
+    override val snapshots: Flow<HomeSource> = flow {
+        val catalog = HomeCatalogCache()
+        emitAll(ConnectionEvidence.observe { snapshotFlow { current(catalog) } })
+    }
+    override fun current(): HomeSource = current(null)
+    private fun current(cache: HomeCatalogCache?): HomeSource {
         val link = connection()
-        val selected = AppState.servers.firstOrNull { it.id == link.selectedId }
+        // SnapshotStateList.toList exposes the immutable snapshot without copying it.
+        val servers = AppState.servers.toList()
+        val catalog = cache?.get(servers, link.selectedId) ?: HomeCatalogMetadata.from(servers, link.selectedId)
+        val selected = catalog.selected
         val health = uptime(selected?.link, HealthUi.version)
         val today = today(TrafficLog.tick)
-        return HomeSource(link, RayVpnService.state, RayVpnService.hint, selected, AppState.servers.isNotEmpty(),
+        return HomeSource(link, RayVpnService.state, RayVpnService.hint, selected, catalog.hasServers,
             health, AppState.killSwitchEffective(), AppState.gameMode,
             AppState.gameLive?.avg, AppState.myIp, Speed.down.toList(), Speed.up.toList(), Speed.total, today,
             ConnectionEvidence.snapshot, RayVpnService.failoverAdvisory.takeIf { AppState.autoSwitch && !Demo.active },
-            selected != null && AppState.servers.any { it.id != selected.id && it.link != selected.link },
+            catalog.hasAlternative,
             !AppState.frozen && !Demo.active)
     }
     override fun beginQuick(): QuickSelection? = synchronized(AppState) {
