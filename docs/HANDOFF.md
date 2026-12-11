@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V46 Storage Engine candidate: process-local successful-write acknowledgement for private health history, invalidated on every history mutation and prune; unchanged acknowledged snapshots avoid full serialization/fsync/replacement. Missing or metadata-changed file forces write. Six focused JVM methods authored. Exact CI and device I/O measurement pending; parent V45 #322 CI running. No format, scheduling, VPN or signing changes.
+
 V45 Memory Engine candidate: streaming health history serialization into a buffered, fsynced atomic candidate; shared encoder for backups, unchanged history schema and retention. Seven focused JVM cases authored, including 100,000-sample streaming sink and 10,000-sample actual-file round trip. Exact CI and physical heap/PSS measurement pending. Stacked on V44 #321 at `0c1665e56cb27047ce35db13a12ee203e7b6e14c`; parent CI was running. No VPN, storage migration, version or signing changes.
 
 V44 background work candidate: cooperative retirement for periodic subscription/monitor executions and process-local single-flight admission for identical automatic whitelist and ASN refreshes. Existing schedule, network targets, manual paths and VPN ownership unchanged. Six JVM regression methods authored; exact CI and device background/energy acceptance pending. Stacked on V43 #320 at `585ea871f105eaacdc5fbeaab295440ed3909a80`, three workflows PASS. V42 post-merge check PASS.
