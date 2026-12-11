@@ -50,4 +50,29 @@ class BackupReadTest {
         assertNull(Backup.readLimited(stream, 16))
         assertEquals(17, consumed)
     }
+
+    @Test fun truncatedReadWithIoFailureCannotReturnPartialBackup() {
+        var calls = 0
+        val stream = object : InputStream() {
+            override fun read(): Int = throw java.io.IOException("synthetic failure")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (++calls != 1) throw java.io.IOException("synthetic failure after partial data")
+                b[off] = 'A'.code.toByte()
+                return 1
+            }
+        }
+        try {
+            Backup.readLimited(stream, 16)
+            fail("A failed read must not return partial data")
+        } catch (_: java.io.IOException) {
+            assertEquals(2, calls)
+        }
+    }
+
+    @Test fun multibyteTextLimitIsMeasuredInBytes() {
+        val value = "Привет"
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        assertEquals(value, Backup.readLimited(ByteArrayInputStream(bytes), bytes.size))
+        assertNull(Backup.readLimited(ByteArrayInputStream(bytes), bytes.size - 1))
+    }
 }
