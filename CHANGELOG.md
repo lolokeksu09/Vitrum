@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V49 QR import stability candidate
+
+- Retain image import ownership in RootViewModel rather than detached Activity threads; cancel obsolete publication when another image, camera or external link supersedes it.
+- Serialize blocking image decoding in one IO lane; release the bitmap on every exit and verify decoded dimensions before allocating pixels.
+- Keep the existing confirmation dialog; suppress image results after restore or while app lock is active. No network, storage or signing changes.
+
 ## Unreleased — V48 startup candidate
 
 - Lazily initialize home dashboard streams on first access, with one authoritative seed instead of two eager repository reads.
