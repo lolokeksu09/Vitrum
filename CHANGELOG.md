@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V47 home rendering candidate
+
+- Separate home traffic download/upload histories, current readings and individual totals into independently observed scopes.
+- Build sparkline paths, gradient and stroke in a draw cache, invalidated by the corresponding history, color or drawing dimensions, instead of each draw pass.
+- Preserve graph coordinates, colors, labels, accessibility sizing, adaptive layout and traffic accounting. Runtime frame/recomposition measurements pending.
+
 ## Unreleased — V46 health storage candidate
 
 - Avoid rewriting an unchanged health-history snapshot after a confirmed atomic save in the same process.
