@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V48 startup candidate
+
+- Lazily initialize home dashboard streams on first access, with one authoritative seed instead of two eager repository reads.
+- Reuse already ordered history deques during startup restore and compile the history-key regex once; retain stable sorting for unordered legacy rows.
+- Keep startup security, asset installation, maintenance, VPN permissions and storage schema unchanged.
+
 ## Unreleased — V47 home rendering candidate
 
 - Separate home traffic download/upload histories, current readings and individual totals into independently observed scopes.

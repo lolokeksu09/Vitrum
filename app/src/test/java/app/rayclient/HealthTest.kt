@@ -5,6 +5,21 @@ import org.junit.Test
 
 class HealthTest {
     private val H = 3600_000L
+    @Test fun startupRestorePreservesOrderedRowsAndStablySortsUnorderedLegacyRows() {
+        val now = 2_000_000_000_000L
+        try {
+            Health.clear()
+            val key = "0123456789abcdef"
+            val sorted = """{"$key":[[${now - 2},1,80],[${now - 1},0,-1,4],[${now - 1},1,120,3],[$now,1,50]]}"""
+            val unsorted = """{"$key":[[$now,1,50],[${now - 1},0,-1,4],[${now - 2},1,80],[${now - 1},1,120,3]]}"""
+            Health.fromJson(sorted, now)
+            assertEquals(sorted, Health.toJson())
+            Health.fromJson(unsorted, now)
+            assertEquals(sorted, Health.toJson())
+            assertEquals(4, Health.count())
+        } finally { Health.clear() }
+    }
+
     @Test fun unchangedHistorySkipsRepeatedAtomicReplacements() {
         val directory = java.nio.file.Files.createTempDirectory("health-clean").toFile()
         val now = 2_000_000_000_000L
