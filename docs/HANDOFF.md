@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V48 Startup Engine candidate: lazy dashboard stream initialization with a single current seed, and ordered history restore fast path. Three JVM regression methods authored; exact CI and cold-start timing pending. Stacked on V47 #324 (`aa8c22f88cd1dab75fa3d5c81407e6baba3dca78`), V43–V47 all three workflows PASS. No merge or release performed.
+
 V47 Rendering Engine candidate: independently observed home traffic scopes and draw-phase cached sparklines with unchanged geometry and design. Five JVM geometry cases authored. Exact CI, screenshot comparison and device frame/recomposition measurement pending. Stacked on V46 #323 (`230b154056741429692b7d3f9974ec619565c12c`), two workflows PASS, screenshot running at review. V44 and V45 3/3 workflow PASS. No network, storage schema, version or signing changes.
 
 V46 Storage Engine candidate: process-local successful-write acknowledgement for private health history, invalidated on every history mutation and prune; unchanged acknowledged snapshots avoid full serialization/fsync/replacement. Missing or metadata-changed file forces write. Six focused JVM methods authored. Exact CI and device I/O measurement pending; parent V45 #322 CI running. No format, scheduling, VPN or signing changes.

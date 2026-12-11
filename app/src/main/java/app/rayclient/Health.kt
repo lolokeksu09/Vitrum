@@ -31,6 +31,7 @@ object Health {
     internal const val TOTAL_LIMIT = 100_000
     internal const val SERVER_LIMIT = 2_000
     private const val FILE_LIMIT = 8 * 1024 * 1024
+    private val historyKey = Regex("[0-9a-f]{16}")
     private val map = LinkedHashMap<String, ArrayDeque<Sample>>()
     private var total = 0
     private val diskSnapshot = HealthDiskSnapshot()
@@ -197,19 +198,23 @@ object Health {
         var newest = Long.MIN_VALUE
         o.keys().forEach { raw ->
             val key = if ("://" in raw) k(raw) else raw
-            if (!key.matches(Regex("[0-9a-f]{16}"))) return@forEach
+            if (!historyKey.matches(key)) return@forEach
             val a = o.getJSONArray(raw)
             val q = ArrayDeque<Sample>()
+            var ordered = true
             for (i in maxOf(0, a.length() - MAX) until a.length()) {
                 val row = a.getJSONArray(i)
                 val t = row.getLong(0)
                 val ok = row.getInt(1) == 1
                 val ms = if (ok) row.getInt(2) else -1
                 if (t <= 0 || (ok && ms < 0)) continue
+                if (q.lastOrNull()?.let { it.t > t } == true) ordered = false
                 q.addLast(Sample(t, ok, ms, HealthMethod.fromCode(row.optInt(3, 0))))
                 newest = maxOf(newest, t)
             }
-            if (q.isNotEmpty()) loaded[key] = ArrayDeque(q.sortedBy { it.t })
+            // Normal saves already preserve chronological order. Legacy/out-of-order
+            // rows still take the same stable sorting path.
+            if (q.isNotEmpty()) loaded[key] = if (ordered) q else ArrayDeque(q.sortedBy { it.t })
         }
         diskSnapshot.invalidate()
         map.clear()

@@ -96,7 +96,31 @@ internal data class HomeUiState(val source: HomeSource, val now: Long, val ipBus
             (now - connection.since) / 1000 else null
 }
 
+/** Root may observe pending VPN permission without opening the home dashboard.
+ * Initialize one coherent screen seed only when the dashboard is actually requested. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+internal class HomeStateStreams(
+    private val scope: CoroutineScope,
+    private val current: () -> HomeSource,
+    private val snapshots: () -> kotlinx.coroutines.flow.Flow<HomeSource>,
+    private val ipBusy: kotlinx.coroutines.flow.StateFlow<Boolean>,
+    private val now: () -> Long
+) {
+    val state by lazy {
+        val initial = current()
+        val source = snapshots().stateIn(scope, SharingStarted.WhileSubscribed(0), initial)
+        val clock = source.map { it.connection.connected && !it.connection.switching }
+            .distinctUntilChanged().flatMapLatest { active ->
+                flow {
+                    emit(now())
+                    while (active) { delay(1000); emit(now()) }
+                }
+            }
+        combine(source, clock, ipBusy) { snapshot, _, busy -> HomeUiState(snapshot, now(), busy) }
+            .stateIn(scope, SharingStarted.WhileSubscribed(0), HomeUiState(initial, now(), ipBusy.value))
+    }
+}
+
 internal class HomeViewModel(
     private val repository: HomeRepository,
     testScope: CoroutineScope? = null,
@@ -104,17 +128,8 @@ internal class HomeViewModel(
 ) : ViewModel() {
     private val scope = testScope ?: viewModelScope
     private val ipBusy = MutableStateFlow(false)
-    private val source = repository.snapshots.stateIn(scope, SharingStarted.WhileSubscribed(0), repository.current())
-    private val clock = source.map { it.connection.connected && !it.connection.switching }
-        .distinctUntilChanged().flatMapLatest { active ->
-            flow {
-                emit(now())
-                while (active) { delay(1000); emit(now()) }
-            }
-        }
-    // The timer triggers updates; sample current time for newly published evidence as well.
-    val state = combine(source, clock, ipBusy) { snapshot, _, busy -> HomeUiState(snapshot, now(), busy) }
-        .stateIn(scope, SharingStarted.WhileSubscribed(0), HomeUiState(repository.current(), now(), false))
+    private val streams = HomeStateStreams(scope, repository::current, { repository.snapshots }, ipBusy, now)
+    val state get() = streams.state
     private val pending = MutableStateFlow<QuickStart?>(null)
     val pendingConnect = pending.asStateFlow()
     private val permissionGate = VpnPermissionGate()
