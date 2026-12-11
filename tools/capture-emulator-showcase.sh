@@ -54,25 +54,37 @@ set_capture_density() {
   capture_density="$1"
   adb shell wm density "$1"
 }
-capture_frame() {
-  local name="$1" attempt applied font density width height
+await_capture_profile() {
+  local name="$1" attempt applied font density width height pid
   for attempt in 0 1 2 3 4 5; do
-    applied="$(adb logcat -d -v raw -s VitrumCapture:I | tr -d '\r' | grep -E '^profile font=[0-9.]+ density=[0-9]+ width=[0-9]+ height=[0-9]+$' | tail -n 1 || true)"
+    pid="$(adb shell pidof app.rayclient | tr -d '\r' | awk '{print $1}')"
+    applied=""
+    if [[ "$pid" =~ ^[0-9]+$ ]]; then
+      applied="$(adb logcat -d --pid="$pid" -v raw -s VitrumCapture:I | tr -d '\r' | grep -E '^profile font=[0-9.]+ density=[0-9]+ width=[0-9]+ height=[0-9]+$' | tail -n 1 || true)"
+    fi
     if [[ -n "$applied" ]]; then
       read -r _ font density width height <<< "$applied"
       font="${font#font=}"; density="${density#density=}"
       width="${width#width=}"; height="${height#height=}"
       if awk -v actual="$font" -v expected="$capture_font" 'BEGIN {exit !(actual-expected < 0.001 && expected-actual < 0.001)}' &&
         [[ -z "$capture_density" || "$density" == "$capture_density" ]]; then
-        adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$font" "$density" "$width" "$height" "$capture_scrolls" >> emulator-showcase/captures/capture-context.tsv
+        confirmed_profile="$font"$'\t'"$density"$'\t'"$width"$'\t'"$height"
         return 0
       fi
     fi
     if [[ "$attempt" != 5 ]]; then sleep 1; fi
   done
-  echo "::error::Applied Compose profile not confirmed for $name (expected font=$capture_font density=${capture_density:-default}; observed $applied)"
+  echo "Applied Compose profile not confirmed for $name (expected font=$capture_font density=${capture_density:-default}; observed $applied)" >&2
   return 1
+}
+capture_frame() {
+  local name="$1"
+  if ! await_capture_profile "$name"; then
+    echo "::error::Refusing to capture unverified profile: $name"
+    return 1
+  fi
+  adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
+  printf '%s\t%s\t%s\n' "$name" "$confirmed_profile" "$capture_scrolls" >> emulator-showcase/captures/capture-context.tsv
 }
 set_capture_font 1.0
 
@@ -81,8 +93,11 @@ capture() {
   shift 4
   echo "Capturing real emulator view: $name"
   capture_scrolls=0
-  adb logcat -c
-  adb shell am start -W -S -n app.rayclient/.MainActivity \
+  local attempt
+  # Only an initial, not-yet-navigated synthetic scene can be relaunched.
+  for attempt in 1 2; do
+    adb logcat -c
+    adb shell am start -W -S -n app.rayclient/.MainActivity \
     --ez vitrum_demo true --ez vitrum_offline false \
     --es vitrum_screen "$screen" --es vitrum_theme "$theme" --es vitrum_lang "$lang" "$@" \
     > "emulator-showcase/$name-launch.txt" 2>&1
@@ -96,7 +111,20 @@ capture() {
   if grep -Eq 'Process: app\.rayclient|FATAL EXCEPTION.*app\.rayclient' "emulator-showcase/$name-crash.txt"; then
     echo "::error::Vitrum crash when capturing $name"; exit 1
   fi
-  capture_frame "$name"
+    if await_capture_profile "$name"; then
+      capture_frame "$name"
+      return 0
+    fi
+    if [[ "$attempt" == 1 ]]; then
+      printf 'PROFILE_RETRY: %s expected font=%s density=%s\n' "$name" "$capture_font" "${capture_density:-default}" | tee -a emulator-showcase/verification.txt
+      # Reassert the desired config, then start a fresh process. A failed
+      # launch/crash is never retried, and navigation captures never relaunch.
+      adb shell settings put system font_scale "$capture_font"
+      if [[ -n "$capture_density" ]]; then adb shell wm density "$capture_density"; fi
+    fi
+  done
+  echo "::error::Applied profile still unconfirmed after one initial-scene retry: $name"
+  return 1
 }
 
 dump_ui() {
@@ -371,8 +399,7 @@ assert_game_label shield-overview-return "Total items"
 set_capture_font 2.0
 capture traffic-200 settings:traffic light ru --es vitrum_traffic sample
 assert_game_label traffic-200 "Аналитика трафика"
-set_capture_font 1.0
-set_capture_font 2.0
+# Keep 200% across consecutive large-font scenarios; avoid a competing reset.
 capture settings-diagnostics-200 settings:diagnostics dark en
 assert_label settings-diagnostics-200 "Connection check"
 assert_game_label settings-diagnostics-200-speed "Speed test"
