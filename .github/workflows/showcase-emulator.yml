@@ -76,6 +76,7 @@ jobs:
           name: vitrum-android13-real-emulator-showcase
           path: |
             emulator-showcase/captures/*-android13-demo.png
+            emulator-showcase/captures/capture-context.tsv
             emulator-showcase/verification.txt
             emulator-showcase/*-crash.txt
             emulator-showcase/*-launch.txt
