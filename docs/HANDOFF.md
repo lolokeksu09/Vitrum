@@ -6,6 +6,8 @@ Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Test
 
 ## Current candidate
 
+V45 Memory Engine candidate: streaming health history serialization into a buffered, fsynced atomic candidate; shared encoder for backups, unchanged history schema and retention. Seven focused JVM cases authored, including 100,000-sample streaming sink and 10,000-sample actual-file round trip. Exact CI and physical heap/PSS measurement pending. Stacked on V44 #321 at `0c1665e56cb27047ce35db13a12ee203e7b6e14c`; parent CI was running. No VPN, storage migration, version or signing changes.
+
 V44 background work candidate: cooperative retirement for periodic subscription/monitor executions and process-local single-flight admission for identical automatic whitelist and ASN refreshes. Existing schedule, network targets, manual paths and VPN ownership unchanged. Six JVM regression methods authored; exact CI and device background/energy acceptance pending. Stacked on V43 #320 at `585ea871f105eaacdc5fbeaab295440ed3909a80`, three workflows PASS. V42 post-merge check PASS.
 
 V43 resource projection candidate: active Home collector reuses immutable catalog metadata; synchronous action snapshots remain fresh. TrafficLog reuses one date plan and one exact overview, invalidating on add, clear, import and date changes. Six focused JVM regression methods authored; CI and CPU/PSS/energy measurements pending. V41/V42 integrated at `306408aa12c439ca68643bdb359de30a3995fb6b`; post-merge CI must be checked separately. No version, VPN, native or signing changes.

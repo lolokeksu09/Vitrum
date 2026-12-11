@@ -5,6 +5,67 @@ import org.junit.Test
 
 class HealthTest {
     private val H = 3600_000L
+    @Test fun streamingSnapshotMatchesLegacySchemaAndRestoresHistory() {
+        val now = 2_000_000_000_000L
+        val directory = java.nio.file.Files.createTempDirectory("health-stream").toFile()
+        try {
+            Health.clear()
+            val link = "synthetic://private"
+            val key = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(link.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+            Health.add(link, true, 80, now - 2)
+            Health.add(link, false, 0, now - 1, HealthMethod.GAME)
+            Health.add(link, true, 120, now, HealthMethod.MONITOR)
+            val target = java.io.File(directory, "health.json")
+            Health.writeSnapshot(target)
+            val expected = """{"$key":[[${now - 2},1,80],[${now - 1},0,-1,4],[$now,1,120,3]]}"""
+            assertEquals(expected, target.readText())
+            assertEquals(expected, Health.toJson())
+            assertFalse(target.readText().contains(link))
+            val rank = Health.rank(link, null, now)
+            Health.clear()
+            Health.fromJson(target.readText(), now)
+            assertEquals(3, Health.count())
+            assertEquals(rank, Health.rank(link, null, now), 1e-12)
+            assertEquals(listOf(HealthMethod.UNKNOWN, HealthMethod.MONITOR, HealthMethod.GAME),
+                Health.catalogStats(link, now)!!.methods.map { it.method })
+        } finally { Health.clear(); directory.deleteRecursively() }
+    }
+
+    @Test fun largeStreamingSnapshotRemainsReadableWithExactSampleCount() {
+        val now = 2_000_000_000_000L
+        val directory = java.nio.file.Files.createTempDirectory("health-large").toFile()
+        try {
+            Health.clear()
+            repeat(100) { server ->
+                repeat(100) { i -> Health.add("synthetic-$server", i % 3 != 0, i, now - 100 + i,
+                    HealthMethod.entries[i % HealthMethod.entries.size]) }
+            }
+            val target = java.io.File(directory, "health.json")
+            Health.writeSnapshot(target)
+            assertEquals(10_000, Health.count())
+            val before = Health.rank("synthetic-99", 50, now)
+            val json = target.readText()
+            assertEquals(100, org.json.JSONObject(json).length())
+            assertEquals(Health.toJson(), json)
+            Health.clear()
+            Health.fromJson(json, now)
+            assertEquals(10_000, Health.count())
+            assertEquals(before, Health.rank("synthetic-99", 50, now), 1e-12)
+        } finally { Health.clear(); directory.deleteRecursively() }
+    }
+
+    @Test fun emptyHistoryWritesEmptyObjectAndCanReplacePreviousSnapshot() {
+        val directory = java.nio.file.Files.createTempDirectory("health-empty").toFile()
+        try {
+            Health.clear()
+            val target = java.io.File(directory, "health.json").apply { writeText("old") }
+            Health.writeSnapshot(target)
+            assertEquals("{}", target.readText())
+            assertEquals("{}", Health.toJson())
+        } finally { Health.clear(); directory.deleteRecursively() }
+    }
+
     @Test fun comparisonWindowsUseRetainedSameMethodHistoryAndExcludeFuture() {
         Health.clear()
         val now = 2_000_000_000_000L

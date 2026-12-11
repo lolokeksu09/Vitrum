@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -175,12 +174,12 @@ object Health {
         map.clear(); catalogCache.clear(); total = 0; lastPrune = Long.MIN_VALUE; onChange?.invoke()
     }
 
-    @Synchronized fun toJson(): String {
-        val o = JSONObject()
-        map.forEach { (k, q) -> o.put(k, JSONArray().also { a -> q.forEach { s -> a.put(JSONArray().put(s.t).put(if (s.ok) 1 else 0).put(s.ms).also { row ->
-            if (s.method != HealthMethod.UNKNOWN) row.put(s.method.code)
-        }) } }) }
-        return o.toString()
+    /** Backups still need a string, but share the same streaming encoder as disk saves. */
+    @Synchronized fun toJson(): String = buildString { HealthJsonWriter.write(map, this) }
+
+    /** Serialize the existing coherent history directly into a buffered atomic candidate. */
+    @Synchronized internal fun writeSnapshot(target: File) {
+        SafeFileReplace.writeUtf8(target) { writer -> HealthJsonWriter.write(map, writer) }
     }
 
     @Synchronized fun fromJson(s: String, now: Long? = null) {
@@ -224,7 +223,7 @@ object Health {
         if (AppState.frozen) return
         runCatching {
             prune(System.currentTimeMillis(), true)
-            SafeFileReplace.write(File(ctx.filesDir, "health.json"), toJson().toByteArray(Charsets.UTF_8))
+            writeSnapshot(File(ctx.filesDir, "health.json"))
         }
     }
 }
