@@ -24,7 +24,7 @@ class BackupReliabilityDeviceTest {
     private val marker get() = File(ctx.cacheDir, "backup-reliability-phase")
     private val copy get() = File(ctx.cacheDir, "backup-reliability.vitrumbak")
     private val fixture = Server("qa-backup-server", "QA fixture",
-        "vless://00000000-0000-4000-8000-000000000001@example.com:443")
+        "vless://00000000-0000-4000-8000-000000000001@example.com:443", subId = null)
 
     private fun requireIsolatedClone() {
         assumeTrue("Requires explicit backupReliability=true",

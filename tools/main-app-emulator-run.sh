@@ -9,6 +9,14 @@ test -n "$MANAGER" || { echo "::error::Android sdkmanager missing in $SDK"; exit
 "$MANAGER" "platforms;android-37.0" "build-tools;37.0.0"
 # Include the same verified GeoIP/GeoSite/whitelist assets as the production build.
 tools/FETCH_BINARIES.sh --linux
-./gradlew :app:assembleDebug :app:assembleRelease :app:assembleClone :app:assembleCloneAndroidTest -PvitrumReleaseBackend=c --no-daemon --console=plain
+# Avoid compiling three large variants simultaneously against one Kotlin heap.
+# Separate invocations release compiler state; cap workers and use a bounded in-process heap.
+build_variant() {
+  ./gradlew "$@" -PvitrumReleaseBackend=c -Pkotlin.compiler.execution.strategy=in-process \
+    '-Dorg.gradle.jvmargs=-Xmx2560m -Dfile.encoding=UTF-8' --max-workers=1 --no-parallel --no-daemon --console=plain
+}
+build_variant :app:assembleDebug
+build_variant :app:assembleRelease
 bash tools/main-app-startup-smoke.sh
+build_variant :app:assembleClone :app:assembleCloneAndroidTest
 bash tools/backup-reliability-emulator.sh
