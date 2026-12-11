@@ -1,6 +1,7 @@
 package app.rayclient
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,6 +18,7 @@ internal class StartupMaintenance {
 
 /** Retains non-sensitive navigation and startup submission state across Activity recreation. */
 internal class RootViewModel(initial: RootNavigationState = RootNavigationState()) : ViewModel() {
+    val qrImageImport = QrImageImport(viewModelScope)
     private val maintenance = StartupMaintenance()
     private val rootEntry = StartupMaintenance()
     fun runStartupMaintenance(action: () -> Unit) = maintenance.run(action)

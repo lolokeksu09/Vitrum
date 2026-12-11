@@ -45,14 +45,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import android.graphics.BitmapFactory
 import android.net.Uri
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
@@ -239,18 +232,11 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         }?.trim()
-        if (!text.isNullOrEmpty() && (Links.isSupported(text) || text.startsWith("http://") || text.startsWith("https://"))) AppState.pendingInput = text
+        if (!text.isNullOrEmpty() && (Links.isSupported(text) || text.startsWith("http://") || text.startsWith("https://"))) {
+            rootViewModel.qrImageImport.invalidate()
+            AppState.pendingInput = text
+        }
     }
-
-    private fun decodeQr(uri: Uri): String? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1; while (bounds.outWidth / sample > 2000 || bounds.outHeight / sample > 2000) sample *= 2
-        val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
-        val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-        val reader = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)) }
-        reader.decodeWithState(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(bmp.width, bmp.height, px)))).text
-    }.getOrNull()
 
     private fun describePending(text: String): String {
         val t = text.trim()
@@ -311,12 +297,32 @@ class MainActivity : ComponentActivity() {
             if (AppState.selectedId == null) AppState.message = I18n.tr("Выберите сервер на главном экране")
             else requestVpnStart()
         }
-        val scan = rememberLauncherForActivityResult(ScanContract()) { r -> r.contents?.let { AppState.pendingInput = it } }
-        val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            uri?.let { u -> Thread { val t = decodeQr(u); if (t != null) AppState.pendingInput = t else AppState.message = I18n.tr("QR-код на картинке не найден") }.start() }
+        val scan = rememberLauncherForActivityResult(ScanContract()) { r ->
+            r.contents?.let {
+                rootViewModel.qrImageImport.invalidate()
+                if (!locked && !AppState.frozen) AppState.pendingInput = it
+            }
         }
-        scanCamera = { scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Наведите камеру на QR-код").setBeepEnabled(false).setOrientationLocked(false)) }
-        scanImage = { pickImg.launch("image/*") }
+        val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null && !locked && !AppState.frozen) {
+                val resolver = applicationContext.contentResolver
+                rootViewModel.qrImageImport.submit({ QrImageDecoder.decode(resolver, uri) }) { text ->
+                    // This retained callback captures no Activity. Do not publish behind the lock or after restore.
+                    if (!AppState.frozen && (!AppState.appLock || AppLock.unlocked)) {
+                        if (text != null) AppState.pendingInput = text
+                        else AppState.message = I18n.tr("QR-код на картинке не найден")
+                    }
+                }
+            }
+        }
+        scanCamera = {
+            rootViewModel.qrImageImport.invalidate()
+            scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Наведите камеру на QR-код").setBeepEnabled(false).setOrientationLocked(false))
+        }
+        scanImage = {
+            rootViewModel.qrImageImport.invalidate()
+            pickImg.launch("image/*")
+        }
         LaunchedEffect(Unit) {
             // Notification access is requested by the explicit action on onboarding page 3.
             // Auto-prompting here obscures the first-run screen on Android 13+.
