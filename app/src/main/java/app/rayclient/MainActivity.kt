@@ -191,6 +191,8 @@ class MainActivity : ComponentActivity() {
         }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
+            // Evidence only for the debuggable, synthetic Demo mode.
+            if (Demo.active) ShowcaseCaptureProfile()
             val dark = when (AppState.theme) { 1 -> true; 2 -> false; else -> isSystemInDarkTheme() }
             // «Скрывать экран от скриншотов»: снимки и запись экрана запрещены, в недавних приложениях пустое окно
             val secure = AppState.secureScreen || AppState.appLock

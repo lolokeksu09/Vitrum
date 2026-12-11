@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare lossless synthetic showcase pixels. Differences are review candidates, not verdicts."""
 import argparse
+import csv
 import hashlib
 import html
 import json
@@ -71,14 +72,14 @@ def unpack_images(archive, target):
     with zipfile.ZipFile(archive) as source:
         for entry in source.infolist():
             name = Path(entry.filename).name
-            if entry.is_dir() or not NAME.fullmatch(name):
+            if entry.is_dir() or not (NAME.fullmatch(name) or name == "capture-context.tsv"):
                 continue
             path = target / name
             total += entry.file_size
             if path.exists() or entry.file_size > MAX_ENTRY or total > MAX_TOTAL:
                 raise ValueError("Duplicate or oversized baseline image")
             path.write_bytes(source.read(entry))
-    if not any(target.iterdir()):
+    if not any(target.glob('*' + SUFFIX)):
         raise ValueError("Baseline artifact contains no screenshots")
 
 
@@ -100,9 +101,57 @@ def read_image(path):
         return image.convert("RGB")
 
 
+def profiles(folder):
+    path = folder / "capture-context.tsv"
+    if not path.is_file():
+        return {}
+    if path.stat().st_size > 1024 * 1024:
+        raise ValueError("Oversized capture profile metadata")
+    result = {}
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="\t")
+        if reader.fieldnames != ["name", "font", "density_dpi", "width_dp", "height_dp", "scrolls"]:
+            raise ValueError("Unexpected capture profile metadata")
+        for row in reader:
+            name = row["name"] + SUFFIX
+            if not NAME.fullmatch(name):
+                raise ValueError("Invalid capture profile name")
+            profile = {k: int(row[k]) for k in ("density_dpi", "width_dp", "height_dp", "scrolls")}
+            profile["font"] = float(row["font"])
+            if not (0 < profile["font"] <= 10 and all(profile[k] > 0 for k in ("density_dpi", "width_dp", "height_dp")) and profile["scrolls"] >= 0):
+                raise ValueError("Invalid capture profile values")
+            result[name] = profile
+    return result
+
+
+def profile_status(old, new):
+    if old is None or new is None:
+        return "unknown"
+    if any(old[k] != new[k] for k in ("font", "density_dpi", "width_dp", "height_dp")):
+        return "profile_changed"
+    if old["scrolls"] != new["scrolls"]:
+        return "scroll_count_changed"
+    return "same_profile"
+
+
+def classify(row):
+    # Observed 100px top band of the portrait emulator, not a proven system-bar mask.
+    if row["status"] != "changed":
+        return row["status"]
+    if row["profile_status"] in ("profile_changed", "scroll_count_changed"):
+        return "context_changed"
+    if row["after_size"] == [1080, 2280] and row["bbox"][3] <= 100:
+        return "top_band_candidate"
+    return "content_review"
+
+
 def compare(current, previous, out, baseline):
     out.mkdir(parents=True, exist_ok=False)
     before, after = images(previous) if previous else {}, images(current)
+    old_profiles = profiles(previous) if previous else {}
+    new_profiles = profiles(current)
+    if (current / 'capture-context.tsv').exists() and set(new_profiles) != set(after):
+        raise ValueError('Current capture/profile inventory mismatch')
     rows = []
     for name in sorted(before.keys() | after.keys()):
         old = read_image(before[name]) if name in before else None
@@ -110,6 +159,9 @@ def compare(current, previous, out, baseline):
         row = {"name": name, "status": "unchanged", "changed_pixels": None,
                "changed_percent": None, "strong_percent": None, "bbox": None,
                "before_size": list(old.size) if old else None, "after_size": list(new.size) if new else None}
+        row["before_profile"] = old_profiles.get(name)
+        row["after_profile"] = new_profiles.get(name)
+        row["profile_status"] = profile_status(row["before_profile"], row["after_profile"])
         mask = None
         if old is None:
             row["status"] = "new"
@@ -140,10 +192,16 @@ def compare(current, previous, out, baseline):
                 red = Image.new("RGB", new.size, (255, 40, 40))
                 overlay = Image.composite(Image.blend(new, red, 0.65), new, mask)
                 overlay.save(folder / "diff.png")
+        row["triage"] = classify(row)
         rows.append(row)
     report = {"baseline": baseline, "comparison": "COMPARED" if previous else "NO_BASELINE",
               "counts": {s: sum(r["status"] == s for r in rows)
                          for s in ("unchanged", "changed", "new", "missing", "resized")},
+              "triage_counts": {s: sum(r["triage"] == s for r in rows) for s in
+                                ("unchanged", "new", "missing", "resized", "context_changed",
+                                 "content_review", "top_band_candidate")},
+              "profile_counts": {s: sum(r["profile_status"] == s for r in rows) for s in
+                                 ("unknown", "profile_changed", "scroll_count_changed", "same_profile")},
               "screens": rows}
     render_report(report, out)
     return report
@@ -156,25 +214,31 @@ def render_report(report, out):
               if baseline else "No integrated baseline available")
     overview = ", ".join(f"{key}: {value}" for key, value in counts.items())
     note = "All pixels included, including system bars, clocks and dynamic fixture data. Differences require visual review; neither changed nor unchanged proves UI correctness."
+    ranks = {"missing": 5, "new": 5, "resized": 5, "context_changed": 4,
+             "content_review": 3, "top_band_candidate": 1}
     priority = sorted((r for r in report["screens"] if r["status"] != "unchanged"),
-                      key=lambda r: (r["status"] != "changed", r["strong_percent"] or 0), reverse=True)
+                      key=lambda r: (ranks[r["triage"]], r["strong_percent"] or 0), reverse=True)
+    context = "Triage: " + ", ".join(f"{k}: {v}" for k, v in report["triage_counts"].items())
+    context += "; profiles: " + ", ".join(f"{k}: {v}" for k, v in report["profile_counts"].items())
+    context += ". Top-band candidates are not excluded or certified as system-only."
     lines = ["## Vitrum visual comparison", "", f"**{report['comparison']}** — {origin}", "",
-             overview, "", note, "", "Full before/after/diff report: Actions artifact vitrum-visual-review.", "",
-             "| Screen | Status | Changed pixels (%) | Strong changes (%) |", "|---|---|---:|---:|"]
+             overview, "", context, "", note, "", "Full before/after/diff report: Actions artifact vitrum-visual-review.", "",
+             "| Screen | Triage | Profile | Changed pixels (%) | Strong changes (%) |", "|---|---|---|---:|---:|"]
     def fmt(value):
         return "—" if value is None else f"{value:.4f}"
     for row in priority[:20]:
-        lines.append(f"| {row['name']} | {row['status']} | {fmt(row['changed_percent'])} | {fmt(row['strong_percent'])} |")
+        lines.append(f"| {row['name']} | {row['triage']} | {row['profile_status']} | {fmt(row['changed_percent'])} | {fmt(row['strong_percent'])} |")
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     page = ["<!doctype html><meta charset=utf-8><title>Vitrum visual review</title>",
             "<style>body{font:16px system-ui;margin:24px;background:#171717;color:#eee}a{color:#abd5ff}section{border-top:1px solid #555;padding:16px 0}.images{display:flex;flex-wrap:wrap;gap:12px}figure{margin:0;flex:1;min-width:200px;max-width:480px}img{width:100%;height:auto}figcaption{padding:8px}small{color:#bbb}</style>",
             "<h1>Vitrum visual review</h1>", f"<p>{html.escape(report['comparison'] + ' — ' + origin)}</p>",
-            f"<p>{html.escape(overview)}</p><p>{html.escape(note)}</p>",
+            f"<p>{html.escape(overview)}</p><p>{html.escape(context)}</p><p>{html.escape(note)}</p>",
             "<p>Open any image for native resolution. Red overlay = every changed pixel; strong change means at least one RGB channel differs by 16 or more. No ignored pixel regions.</p>"]
     for row in priority:
         name = row["name"]
         folder = name.removesuffix(".png")
-        page.append(f"<section><h2>{html.escape(name)} — {row['status']}</h2>"
+        page.append(f"<section><h2>{html.escape(name)} — {row['triage']}</h2>"
+                    f"<p>Profile: {row['profile_status']} · {html.escape(str(row['before_profile']))} → {html.escape(str(row['after_profile']))}</p>"
                     f"<p>Changed: {fmt(row['changed_percent'])}% · Strong: {fmt(row['strong_percent'])}%"
                     f" · Bounding box: {html.escape(str(row['bbox']))}"
                     f" · Dimensions: {row['before_size']} → {row['after_size']}</p><div class=images>")
@@ -235,6 +299,24 @@ def self_test():
             pass
         else:
             raise AssertionError("Duplicate names must be rejected")
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        assert profiles(folder) == {}
+        (folder / "capture-context.tsv").write_text(
+            "name\tfont\tdensity_dpi\twidth_dp\theight_dp\tscrolls\n"
+            "home\t1.0\t440\t393\t829\t0\n"
+            "home\t2.0\t440\t393\t829\t1\n", encoding="utf-8")
+        actual = profiles(folder)["home" + SUFFIX]
+        assert actual["font"] == 2.0 and actual["scrolls"] == 1
+        assert profile_status(None, actual) == "unknown"
+        assert profile_status(dict(actual, font=1.0), actual) == "profile_changed"
+        assert profile_status(dict(actual, scrolls=0), actual) == "scroll_count_changed"
+        assert profile_status(actual, actual) == "same_profile"
+        row = {"status": "changed", "profile_status": "unknown", "after_size": [1080, 2280], "bbox": [0, 0, 100, 100]}
+        assert classify(row) == "top_band_candidate"
+        assert classify(dict(row, bbox=[0, 0, 100, 101])) == "content_review"
+        assert classify(dict(row, profile_status="profile_changed")) == "context_changed"
+        assert classify(dict(row, after_size=[2280, 1080])) == "content_review"
     print("PASS: visual comparison self-test")
 
 

@@ -41,10 +41,46 @@ adb shell settings put global animator_duration_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global window_animation_scale 0 || true
 
+# Verify the applied Compose configuration, not just SettingsProvider.
+capture_font=1.0
+capture_density=""
+capture_scrolls=0
+printf 'name\tfont\tdensity_dpi\twidth_dp\theight_dp\tscrolls\n' > emulator-showcase/captures/capture-context.tsv
+set_capture_font() {
+  capture_font="$1"
+  adb shell settings put system font_scale "$1"
+}
+set_capture_density() {
+  capture_density="$1"
+  adb shell wm density "$1"
+}
+capture_frame() {
+  local name="$1" attempt applied font density width height
+  for attempt in 0 1 2 3 4 5; do
+    applied="$(adb logcat -d -v raw -s VitrumCapture:I | tr -d '\r' | grep -E '^profile font=[0-9.]+ density=[0-9]+ width=[0-9]+ height=[0-9]+$' | tail -n 1 || true)"
+    if [[ -n "$applied" ]]; then
+      read -r _ font density width height <<< "$applied"
+      font="${font#font=}"; density="${density#density=}"
+      width="${width#width=}"; height="${height#height=}"
+      if awk -v actual="$font" -v expected="$capture_font" 'BEGIN {exit !(actual-expected < 0.001 && expected-actual < 0.001)}' &&
+        [[ -z "$capture_density" || "$density" == "$capture_density" ]]; then
+        adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$font" "$density" "$width" "$height" "$capture_scrolls" >> emulator-showcase/captures/capture-context.tsv
+        return 0
+      fi
+    fi
+    if [[ "$attempt" != 5 ]]; then sleep 1; fi
+  done
+  echo "::error::Applied Compose profile not confirmed for $name (expected font=$capture_font density=${capture_density:-default}; observed $applied)"
+  return 1
+}
+set_capture_font 1.0
+
 capture() {
   local name="$1" screen="$2" theme="$3" lang="$4"
   shift 4
   echo "Capturing real emulator view: $name"
+  capture_scrolls=0
   adb logcat -c
   adb shell am start -W -S -n app.rayclient/.MainActivity \
     --ez vitrum_demo true --ez vitrum_offline false \
@@ -60,7 +96,7 @@ capture() {
   if grep -Eq 'Process: app\.rayclient|FATAL EXCEPTION.*app\.rayclient' "emulator-showcase/$name-crash.txt"; then
     echo "::error::Vitrum crash when capturing $name"; exit 1
   fi
-  adb exec-out screencap -p > "emulator-showcase/captures/$name-android13-demo.png"
+  capture_frame "$name"
 }
 
 dump_ui() {
@@ -125,7 +161,8 @@ assert_game_label() {
       return 1
     fi
     point="$(python3 tools/showcase-ui-assert.py "emulator-showcase/$name.xml" swipe-up "")"
-    adb shell input swipe ${point} 350
+    adb shell input swipe ${point} 650
+    capture_scrolls=$((capture_scrolls + 1))
     sleep 1
   done
 }
@@ -138,11 +175,11 @@ tap_label game-compare-entry "Compare"
 assert_game_label game-compare-selected "In comparison"
 assert_game_label game-compare-panel "Compare HTTP measurements" assert-contains
 assert_game_label game-compare-scale "Shared scale" assert-contains
-adb exec-out screencap -p > emulator-showcase/captures/game-comparison-android13-demo.png
+capture_frame "game-comparison"
 capture game-settings-before game dark en
 tap_label game-settings-entry "Measurement settings"
 assert_game_label game-settings-expanded "Save"
-adb exec-out screencap -p > emulator-showcase/captures/game-settings-expanded-android13-demo.png
+capture_frame "game-settings-expanded"
 capture game-partial game-partial dark en
 assert_game_label game-partial "Partial series"
 capture game-busy game-busy light en
@@ -151,10 +188,10 @@ capture game-empty game light en --es vitrum_state empty
 assert_label game-empty "Add a server to run a test."
 capture game-live game-live dark en --es vitrum_state connected
 assert_game_label game-live "HTTP through Xray"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture game-200 game-results light ru
 assert_game_label game-200 "Результаты теста"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture diagnostics settings:diagnostics light en
 # Verify large-font screenshots without permanently changing the runner setting.
 # Additional home layout profiles keep the physical PNG size unchanged.
@@ -163,31 +200,31 @@ original_density="$(adb shell wm density | tr -d '\r' | sed -n 's/^Override dens
 pixel_width="$(adb shell wm size | tr -d '\r' | tail -n 1 | sed -E 's/.*: ([0-9]+)x[0-9]+/\1/')"
 [[ "$pixel_width" =~ ^[0-9]+$ ]]
 restore_home_profile() {
-  if [[ -n "$original_density" ]]; then adb shell wm density "$original_density"; else adb shell wm density reset; fi
-  adb shell settings put system font_scale 1.0
+  if [[ -n "$original_density" ]]; then set_capture_density "$original_density"; else adb shell wm density reset; capture_density=""; fi
+  set_capture_font 1.0
 }
 trap restore_home_profile EXIT
 for width in 320 360 411 600; do
-  adb shell wm density "$((pixel_width * 160 / width))"
-  adb shell settings put system font_scale 1.0
+  set_capture_density "$((pixel_width * 160 / width))"
+  set_capture_font 1.0
   printf 'Home target width=%s dp; %s; font scale=%s\n' "$width" "$(adb shell wm density | tr -d '\r' | tr '\n' ' ')" "$(adb shell settings get system font_scale | tr -d '\r')" >> emulator-showcase/verification.txt
   capture "home-width-$width" home dark en --es vitrum_state long-server
 done
-adb shell wm density "$((pixel_width * 160 / 320))"
-adb shell settings put system font_scale 1.3
+set_capture_density "$((pixel_width * 160 / 320))"
+set_capture_font 1.3
 capture home-320-130 home light ru --es vitrum_state connected
 restore_home_profile
 trap - EXIT
-adb shell settings put system font_scale 1.5
+set_capture_font 1.5
 capture routing-large routing light ru
 capture settings-large settings light ru
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture home-200 home light ru --es vitrum_state connected
 capture servers-200 servers dark en
 capture shield-200 shield light ru
 capture routing-200 routing dark en
 capture settings-200 settings dark en
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 
 # Exercise real bottom-tab navigation with synthetic disconnected data.
 # The XML hierarchy is not a real user's data and never triggers a network test.
@@ -202,13 +239,13 @@ sleep 2
 assert_label home-server-return "Connect"
 tap_label home-game-entry "Game mode"
 assert_label home-game-destination "Smart Gaming 2.0"
-adb exec-out screencap -p > emulator-showcase/captures/home-game-entry-android13-demo.png
+capture_frame "home-game-entry"
 adb shell input keyevent 4
 sleep 2
 assert_label home-game-return "Connect"
 tap_label home-shield-entry "Privacy Shield"
 assert_label home-shield-destination "Overview"
-adb exec-out screencap -p > emulator-showcase/captures/home-shield-entry-android13-demo.png
+capture_frame "home-shield-entry"
 adb shell input keyevent 4
 sleep 2
 assert_label home-shield-return "Connect"
@@ -220,21 +257,21 @@ adb shell input tap ${point}
 sleep 2
 dump_ui atlas-expanded
 python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml assert-contains "Schematic map based on flags in names." | tee -a emulator-showcase/navigation.txt
-adb exec-out screencap -p > emulator-showcase/captures/atlas-expanded-android13-demo.png
+capture_frame "atlas-expanded"
 adb shell pidof app.rayclient >/dev/null
 # Expand a multi-country cluster using its accessible label, then select from the country list.
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml tap-contains "Germany,")"
 adb shell input tap ${point}
 sleep 2
 assert_label atlas-cluster "Show all countries"
-adb exec-out screencap -p > emulator-showcase/captures/atlas-cluster-android13-demo.png
+capture_frame "atlas-cluster"
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-cluster.xml tap-contains "🇩🇪 Germany")"
 adb shell input tap ${point}
 sleep 2
 assert_label atlas-filtered "Filtered servers: 1 of 9"
 assert_label atlas-filtered "Germany · Frankfurt"
 python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml absent "Netherlands · Amsterdam" | tee -a emulator-showcase/navigation.txt
-adb exec-out screencap -p > emulator-showcase/captures/atlas-filtered-android13-demo.png
+capture_frame "atlas-filtered"
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml tap-contains "Server map")"
 adb shell input tap ${point}
 sleep 2
@@ -275,15 +312,15 @@ assert_label catalog-quality-light "No response"
 assert_label catalog-quality-light "Measuring…"
 capture catalog-quality-unknown servers light en --es vitrum_state catalog-quality --es vitrum_query Finland
 assert_label catalog-quality-unknown "No data"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture atlas-large-before servers light ru
 dump_ui atlas-large-before
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-large-before.xml tap-contains "Карта серверов")"
 adb shell input tap ${point}
 sleep 2
 assert_label atlas-large "Карта серверов"
-adb exec-out screencap -p > emulator-showcase/captures/atlas-large-android13-demo.png
-adb shell settings put system font_scale 1.0
+capture_frame "atlas-large"
+set_capture_font 1.0
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
 assert_label settings-service "Updates"
@@ -291,7 +328,7 @@ python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absen
 assert_game_label settings-service-custom "Custom update source"
 tap_label settings-service-custom-entry "Custom update source"
 assert_game_label settings-service-custom-expanded "update.json address (optional)"
-adb exec-out screencap -p > emulator-showcase/captures/settings-custom-android13-demo.png
+capture_frame "settings-custom"
 assert_game_label settings-service-format "Update file format"
 tap_label settings-service-format "Update file format"
 assert_game_label settings-service-format-open "version" assert-contains
@@ -301,12 +338,12 @@ python3 tools/showcase-ui-assert.py emulator-showcase/settings-service-memory.xm
 tap_label settings-service-memory "Memory limit"
 assert_game_label settings-service-memory-open "128 MiB"
 assert_game_label settings-service-memory-256 "256 MiB"
-adb exec-out screencap -p > emulator-showcase/captures/settings-service-memory-android13-demo.png
-adb shell settings put system font_scale 2.0
+capture_frame "settings-service-memory"
+set_capture_font 2.0
 capture settings-service-200 settings:service dark ru
 assert_game_label settings-service-200-updates "Обновления"
 assert_game_label settings-service-200-memory "Ограничение памяти"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 python3 tools/showcase-ui-assert.py emulator-showcase/settings-service.xml absent "Root features" | tee -a emulator-showcase/navigation.txt
 capture settings-traffic settings:traffic light en --es vitrum_traffic sample
 assert_label settings-traffic "Traffic statistics"
@@ -314,7 +351,7 @@ assert_label settings-traffic "Traffic analytics"
 assert_game_label traffic-today-entry "Today"
 tap_label traffic-today-entry "Today"
 assert_game_label traffic-today-selected "Days with records: 1/1"
-adb exec-out screencap -p > emulator-showcase/captures/traffic-today-android13-demo.png
+capture_frame "traffic-today"
 capture traffic-empty settings:traffic dark en --es vitrum_traffic empty
 assert_game_label traffic-empty "No data for this period."
 assert_game_label traffic-reset-entry "Reset statistics"
@@ -328,18 +365,18 @@ tap_label shield-checks-entry "Checks"
 assert_game_label shield-checks "Check connection and ports"
 tap_label shield-history-entry "History"
 assert_label shield-history "Diagnostic history"
-adb exec-out screencap -p > emulator-showcase/captures/shield-history-android13-demo.png
+capture_frame "shield-history"
 tap_label shield-overview-return "Overview"
 assert_game_label shield-overview-return "Total items"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture traffic-200 settings:traffic light ru --es vitrum_traffic sample
 assert_game_label traffic-200 "Аналитика трафика"
-adb shell settings put system font_scale 1.0
-adb shell settings put system font_scale 2.0
+set_capture_font 1.0
+set_capture_font 2.0
 capture settings-diagnostics-200 settings:diagnostics dark en
 assert_label settings-diagnostics-200 "Connection check"
 assert_game_label settings-diagnostics-200-speed "Speed test"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 # Appearance: effective palette, existing selectors and large font; no preference mutations.
 capture appearance-dark settings:look dark en
 assert_label appearance-dark "Theme preview"
@@ -349,17 +386,17 @@ assert_game_label appearance-dark-notification "Show speed in the notification"
 capture appearance-light settings:look light en
 assert_label appearance-light "Theme preview"
 assert_label appearance-light "Light"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture appearance-200 settings:look dark ru
 assert_game_label appearance-200-preview "Предпросмотр темы"
 assert_game_label appearance-200-language "Русский"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 # Traffic limit disclosure; no limit change or permission request.
 capture traffic-limit-entry settings:traffic dark en --es vitrum_traffic sample
 assert_game_label traffic-limit-entry "Configure limit"
 tap_label traffic-limit-entry "Configure limit"
 assert_game_label traffic-limit-expanded "Monthly limit, GB"
-adb exec-out screencap -p > emulator-showcase/captures/traffic-limit-expanded-android13-demo.png
+capture_frame "traffic-limit-expanded"
 # Backup presentation only: Demo deliberately rejects actual backup operations.
 capture data-compact settings:data dark en
 assert_label data-compact "Save backup"
@@ -369,7 +406,7 @@ python3 tools/showcase-ui-assert.py emulator-showcase/data-contents.xml absent "
 tap_label data-contents "Backup contents"
 assert_game_label data-included "Servers, subscriptions, rules and settings."
 assert_game_label data-excluded "Stability history, log and databases."
-adb exec-out screencap -p > emulator-showcase/captures/data-expanded-android13-demo.png
+capture_frame "data-expanded"
 capture data-reset-entry settings:data light en
 assert_game_label data-reset-notice "VPN will disconnect and the app will close. Reset cannot be undone."
 assert_game_label data-reset-action "Erase everything"
@@ -378,11 +415,11 @@ assert_label data-reset-confirm "Erase all data?"
 adb shell input keyevent 4
 sleep 2
 assert_game_label data-reset-cancel "Erase everything"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture data-200 settings:data light ru
 assert_game_label data-200-save "Сохранить копию"
 assert_game_label data-200-reset "Стереть всё"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture settings-search settings dark en --es vitrum_settings_query backup
 assert_label settings-search "Search results"
 assert_label settings-search "Data and backups"
@@ -416,12 +453,12 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 4
 assert_game_label nav-data-landscape "Save backup"
-adb exec-out screencap -p > emulator-showcase/captures/nav-data-landscape-android13-demo.png
+capture_frame "nav-data-landscape"
 restore_rotation
 trap - EXIT
 sleep 4
 assert_game_label nav-data-portrait "Save backup"
-adb exec-out screencap -p > emulator-showcase/captures/nav-data-portrait-android13-demo.png
+capture_frame "nav-data-portrait"
 python3 - <<'PYROTATION'
 import struct
 from pathlib import Path
@@ -447,7 +484,7 @@ tap_label routing-apps-entry "Apps"
 assert_label routing-apps-main "Routing mode"
 tap_label routing-apps-main "Selected only"
 assert_game_label routing-apps-select "Choose apps (" assert-contains
-adb exec-out screencap -p > emulator-showcase/captures/routing-apps-android13-demo.png
+capture_frame "routing-apps"
 # Use the existing contains lookup for a dynamic selected count.
 dump_ui routing-apps-select
 point="$(python3 tools/showcase-ui-assert.py emulator-showcase/routing-apps-select.xml tap-contains "Choose apps (")"
@@ -464,7 +501,7 @@ adb shell input keyevent 4
 sleep 2
 assert_label routing-app-search "Vitrum"
 assert_label routing-app-search "app.rayclient"
-adb exec-out screencap -p > emulator-showcase/captures/routing-app-picker-android13-demo.png
+capture_frame "routing-app-picker"
 tap_label routing-app-search "Cancel"
 capture routing-app-preview-entry routing light en
 assert_game_label routing-app-preview "Check app route"
@@ -476,7 +513,7 @@ adb shell input keyevent 4
 sleep 2
 assert_label routing-app-preview-search "Vitrum"
 assert_label routing-app-preview-search "app.rayclient"
-adb exec-out screencap -p > emulator-showcase/captures/routing-app-preview-android13-demo.png
+capture_frame "routing-app-preview"
 tap_label routing-app-preview-search "Vitrum"
 assert_label routing-app-preview-form "Change app"
 tap_label routing-app-preview-form "Change app"
@@ -490,7 +527,7 @@ python3 tools/showcase-ui-assert.py emulator-showcase/routing-rules-flow.xml abs
 tap_label routing-rules-flow "Routing flow"
 assert_game_label routing-rules-tun "Android TUN"
 assert_game_label routing-rules-xray "Xray rules"
-adb exec-out screencap -p > emulator-showcase/captures/routing-rules-expanded-android13-demo.png
+capture_frame "routing-rules-expanded"
 capture routing-rules-editor-entry routing dark en
 assert_game_label routing-rules-add "Add rule"
 tap_label routing-rules-add "Add rule"
@@ -503,28 +540,28 @@ assert_label routing-rules-preview-dialog "App route · based on settings"
 adb shell input keyevent 4
 sleep 2
 assert_game_label routing-rules-preview-return "Check app route"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture routing-rules-200 routing dark ru
 assert_game_label routing-rules-200-flow "Схема маршрутизации"
 assert_game_label routing-rules-200-add "Новое правило"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 # Disclosure-only navigation; never toggle a routing switch or request a download.
 capture routing-advanced-entry routing dark en
 tap_label routing-advanced-entry "Advanced"
 assert_label routing-advanced-main "All except RU"
-adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-android13-demo.png
+capture_frame "routing-advanced"
 assert_game_label routing-advanced-whitelist "Mobile internet whitelist"
 assert_game_label routing-advanced-filters "Filters and network"
 python3 tools/showcase-ui-assert.py emulator-showcase/routing-advanced-filters.xml absent "Block ads" | tee -a emulator-showcase/navigation.txt
 tap_label routing-advanced-filters "Filters and network"
 assert_game_label routing-filters-expanded "Block ads"
-adb exec-out screencap -p > emulator-showcase/captures/routing-filters-expanded-android13-demo.png
+capture_frame "routing-filters-expanded"
 capture routing-games-entry routing light en
 tap_label routing-games-entry "Advanced"
 assert_game_label routing-games-entry "Games direct"
 tap_label routing-games-entry "Games direct"
 assert_game_label routing-games-expanded "Valve: Steam and CS2"
-adb exec-out screencap -p > emulator-showcase/captures/routing-games-expanded-android13-demo.png
+capture_frame "routing-games-expanded"
 capture routing-geo-entry routing dark en
 tap_label routing-geo-entry "Advanced"
 assert_game_label routing-geo-entry "Russia databases"
@@ -537,13 +574,13 @@ tap_label routing-domain-entry "Domain strategy"
 assert_game_label routing-domain-expanded "IPIfNonMatch"
 assert_game_label routing-domain-options "IPOnDemand"
 assert_game_label routing-domain-options-start "AsIs"
-adb exec-out screencap -p > emulator-showcase/captures/routing-domain-expanded-android13-demo.png
-adb shell settings put system font_scale 2.0
+capture_frame "routing-domain-expanded"
+set_capture_font 2.0
 capture routing-advanced-large-entry routing dark ru
 tap_label routing-advanced-large-entry "Дополнительно"
 assert_game_label routing-advanced-large "Фильтры и сеть"
-adb exec-out screencap -p > emulator-showcase/captures/routing-advanced-large-android13-demo.png
-adb shell settings put system font_scale 1.0
+capture_frame "routing-advanced-large"
+set_capture_font 1.0
 # Automation disclosures: keep existing assignments and permission actions reachable without enabling them.
 capture settings-auto settings:auto dark en
 assert_label settings-auto "Turn the VPN off on a schedule"
@@ -554,12 +591,12 @@ tap_label automation-assignments "Server assignments"
 assert_game_label automation-assignments-disabled "Enable automatic selection to edit assignments."
 assert_game_label automation-wifi "Default Wi-Fi"
 assert_game_label automation-open-wifi "Open Wi-Fi"
-adb exec-out screencap -p > emulator-showcase/captures/automation-assignments-android13-demo.png
+capture_frame "automation-assignments"
 capture automation-wifi-rules-entry settings:auto light en
 assert_game_label automation-rules "Per-network Wi-Fi rules"
 tap_label automation-rules "Per-network Wi-Fi rules"
 assert_game_label automation-rules-empty "There are no per-network Wi-Fi rules yet."
-adb exec-out screencap -p > emulator-showcase/captures/automation-wifi-rules-android13-demo.png
+capture_frame "automation-wifi-rules"
 # Demo setting mutations bypass the scheduler, service sync and persistence.
 capture automation-schedule-entry settings:auto dark en
 tap_label automation-schedule-entry "Turn the VPN off on a schedule"
@@ -567,7 +604,7 @@ assert_game_label automation-schedule-summary "Schedule settings"
 tap_label automation-schedule-summary "Schedule settings"
 assert_game_label automation-schedule-from "Turn off at (HH:MM)"
 assert_game_label automation-schedule-to "Turn on at (HH:MM)"
-adb exec-out screencap -p > emulator-showcase/captures/automation-schedule-android13-demo.png
+capture_frame "automation-schedule"
 capture automation-scenarios-entry settings:auto dark en
 assert_game_label automation-scenarios-entry "Scenarios by network type"
 tap_label automation-scenarios-entry "Scenarios by network type"
@@ -575,12 +612,12 @@ assert_game_label automation-scenarios-group "Scenario settings"
 assert_game_label automation-scenario-mobile "Mobile network"
 tap_label automation-scenario-mobile "Mobile network"
 assert_game_label automation-scenario-profile "Routing profile"
-adb exec-out screencap -p > emulator-showcase/captures/automation-scenarios-android13-demo.png
-adb shell settings put system font_scale 2.0
+capture_frame "automation-scenarios"
+set_capture_font 2.0
 capture automation-200 settings:auto light ru
 assert_game_label automation-200 "Автовыбор сервера по сети"
 assert_game_label automation-200-assignments "Назначения серверов"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture settings-connect settings:connect dark en
 assert_label settings-connect "When the app opens"
 assert_label settings-connect "When the phone starts"
@@ -588,14 +625,14 @@ assert_game_label connection-help-entry "Phone instructions"
 python3 tools/showcase-ui-assert.py emulator-showcase/connection-help-entry.xml absent "Item names depend on the firmware version." | tee -a emulator-showcase/navigation.txt
 tap_label connection-help-entry "Phone instructions"
 assert_game_label connection-help-expanded "Item names depend on the firmware version."
-adb exec-out screencap -p > emulator-showcase/captures/connection-help-android13-demo.png
+capture_frame "connection-help"
 capture connection-schedule-entry settings:connect dark en
 assert_game_label connection-auto-entry "Auto-update"
 tap_label connection-auto-entry "Auto-update"
 assert_game_label connection-interval-entry "Update interval"
 tap_label connection-interval-entry "Update interval"
 assert_game_label connection-interval-expanded "Every, minutes (at least 15)"
-adb exec-out screencap -p > emulator-showcase/captures/connection-interval-android13-demo.png
+capture_frame "connection-interval"
 capture connection-monitor-entry settings:connect light en
 assert_game_label connection-monitor-entry "Background monitoring"
 tap_label connection-monitor-entry "Background monitoring"
@@ -603,7 +640,7 @@ assert_game_label connection-monitor-enabled "Wi-Fi only"
 assert_game_label connection-monitor-interval "Check interval"
 tap_label connection-monitor-interval "Check interval"
 assert_game_label connection-monitor-expanded "Every, minutes (at least 15)"
-adb exec-out screencap -p > emulator-showcase/captures/connection-monitor-android13-demo.png
+capture_frame "connection-monitor"
 capture connection-history-entry settings:connect dark en
 assert_game_label connection-history-entry "Clear"
 tap_label connection-history-entry "Clear"
@@ -611,11 +648,11 @@ assert_label connection-history-confirm "Clear measurement history?"
 adb shell input keyevent 4
 sleep 2
 assert_game_label connection-history-cancel "Clear"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture connection-200 settings:connect light ru
 assert_game_label connection-200 "При открытии приложения"
 assert_game_label connection-200-monitor "Фоновый мониторинг"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture settings-network settings:network dark en
 assert_label settings-network "Encrypted DNS (DoH)"
 assert_game_label network-advanced "Advanced network settings"
@@ -626,32 +663,32 @@ assert_game_label network-dns-entry "Advanced DNS settings"
 tap_label network-dns-entry "Advanced DNS settings"
 assert_game_label network-dns-expanded "Plain DNS protocol"
 assert_game_label network-dns-strategy "DNS domain strategy"
-adb exec-out screencap -p > emulator-showcase/captures/network-dns-expanded-android13-demo.png
+capture_frame "network-dns-expanded"
 capture network-fragment-entry settings:network dark en
 assert_game_label network-fragment-entry "TLS fragmentation"
 tap_label network-fragment-entry "TLS fragmentation"
 assert_game_label network-fragment-expanded "Bypassing blocks"
-adb exec-out screencap -p > emulator-showcase/captures/network-fragment-expanded-android13-demo.png
+capture_frame "network-fragment-expanded"
 capture network-fingerprint-entry settings:network light en
 assert_game_label network-fingerprint-entry "TLS fingerprint"
 tap_label network-fingerprint-entry "TLS fingerprint"
 assert_game_label network-fingerprint-expanded "chrome"
-adb exec-out screencap -p > emulator-showcase/captures/network-fingerprint-expanded-android13-demo.png
+capture_frame "network-fingerprint-expanded"
 capture network-tunnel-entry settings:network dark en
 assert_game_label network-tunnel-entry "Packet size (MTU)"
 tap_label network-tunnel-entry "Packet size (MTU)"
 assert_game_label network-tunnel-expanded "MTU"
-adb exec-out screencap -p > emulator-showcase/captures/network-tunnel-expanded-android13-demo.png
+capture_frame "network-tunnel-expanded"
 capture network-ping-entry settings:network light en
 assert_game_label network-ping-entry "Latency test"
 tap_label network-ping-entry "Latency test"
 assert_game_label network-ping-expanded "ICMP"
-adb exec-out screencap -p > emulator-showcase/captures/network-ping-expanded-android13-demo.png
-adb shell settings put system font_scale 2.0
+capture_frame "network-ping-expanded"
+set_capture_font 2.0
 capture network-200 settings:network light ru
 assert_game_label network-200 "Шифрованный DNS (DoH)"
 assert_game_label network-200-advanced "Расширенные настройки сети"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture settings-help settings:help dark en
 assert_label settings-help "Search help"
 assert_label settings-help "Connection"
@@ -663,7 +700,7 @@ tap_label help-connection-entry "Connection"
 assert_label help-connection-expanded "Subscription"
 tap_label help-subscription-entry "Subscription"
 assert_game_label help-subscription-expanded 'A link the app uses to get the list of servers from your VPN service and keep it updated. It is issued in the service'\''s bot or personal account.' assert-contains
-adb exec-out screencap -p > emulator-showcase/captures/help-expanded-android13-demo.png
+capture_frame "help-expanded"
 tap_label help-subscription-collapse "Subscription"
 tap_label help-connection-collapse "Connection"
 assert_label help-collapsed "Protection"
@@ -674,7 +711,7 @@ sleep 2
 assert_game_label help-search-results "DNS and DoH"
 tap_label help-dns-entry "DNS and DoH"
 assert_game_label help-dns-expanded 'DNS turns a site name into an address. DoH encrypts these requests, so they cannot be spied on or tampered with along the way.' assert-contains
-adb exec-out screencap -p > emulator-showcase/captures/help-search-android13-demo.png
+capture_frame "help-search"
 tap_label help-clear-entry "Clear search"
 assert_label help-search-cleared "Connection"
 tap_label help-empty-entry "Search help"
@@ -684,11 +721,11 @@ sleep 2
 assert_label help-empty "No results found"
 tap_label help-empty-reset "Reset search"
 assert_label help-reset "Connection"
-adb shell settings put system font_scale 2.0
+set_capture_font 2.0
 capture help-200 settings:help light ru
 assert_game_label help-200 "Поиск по справке"
 assert_game_label help-200-diagnostics "Диагностика"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture settings-about settings:about dark en
 assert_label settings-about "Vitrum"
 assert_label settings-about "Report a problem"
@@ -712,7 +749,7 @@ assert_label about-source-return "Licenses and credits"
 tap_label about-signature-entry "App signature"
 assert_game_label about-signature-expanded "Certificate SHA-256"
 assert_game_label about-signature-copy "Copy the fingerprint"
-adb exec-out screencap -p > emulator-showcase/captures/about-signature-android13-demo.png
+capture_frame "about-signature"
 capture about-licenses-entry settings:about dark en
 tap_label about-license-entry "Licenses and credits"
 assert_game_label about-app-license "App license"
@@ -730,12 +767,12 @@ sleep 2
 capture about-privacy-entry settings:about light en
 tap_label about-privacy-open "Privacy"
 assert_game_label about-services "Services the app uses"
-adb exec-out screencap -p > emulator-showcase/captures/about-privacy-android13-demo.png
-adb shell settings put system font_scale 2.0
+capture_frame "about-privacy"
+set_capture_font 2.0
 capture about-200 settings:about light ru
 assert_game_label about-200-source "Исходный код"
 assert_game_label about-200-licenses "Лицензии и благодарности"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 # Diagnostics disclosure navigation only: no diagnostic request, log mutation or measurement.
 capture diagnostics-compact settings:diagnostics dark en
 assert_label diagnostics-compact "Why it does not connect"
@@ -743,12 +780,12 @@ assert_game_label diagnostics-speed-settings "Speed test settings"
 python3 tools/showcase-ui-assert.py emulator-showcase/diagnostics-speed-settings.xml absent "Test file address (http)" | tee -a emulator-showcase/navigation.txt
 tap_label diagnostics-speed-settings "Speed test settings"
 assert_game_label diagnostics-speed-expanded "Test file address (http)"
-adb exec-out screencap -p > emulator-showcase/captures/diagnostics-speed-expanded-android13-demo.png
+capture_frame "diagnostics-speed-expanded"
 capture diagnostics-log-entry settings:diagnostics light en
 assert_game_label diagnostics-log-level "Log level"
 tap_label diagnostics-log-level "Log level"
 assert_game_label diagnostics-log-options "debug"
-adb exec-out screencap -p > emulator-showcase/captures/diagnostics-log-expanded-android13-demo.png
+capture_frame "diagnostics-log-expanded"
 capture diagnostics-clear-entry settings:diagnostics light en
 assert_game_label diagnostics-clear-entry "Clear the Xray log"
 tap_label diagnostics-clear-entry "Clear the Xray log"
@@ -763,19 +800,19 @@ assert_game_label protection-shield "Privacy Shield"
 assert_game_label protection-privacy "Privacy details"
 tap_label protection-privacy "Privacy details"
 assert_game_label protection-privacy-open "App lock"
-adb exec-out screencap -p > emulator-showcase/captures/protection-privacy-open-android13-demo.png
+capture_frame "protection-privacy-open"
 capture protection-stability-entry settings:protect light en
 assert_game_label protection-stability "Advanced connection settings"
 python3 tools/showcase-ui-assert.py emulator-showcase/protection-stability.xml absent "Restart Xray for Hysteria2" | tee -a emulator-showcase/navigation.txt
 tap_label protection-stability "Advanced connection settings"
 assert_game_label protection-stability-open "Restart Xray for Hysteria2"
 assert_game_label protection-stability-switch "Server auto-switching"
-adb exec-out screencap -p > emulator-showcase/captures/protection-stability-open-android13-demo.png
-adb shell settings put system font_scale 2.0
+capture_frame "protection-stability-open"
+set_capture_font 2.0
 capture protection-200 settings:protect dark ru
 assert_game_label protection-200 "Kill switch"
 assert_game_label protection-200-system "Системный постоянный VPN"
-adb shell settings put system font_scale 1.0
+set_capture_font 1.0
 capture settings-protection settings:protect light en
 assert_game_label settings-protection-data "Open data management"
 tap_label settings-protection-data-entry "Open data management"
