@@ -328,9 +328,10 @@ object Pinger {
 class SubWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         AppState.init(applicationContext)
-        if (!AppState.autoUpd || AppState.frozen) return Result.success()
-        AppState.subs.toList().forEach { sub ->
-            AppState.refreshPeriodic(sub) { !isStopped && AppState.autoUpd && !AppState.frozen }
+        val lifetime = PeriodicWorkLifetime { !isStopped && AppState.autoUpd && !AppState.frozen && !Demo.active }
+        if (!lifetime.allowed()) return Result.success()
+        lifetime.forEach(AppState.subs.toList()) { sub ->
+            AppState.refreshPeriodic(sub, lifetime::allowed)
         }
         return Result.success()
     }
@@ -357,7 +358,12 @@ class MonitorWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
 
     override fun doWork(): Result {
         AppState.init(applicationContext)
-        val allowed = { !isStopped && AppState.monitor && !AppState.frozen && !Demo.active }
+        val lifetime = PeriodicWorkLifetime { !isStopped && AppState.monitor && !AppState.frozen && !Demo.active }
+        val allowed = lifetime::allowed
+        if (!allowed()) {
+            adaptive.reset()
+            return Result.success()
+        }
         val servers = AppState.servers.toList()
         if (!allowed() || servers.isEmpty()) {
             adaptive.reset()

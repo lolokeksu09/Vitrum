@@ -1,5 +1,11 @@
 # Vitrum Changelog
 
+## Unreleased — V44 background work lifetime candidate
+
+- Retire an observed-cancelled periodic subscription/monitor execution; stop walking remaining subscriptions instead of issuing no-op calls.
+- Coalesce identical automatic whitelist and ASN maintenance requests until their existing action finishes; recheck current eligibility at entry and release the reservation on failure.
+- Preserve WorkManager names, constraints, intervals, manual refreshes, fetch timeouts and VPN behavior. Physical resource savings not measured.
+
 ## Unreleased — V43 resource projection candidate
 
 - Reuse the Home catalog selection/alternative projection only while observing the same immutable server snapshot and selected ID.
