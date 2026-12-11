@@ -108,7 +108,8 @@ capture() {
   local attempt launch_pid ready
   # Only an initial, not-yet-navigated synthetic scene can be relaunched.
   for attempt in 1 2; do
-    adb logcat -c
+    # Never clear first-attempt crash evidence when retrying the same scene.
+    if [[ "$attempt" == 1 ]]; then adb logcat -c; fi
     adb shell am start -W -S -n app.rayclient/.MainActivity \
       --ez vitrum_demo true --ez vitrum_offline false \
       --es vitrum_screen "$screen" --es vitrum_theme "$theme" --es vitrum_lang "$lang" "$@" \
