@@ -139,6 +139,7 @@ object AppState {
     var updateUrl by mutableStateOf("")
     var lastUpd by mutableLongStateOf(0L)
     var updateInfo by mutableStateOf<UpdateInfo?>(null)
+    internal var updateChecking by mutableStateOf(false)
 
     private fun prefs() = ctx!!.getSharedPreferences("ray", Context.MODE_PRIVATE)
 

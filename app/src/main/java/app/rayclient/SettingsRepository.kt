@@ -60,7 +60,8 @@ internal data class SettingsUiState(
     val profiles: List<RoutingProfileLabel>,
     val hasSubProfile: Boolean,
     val networkPolicy: NetworkServerPolicy,
-    val servers: List<Server>
+    val servers: List<Server>,
+    val updateChecking: Boolean = false
 )
 internal enum class SettingsEffect { SAVE, RELOAD, SUBSCRIPTIONS, MONITOR, SCHEDULE, SCENARIOS, APPLY_NETWORK }
 internal enum class NetworkAssignment { WIFI, MOBILE, ROAMING, OPEN_WIFI }
@@ -199,12 +200,14 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         profiles = AppState.profiles.map { RoutingProfileLabel(it.id, it.name) },
         hasSubProfile = AppState.subProfile() != null,
         networkPolicy = AppState.networkServerPolicy,
-        servers = AppState.servers.toList()
+        servers = AppState.servers.toList(),
+        updateChecking = AppState.updateChecking
     )
-    private fun change(effect: SettingsEffect = SettingsEffect.SAVE, mutate: SettingsEdit.() -> Unit) {
+    private fun change(effect: SettingsEffect = SettingsEffect.SAVE, onAccepted: () -> Unit = {}, mutate: SettingsEdit.() -> Unit) {
         val changed = synchronized(AppState) {
             try {
                 SettingsMutation.apply(AppState.frozen, Demo.active, mutate) { AppState.trySave() }
+                    .also { if (it && !Demo.active) onAccepted() }
             } catch (_: Exception) {
                 AppState.message = "Не удалось зашифровать список серверов: изменения не сохранены"
                 false
@@ -317,8 +320,9 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         changeValue(AppState::notifSpeed, next, SettingsEffect.SAVE)
     }
     override fun setUpdAutoDefault(value: Boolean) {
-        val next = value
-        changeValue(AppState::updAutoDefault, next, SettingsEffect.SAVE)
+        change(onAccepted = { if (!value) AppState.updateAutomaticDisabled() }) {
+            set(AppState::updAutoDefault, value)
+        }
     }
     override fun setTrafficLimitMobileOnly(value: Boolean) {
         val next = value
@@ -405,8 +409,13 @@ internal class LegacySettingsRepository(context: Context) : SettingsRepository {
         changeValue(AppState::lang, next, SettingsEffect.SAVE)
     }
     override fun setUpdateUrl(value: String) {
-        val next = value
-        changeValue(AppState::updateUrl, next, SettingsEffect.SAVE)
+        val next = value.trim()
+        change(onAccepted = { AppState.updateSourceChanged() }) {
+            if (AppState.updateUrl != next) {
+                set(AppState::updateUrl, next)
+                set(AppState::lastUpd, 0L)
+            }
+        }
     }
     override fun setSpeedUrl(value: String) {
         val next = value
