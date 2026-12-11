@@ -17,7 +17,7 @@ spec.loader.exec_module(shared)
 PACKAGE = shared.PACKAGE
 LABELS = {
     "skip": ("Skip", "Пропустить"),
-    "home": ("Add server", "Добавить сервер"),
+    "home": ("Add a server", "Добавьте сервер"),
     "settings": ("Settings", "Настройки"),
     "hub": ("Search settings", "Поиск настроек"),
     "protection": ("Protection", "Защита"),
@@ -29,8 +29,8 @@ BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\Z")
 
 
 def resumed(text):
-    for field in ("topResumedActivity", "mResumedActivity"):
-        matches = re.findall(r"\b" + field + r"\s*[:=]\s*ActivityRecord\{[^\n]*?\bu\d+\s+([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\s+t(\d+)", text)
+    for field in ("topResumedActivity", "mResumedActivity", "ResumedActivity"):
+        matches = re.findall(r"\b" + field + r"\s*[:=]\s*ActivityRecord\{[^\n}]*?\bu\d+\s+([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)\s+t(\d+)(?=[\s}])", text)
         if matches:
             if len(set(matches)) != 1:
                 raise ValueError("Ambiguous resumed activity")
@@ -94,6 +94,25 @@ class Probe:
         self.events = []
         self.pid = None
         self.task = None
+
+    def failure_evidence(self):
+        # Preserve the actual failing boundary, not a screenshot from an earlier smoke launch.
+        for name, args in (
+            ("failure-activities.txt", ("dumpsys", "activity", "activities")),
+            ("failure-window.txt", ("dumpsys", "window", "windows")),
+            ("failure-pid.txt", ("pidof", PACKAGE)),
+        ):
+            try:
+                result = subprocess.run(["adb", "shell", *args], capture_output=True, text=True, timeout=30)
+                (self.out / name).write_text(result.stdout + result.stderr, encoding="utf-8")
+            except Exception as error:
+                print(f"Failure evidence unavailable for {name}: {type(error).__name__}")
+        try:
+            data = subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=30)
+            png_size(data)
+            (self.out / "failure-screen.png").write_bytes(data)
+        except Exception as error:
+            print(f"Failure screenshot unavailable: {type(error).__name__}")
 
     def hierarchy(self):
         shared.adb("shell", "uiautomator", "dump", "/sdcard/vitrum-reliability.xml")
@@ -193,6 +212,11 @@ def run(apk, out):
         probe.pid = shared.pid()
         if probe.pid is None:
             raise ValueError("Expected post-smoke release process")
+        # Establish the test's initial foreground scene explicitly. The last cold
+        # measurement only promises a living process, not a retained focused task.
+        shared.ensure_alive(probe.pid)
+        probe.reopen()
+        shared.ensure_alive(probe.pid)
         probe.task = wait_state(app_top, "initial release activity")["task"]
         shared.adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
         shared.adb("shell", "settings", "put", "system", "user_rotation", "0")
@@ -238,6 +262,10 @@ def run(apk, out):
         probe.back()
         probe.evidence("12-back-home", "home")
         report["status"] = "PASS"
+    except Exception as error:
+        report["failure"] = str(error)
+        probe.failure_evidence()
+        raise
     finally:
         # Keep failure evidence; do not clear crash logs or change real data.
         try:
@@ -256,6 +284,8 @@ def self_test():
         "package": PACKAGE, "activity": ".MainActivity", "task": 7}
     assert resumed("mResumedActivity: ActivityRecord{abc u0 com.android.launcher3/.Launcher t1}")["task"] == 1
     assert resumed("topResumedActivity=null") is None
+    assert resumed("ResumedActivity: ActivityRecord{abc u0 app.rayclient/app.rayclient.MainActivity t7 f}}")["task"] == 7
+    assert resumed("topResumedActivity=ActivityRecord{abc u0 app.rayclient/.MainActivity t7x}") is None
     tree = ET.fromstring('<hierarchy><node package="app.rayclient" text="Protection" bounds="[1,2][30,40]"/><node package="android" text="Protection" bounds="[2,3][40,50]"/><node package="app.rayclient" text="Protection" bounds="[0,0][0,0]"/></hierarchy>')
     assert nodes(tree, LABELS["protection"]) == [(1,2,30,40)]
     merged = ET.fromstring('<hierarchy><node package="app.rayclient" text="Protection, Kill switch, privacy shield" bounds="[1,2][30,40]"/><node package="app.rayclient" text="Protection details" bounds="[2,3][40,50]"/><node package="app.rayclient" content-desc="Kill switch&#10;Block traffic" bounds="[3,4][50,60]"/><node package="android" text="Protection, Other" bounds="[4,5][60,70]"/></hierarchy>')
