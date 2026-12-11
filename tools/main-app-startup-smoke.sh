@@ -48,6 +48,7 @@ launch_and_check() {
     exit 1
   fi
   echo "PASS: ${label} launch and relaunch" | tee "emulator-report/${label}-result.txt"
+  python3 tools/startup-performance-qa.py measure --variant "$label" --apk "$apk" --out emulator-report/performance
 }
 
 launch_and_check debug app/build/outputs/apk/debug/app-debug.apk
