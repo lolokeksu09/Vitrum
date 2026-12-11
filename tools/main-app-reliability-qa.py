@@ -67,9 +67,15 @@ def rectangle(node):
     return (x1, y1, x2, y2) if x2 > x1 and y2 > y1 else None
 
 
+def matches_label(value, label):
+    # Compose merges clickable/toggleable descendants into comma/newline-separated semantics.
+    # Require the full heading, never an arbitrary substring (e.g. "Protection details").
+    return value == label or any(part.strip() == label for part in re.split(r"[\n,]", value or ""))
+
+
 def nodes(root, labels):
     return [rect for node in root.iter("node") if node.get("package") == PACKAGE
-            and any(label in (node.get("text"), node.get("content-desc")) for label in labels)
+            and any(matches_label(node.get(attr, ""), label) for attr in ("text", "content-desc") for label in labels)
             if (rect := rectangle(node)) is not None]
 
 
@@ -252,6 +258,9 @@ def self_test():
     assert resumed("topResumedActivity=null") is None
     tree = ET.fromstring('<hierarchy><node package="app.rayclient" text="Protection" bounds="[1,2][30,40]"/><node package="android" text="Protection" bounds="[2,3][40,50]"/><node package="app.rayclient" text="Protection" bounds="[0,0][0,0]"/></hierarchy>')
     assert nodes(tree, LABELS["protection"]) == [(1,2,30,40)]
+    merged = ET.fromstring('<hierarchy><node package="app.rayclient" text="Protection, Kill switch, privacy shield" bounds="[1,2][30,40]"/><node package="app.rayclient" text="Protection details" bounds="[2,3][40,50]"/><node package="app.rayclient" content-desc="Kill switch&#10;Block traffic" bounds="[3,4][50,60]"/><node package="android" text="Protection, Other" bounds="[4,5][60,70]"/></hierarchy>')
+    assert nodes(merged, LABELS["protection"]) == [(1,2,30,40)]
+    assert nodes(merged, LABELS["kill"]) == [(1,2,30,40), (3,4,50,60)]
     assert png_size(b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + struct.pack(">II", 1080, 2280)) == (1080,2280)
     try:
         resumed("topResumedActivity=ActivityRecord{a u0 a.b/.A t1}\ntopResumedActivity=ActivityRecord{b u0 c.d/.B t2}")
