@@ -16,6 +16,7 @@ on:
       - 'tools/showcase-review-closure.py'
       - 'tools/showcase-performance-qa.py'
       - 'tools/startup-performance-qa.py'
+      - 'tools/qa-history.py'
       - '.github/workflows/showcase-emulator.yml'
 
 permissions:
@@ -45,6 +46,7 @@ jobs:
           "$RUNNER_TEMP/visual-diff-venv/bin/python" tools/showcase-visual-diff.py --self-test
           python3 tools/showcase-review-closure.py --self-test
           python3 tools/showcase-performance-qa.py self-test
+          python3 tools/qa-history.py --self-test
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -79,6 +81,21 @@ jobs:
           set -euo pipefail
           python3 tools/showcase-performance-qa.py report --folder emulator-showcase/performance --repo "$GITHUB_REPOSITORY" --base-sha "$PERFORMANCE_BASE_SHA"
           cat emulator-showcase/performance/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Build cumulative QA history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERFORMANCE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 tools/qa-history.py --family ui --current emulator-showcase/performance/report.json --visual emulator-showcase/visual-review/report.json --repo "$GITHUB_REPOSITORY" --base-sha "$PERFORMANCE_BASE_SHA" --out emulator-showcase/qa-history
+          cat emulator-showcase/qa-history/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload cumulative QA history
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-ui-qa-history
+          path: emulator-showcase/qa-history/
+          if-no-files-found: error
       - name: Upload UI performance evidence
         if: always() && hashFiles('emulator-showcase/performance/*-sample.json') != ''
         uses: actions/upload-artifact@v7
