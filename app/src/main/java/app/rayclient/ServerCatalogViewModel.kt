@@ -102,33 +102,58 @@ internal object CatalogProjection {
             CatalogSort.RATING -> matching.map { it to rank(health(it.link), source.pings[it.id]) }.sortedByDescending { it.second }.map { it.first }
         }
         val names = source.subscriptions.associate { it.id to it.name }
-        fun row(s: Server): CatalogRow {
-            val health = health(s.link)
-            return CatalogRow(s, s.id == source.selectedId, s.link in source.favorites,
-                s.subId?.let { names[it] }, source.pings[s.id], source.pingNotes[s.id],
-                health?.n ?: 0, health?.uptime ?: 0.0, health?.medianMs ?: 0, health?.methods.orEmpty())
-        }
-        // Keep only equal row instances from the immediately preceding projection.
-        // Changes to a link, selection, ping, subscription or history always replace the row.
         val previousById = previousRows.associateBy { it.server.id }
+        val rowsById = HashMap<String, CatalogRow>()
         val comparisonRows = source.servers.map { server ->
-            val next = row(server)
-            previousById[server.id]?.takeIf { it == next } ?: next
+            val health = health(server.link)
+            val selected = server.id == source.selectedId
+            val favorite = server.link in source.favorites
+            val name = server.subId?.let { names[it] }
+            val ping = source.pings[server.id]
+            val note = source.pingNotes[server.id]
+            val count = health?.n ?: 0
+            val uptime = health?.uptime ?: 0.0
+            val median = health?.medianMs ?: 0
+            val methods = health?.methods.orEmpty()
+            val old = previousById[server.id]
+            // Compare the actual fields before allocation, including fresh history.
+            // Double.compareTo preserves data-class equality for NaN and signed zero.
+            val next = if (old != null && old.server == server && old.selected == selected &&
+                old.favorite == favorite && old.subscriptionName == name && old.ping == ping &&
+                old.note == note && old.sampleCount == count && old.uptime.compareTo(uptime) == 0 &&
+                old.medianMs == median && old.methodStats == methods) old
+            else CatalogRow(server, selected, favorite, name, ping, note, count, uptime, median, methods)
+            rowsById[server.id] = next
+            next
         }
-        val rowsById = comparisonRows.associateBy { it.server.id }
-        val rows = sorted.map { rowsById.getValue(it.id) }
-        val grouped = rows.filter { it.server.subId != null }.groupBy { it.server.subId }
+        val favorites = ArrayList<CatalogRow>()
+        val manual = ArrayList<CatalogRow>()
+        val grouped = HashMap<String, MutableList<CatalogRow>>()
+        // Partition the sorted rows once. Retain membership for favorite-only groups,
+        // but do not allocate another filtered list per subscription.
+        for (server in sorted) {
+            checkActive()
+            val row = rowsById.getValue(server.id)
+            if (row.favorite) favorites.add(row)
+            if (!filters.favoritesOnly) {
+                val subId = row.server.subId
+                if (subId != null) {
+                    val group = grouped.getOrPut(subId) { ArrayList() }
+                    if (!row.favorite) group.add(row)
+                } else if (!row.favorite) manual.add(row)
+            }
+        }
         val showEmptyGroups = filters.query.isBlank() && country.isEmpty() && filters.type == CatalogType.ALL
         val groups = if (filters.favoritesOnly) emptyList() else source.subscriptions.mapNotNull { sub ->
-            val matches = grouped[sub.id].orEmpty()
-            // Keep a subscription manageable even when it has never returned servers.
-            if (matches.isEmpty() && !(showEmptyGroups && (counts[sub.id] ?: 0) == 0)) null
-            else CatalogGroup(sub, counts[sub.id] ?: 0, matches.filterNot { it.favorite }, autoCounts[sub.id] ?: 0, source.refreshStates[sub.id])
+            checkActive()
+            val matches = grouped[sub.id]
+            // A group containing only favorites must still be manageable.
+            if (matches == null && !(showEmptyGroups && (counts[sub.id] ?: 0) == 0)) null
+            else CatalogGroup(sub, counts[sub.id] ?: 0, matches.orEmpty(), autoCounts[sub.id] ?: 0, source.refreshStates[sub.id])
         }
-        return CatalogUiState(filters, country, countries, rows.filter { it.favorite },
-            if (filters.favoritesOnly) emptyList() else rows.filter { it.server.subId == null && !it.favorite },
+        return CatalogUiState(filters, country, countries, favorites, manual,
             groups, counts, source.servers.isNotEmpty(), source.subscriptions.isNotEmpty(),
-            source.servers.isNotEmpty() && rows.isEmpty(), source.sort, source.subBusy, source.pingBusy,
+            source.servers.isNotEmpty() && sorted.isEmpty(), source.sort, source.subBusy, source.pingBusy,
             source.connected, source.routeBusy, internet, comparisonRows, hasAuto, source.subscriptions,
             source.refreshStates, source.refreshHistory, atlas)
     }
@@ -164,7 +189,7 @@ internal class ServerCatalogViewModel(
     fun selectCountry(country: String) { filters.update { it.copy(country = country) } }
     private val compared = MutableStateFlow<List<String>>(emptyList())
     val comparison = combine(compared, state) { ids, ui ->
-        CatalogComparison.retain(ids, ui.comparisonRows.map { it.server.id }.toSet())
+        CatalogComparison.retainRows(ids, ui.comparisonRows)
     }.stateIn(testScope ?: viewModelScope, SharingStarted.WhileSubscribed(0), emptyList())
     private val period = MutableStateFlow(CatalogHistoryPeriod.DAY)
     val comparisonPeriod = period.asStateFlow()

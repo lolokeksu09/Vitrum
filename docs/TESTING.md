@@ -53,6 +53,10 @@ bash tools/build-lite-arm32.sh
 bash tools/verify-lite-apk.sh lite/build/outputs/apk/debug/lite-debug.apk
 ```
 
+### V52 — catalog projection allocation reduction
+
+Scope: existing server catalog projection and comparison selection, independent of V51. Source review showed every projection constructed a new CatalogRow even for unchanged rows, then discarded it after equality checking; repeated list filtering/grouping and comparison ID indexing added allocations. Compare all existing row fields before allocating (including current history and exact Double equality), preserve shared row identity/order and one fresh history lookup per unique link per projection. Partition sorted rows once, preserving favorite-only subscription headers, empty groups, filters, orphan behavior and ranking. Comparison retention scans no catalog when selection is empty and otherwise retains only requested IDs, stopping once all are found; original selection order/limit retained. No persistent cache, changed ping or history freshness, VPN semantics, UI redesign or dependency. Five regression tests cover no traversal, bounded early stop/order, favorite-only group/filter behavior, field invalidation and 1,000-row identity/fresh-history parity. The source-level reduction avoids constructing unchanged row objects and intermediate lists; the prior aggregate emulator navigation frame timing does not identify this code as its root cause. Actual CI and before/after matched frame/memory measurements pending. No claimed FPS or battery improvement.
+
 ## Manual and device verification
 
 Use [ANDROID_RUNTIME_CHECKS.md](ANDROID_RUNTIME_CHECKS.md) for the main-app manual runtime matrix and [VITRUM_LITE_ARM32.md](VITRUM_LITE_ARM32.md) for Lite-specific hardware checks.
