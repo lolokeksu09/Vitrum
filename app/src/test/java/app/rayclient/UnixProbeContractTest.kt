@@ -2,7 +2,7 @@ package app.rayclient
 
 import java.io.IOException
 import java.net.StandardProtocolFamily
-import java.net.UnixDomainSocketAddress
+import java.net.SocketAddress
 import java.nio.channels.Channels
 import java.nio.channels.ServerSocketChannel
 import java.nio.file.Files
@@ -26,7 +26,12 @@ class UnixProbeContractTest {
         val socket = dir.resolve("p.sock")
         try {
             ServerSocketChannel.open(StandardProtocolFamily.UNIX).use { server ->
-                server.bind(UnixDomainSocketAddress.of(socket))
+                // Android's compile stubs omit this host-JDK type; resolve it only on the JVM.
+                // Missing support fails the test rather than skipping the real socket exchange.
+                val address = Class.forName("java.net.UnixDomainSocketAddress")
+                    .getMethod("of", String::class.java)
+                    .invoke(null, socket.toString()) as SocketAddress
+                server.bind(address)
                 val peer = FutureTask<Unit> {
                     for (exchanges in connections) {
                         server.accept().use { channel ->
