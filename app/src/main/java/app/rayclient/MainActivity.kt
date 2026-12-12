@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
 
     private fun finishVpnPermission(granted: Boolean) {
         if (homeViewModel.finishVpnPermission(granted && !locked && !AppState.frozen && !Demo.active)) {
-            ContextCompat.startForegroundService(this, Intent(this, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
+            VpnCommandDispatch.request(this, VpnCommand.START, VpnCommandOrigin.ACTIVITY)
         }
     }
 
@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
         val ctx = this
         val toggle: () -> Unit = {
             if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching)
-                ctx.startService(Intent(ctx, RayVpnService::class.java).setAction(RayVpnService.ACTION_STOP))
+                VpnCommandDispatch.request(ctx, VpnCommand.STOP, VpnCommandOrigin.ACTIVITY)
             else requestVpnStart()
         }
         val quick: () -> Unit = homeViewModel::quickConnect

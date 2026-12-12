@@ -7,7 +7,7 @@ import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import androidx.core.content.ContextCompat
+import android.widget.Toast
 
 /** Плитка в шторке: включить или выключить VPN одним нажатием. */
 class VpnTileService : TileService() {
@@ -21,13 +21,20 @@ class VpnTileService : TileService() {
         t.updateTile()
     }
 
+    private fun dispatch(command: VpnCommand) {
+        if (VpnCommandDispatch.request(this, command, VpnCommandOrigin.TILE) != VpnDispatchResult.DISPATCHED) {
+            // User-initiated tile action: immediate feedback without pretending the VPN state changed.
+            Toast.makeText(this, I18n.tr(command.failure), Toast.LENGTH_LONG).show()
+        }
+    }
+
     @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         AppState.init(this)
         if (RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked) {
-            startService(Intent(this, RayVpnService::class.java).setAction(RayVpnService.ACTION_STOP))
+            dispatch(VpnCommand.STOP)
         } else if (AppState.selectedId != null && VpnService.prepare(this) == null) {
-            ContextCompat.startForegroundService(this, Intent(this, RayVpnService::class.java).setAction(RayVpnService.ACTION_START))
+            dispatch(VpnCommand.START)
         } else {
             // нет сервера или не выдано разрешение VPN: открываем приложение
             val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

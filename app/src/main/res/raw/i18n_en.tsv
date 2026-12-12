@@ -1662,3 +1662,5 @@ S	Управление историей	History management
 S	Удаляется только локальная история трафика.	Only local traffic history is deleted.
 S	Не удалось проверить обновления	Could not check for updates
 S	Не удалось открыть страницу загрузки	Could not open the download page
+S	Android не удалось запустить VPN. Откройте приложение и повторите попытку.	Android could not start the VPN. Open the app and try again.
+S	Android не удалось отправить команду отключения VPN. Откройте приложение и повторите попытку.	Android could not send the VPN stop command. Open the app and try again.
