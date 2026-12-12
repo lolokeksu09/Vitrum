@@ -11,6 +11,11 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -34,8 +39,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import kotlinx.coroutines.launch
 
 @Composable
@@ -50,8 +53,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             if (!remove(id)) add(id)
         }
     }
-    val sectionScroll = rememberScrollState()
-    var rulesOffset by remember(ui.profile) { mutableIntStateOf(0) }
+    val sectionScroll = rememberLazyListState()
     val scrollScope = rememberCoroutineScope()
     val appsEditing by model.appsEditing.collectAsStateWithLifecycle()
     var routePreview by remember { mutableStateOf(false) }
@@ -91,9 +93,10 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     var deleteRule by remember { mutableStateOf<RuleTarget?>(null) }
     var bankPlan by remember { mutableStateOf<BankConfirmation?>(null) }
     val editable = ui.editable
-    val ruleAuditState = remember(ui.rules) { mutableStateOf(RuleConflictAudit.Result(emptyList(), false)) }
-    LaunchedEffect(ui.rules) {
-        ruleAuditState.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RuleConflictAudit.inspect(ui.rules) }
+    val ruleAuditState = remember(ui.rules, section, editable) { mutableStateOf(RuleConflictAudit.Result(emptyList(), false)) }
+    LaunchedEffect(ui.rules, section, editable) {
+        if (section == 0 && editable)
+            ruleAuditState.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RuleConflictAudit.inspect(ui.rules) }
     }
     val ruleAudit by ruleAuditState
     val overlaps = remember(ruleAudit) { ruleAudit.conflicts.associateBy { it.later } }
@@ -102,11 +105,10 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (!embedded) RayScreenHeader("Маршрутизация", Modifier.padding(top = 12.dp))
         Segmented(listOf("Правила", "Программы", "Дополнительно").map(I18n::tr), section) { section = it }
-        key(section) {
-        val scroll = if (section == 0) sectionScroll else rememberScrollState()
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
-        when (section) {
-        0 -> {
+        if (section == 0) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = sectionScroll) {
+        item(key = "routing-profile-summary", contentType = "profile") {
+        Column {
         GroupTitle("Профиль")
         Panel {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,7 +160,8 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 }
             }
         }
-        val flow = remember(ui) { RoutingFlowPolicy.summarize(ui.rules, ui.presets,
+        val flow = remember(ui.rules, ui.presets, ui.exceptRu, ui.useWhitelist,
+            ui.appMode, ui.apps, ui.defaultAction) { RoutingFlowPolicy.summarize(ui.rules, ui.presets,
             ui.exceptRu, ui.useWhitelist, ui.appMode, ui.apps, ui.defaultAction) }
         val direct = flow.direct + flow.otherDirect
         if (direct > 0 || ui.appMode != 0 || ui.defaultAction == 1) Panel(Modifier.padding(top = 10.dp)) {
@@ -171,21 +174,31 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             }
         }
         RoutingFlowPanel(flow, onApps = { section = 1 },
-            onRules = { scrollScope.launch { sectionScroll.animateScrollTo(rulesOffset.coerceAtLeast(0)) } },
+            onRules = { scrollScope.launch { sectionScroll.animateScrollToItem(1) } },
             onExtras = { section = 2 }, onPreview = openRoutePreview)
-        Spacer(Modifier.height(1.dp).onGloballyPositioned { rulesOffset = it.positionInParent().y.toInt() })
+        }
+        }
+        item(key = "routing-rules-heading", contentType = "heading") {
+        Column {
         if (editable) {
         GroupTitle("Правила", "Проверяются сверху вниз: первое подходящее включённое правило определяет маршрут. Перемещайте важные правила выше." + "\n\n" + "Правило открывается по нажатию. Выключенное правило не применяется, но остаётся в списке. Проверка идёт по порядку, сверху вниз, и действует первое подходящее; порядок меняется в меню правила. Примеры. Домены: example.com, geosite:xx. IP: адрес, подсеть, geoip:ru, geoip:private. Порты: 443, 6881-6889. Несколько значений разделяйте запятыми.")
         if (ruleAudit.conflicts.isNotEmpty()) Text(I18n.tr("Найдены пересечения правил с разными действиями. Более раннее правило имеет приоритет; это не проверка фактического трафика."),
             Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
         if (ruleAudit.limited) Text(I18n.tr("Анализ пересечений ограничен: до 256 правил, 64 значений на правило и 100 000 сравнений."),
             Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Panel {
-            TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
-            if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ui.rules.forEachIndexed { i, r ->
-                key(ui.profile, r) {
+        } else GroupTitle("Правила")
+        }
+        }
+        if (editable) {
+        item(key = "routing-rule-add", contentType = "rule-add") {
+            RoutingRuleSegment(first = true, last = ui.rules.isEmpty()) {
+                TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
+                if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        itemsIndexed(ui.rules, key = { index, _ -> "routing-rule:${ui.profile}:$index" }, contentType = { _, _ -> "editable-rule" }) { i, r ->
+            RoutingRuleSegment(first = false, last = i == ui.rules.lastIndex) {
+                key(RoutingRuleIdentity(r)) {
                     var actions by remember { mutableStateOf(false) }
                     val target = RuleTarget(ui.profile, i, r)
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -218,14 +231,19 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 }
             }
         }
+        item(key = "routing-rule-default", contentType = "default") {
+        Column {
         GroupTitle("Прочий трафик", "Что делать с трафиком, который не подошёл ни под одно правило. По умолчанию он идёт через VPN. «Напрямую»: через VPN идёт только то, что вы выбрали правилами, остальное с вашим обычным IP. «Блокировать»: остальное не пройдёт совсем.")
         Panel { Column(Modifier.padding(16.dp)) { Segmented(acts, ui.defaultAction) { if (it == 0) model.defaultAction(ui.profile, 0) else if (it != ui.defaultAction) askDefault = ui.profile to it } } }
+        }
+        }
         } else {
-            GroupTitle("Правила")
-            Panel {
-                if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет"), Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ui.rules.forEachIndexed { index, rule ->
+            if (ui.rules.isEmpty()) item(key = "routing-rule-empty", contentType = "empty") {
+                Panel { Text(I18n.tr("Правил нет"), Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            itemsIndexed(ui.rules, key = { index, _ -> "routing-rule:${ui.profile}:$index" }, contentType = { _, _ -> "readonly-rule" }) { index, rule ->
+                RoutingRuleSegment(first = index == 0, last = index == ui.rules.lastIndex) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text((index + 1).toString(), Modifier.widthIn(min = 28.dp), style = MaterialTheme.typography.labelMedium)
                         Column(Modifier.weight(1f)) {
@@ -238,7 +256,16 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 }
             }
         }
+        item(key = "routing-rule-footer", contentType = "footer") {
+            Column {
+                Text(I18n.tr("Изменения применяются при следующем подключении."), Modifier.padding(start = 6.dp, top = 10.dp, bottom = 24.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(LocalTabBottom.current))
+            }
         }
+        }
+        } else key(section) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        when (section) {
         1 -> {
         GroupTitle("Режим маршрутизации")
         Panel {
@@ -593,4 +620,35 @@ private fun RoutingAdvancedSection(title: String, summary: String, expanded: Boo
     }
     if (showHelp && help != null) RayInfoDialog(
         title = I18n.tr(title), message = I18n.tr(help), onDismiss = { showHelp = false })
+}
+
+/** Slot keys remain unique even for duplicate values. Menu state belongs to the actual Rule reference,
+ * not another equal rule occupying the same list position after a reorder or refresh. */
+internal class RoutingRuleIdentity(private val rule: Rule) {
+    override fun equals(other: Any?): Boolean = other is RoutingRuleIdentity && other.rule === rule
+    override fun hashCode(): Int = System.identityHashCode(rule)
+}
+
+/** A continuous panel assembled from independently lazy rows. Interior rows draw only side outlines;
+ * the first and last segments retain the design-system corner radii. */
+@Composable
+private fun RoutingRuleSegment(first: Boolean, last: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val corner = CornerSize(0.dp)
+    val large = MaterialTheme.shapes.large
+    val shape = large.copy(
+        topStart = if (first) large.topStart else corner,
+        topEnd = if (first) large.topEnd else corner,
+        bottomStart = if (last) large.bottomStart else corner,
+        bottomEnd = if (last) large.bottomEnd else corner
+    )
+    val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f)
+    val edge = if (first || last) Modifier.border(1.dp, outline, shape) else Modifier.drawBehind {
+        val width = 1.dp.toPx()
+        drawLine(outline, androidx.compose.ui.geometry.Offset(width / 2, 0f),
+            androidx.compose.ui.geometry.Offset(width / 2, size.height), strokeWidth = width)
+        drawLine(outline, androidx.compose.ui.geometry.Offset(size.width - width / 2, 0f),
+            androidx.compose.ui.geometry.Offset(size.width - width / 2, size.height), strokeWidth = width)
+    }
+    Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow).then(edge),
+        content = content)
 }
