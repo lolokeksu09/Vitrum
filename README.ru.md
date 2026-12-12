@@ -14,9 +14,7 @@
 
 **Текущий стабильный релиз:** `v2.1.1` (`versionCode 286`). Исправляет падение WorkManager при запуске проблемной предварительной версии `v2.1.0`. Устанавливайте официальный APK поверх предыдущей версии, не очищая данные. [Причина ошибки и проверки](docs/releases/v2.1.1.md).
 
-**В разработке:** [кандидат 2.2.4 с интегрированными улучшениями надёжности и QA](docs/releases/v2.2.4.md), ещё не опубликован.
-
-**Тестовая версия 2.2.3.** Опубликована из предыдущей ревизии; физическая приёмка ещё не завершена. Перед обновлением сделайте резервную копию. [Страница релиза](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.3) · [Изменения и проверки](docs/releases/v2.2.3.md).
+**Тестовая версия 2.2.4 (306).** Опубликована 12.12.2026; физическая приёмка ещё не завершена. [Скачать APK с авторской подписью](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.4/Vitrum-2.2.4.apk) · [Страница релиза](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4) · [Изменения, SHA-256 и проверки](docs/releases/v2.2.4.md). Перед обновлением сделайте резервную копию.
 
 ## Быстрый старт
 
@@ -83,7 +81,7 @@
 | Выпуск | Application ID | Android | Архитектура |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — стабильный](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.1.16 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.16) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.2.4 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |

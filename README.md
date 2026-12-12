@@ -14,9 +14,7 @@
 
 **Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
 
-**In development:** [2.2.4 integrated reliability and QA candidate](docs/releases/v2.2.4.md), not yet published.
-
-**Testing pre-release 2.2.3.** Published from an earlier source revision; physical acceptance remains pending. Back up your data before upgrading. [Release page](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.3) · [Changes and verification](docs/releases/v2.2.3.md).
+**Testing pre-release 2.2.4 (306).** Published 2026-12-12; physical acceptance remains pending. [Download author-signed APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.4/Vitrum-2.2.4.apk) · [Release page](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4) · [Changes, SHA-256 and verification](docs/releases/v2.2.4.md). Back up your data before upgrading.
 
 ## Quick start
 
@@ -83,7 +81,7 @@ Get APKs only from [GitHub Releases](https://github.com/lolokeksu09/Vitrum/relea
 | Release | Package ID | Android | Architecture |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — Stable](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.1.16 — Testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.16) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.2.4 — Testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |

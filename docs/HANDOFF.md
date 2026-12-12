@@ -2,11 +2,11 @@
 
 Last synchronized: 2026-12-12.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.3](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.3). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.4](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4). Physical upgrade and network acceptance remain open.
 
-## Current candidate
+## Current testing release
 
-2.2.4 (306): V51–V55 (#338–343), Visual QA (#328–330), Performance QA (#331–334) and Reliability QA (#335–337) are integrated in predecessor main `a52a67c9596af63faa892b3fb17166127504f3fc`. [Final main PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48940580360) PASS. The existing 2.2.3 pre-release points to `f65dd99148caca7556318b79d5f396a7c60e38a8`; the attempted build from newer main was correctly rejected by the immutable-tag guard. Preserve the existing tag/assets; prepare a new version. Exact release-preparation CI, signed build and physical acceptance remain pending. See [2.2.4 release candidate](releases/v2.2.4.md).
+2.2.4 (306) published 2026-12-12 from immutable tag/source `01ec0b9be16874163bbcf37391d84849242c6cb4`. V51–V55 (#338–343), Visual QA (#328–330), Performance QA (#331–334), Reliability QA (#335–337), version preparation #344 integrated. All four preparation workflows passed; Codex review unavailable due to usage limit, manual diff review completed. [Final main PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48946453257) PASS (178 XML reports, 953 tests, 948 passed, 5 skipped, 0 failures/errors). [Official signed build and release](https://github.com/lolokeksu09/Vitrum/actions/runs/48946516228) PASS; published asset SHA-256 `476c8751f042829e743ba7563ceb9be482a120fa64ca6974d98bd3dc8327f2ac`, 22,858,848 bytes, agrees with release body. Author certificate verified by workflow. No local APK re-verification or physical acceptance performed here. Stable remains 2.1.1. Do not rebuild or move the 2.2.4 tag; physical acceptance and resource comparison remain pending. See [2.2.4 release notes](releases/v2.2.4.md).
 
 ## Historical 2.2.3 preparation
 

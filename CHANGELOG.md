@@ -1,13 +1,13 @@
 # Vitrum Changelog
 
-## Vitrum 2.2.4 (306) — integrated reliability and QA candidate (not published)
+## Vitrum 2.2.4 (306) — integrated reliability and QA testing pre-release (2026-12-12)
 
 [Scope and release gates](docs/releases/v2.2.4.md). V51–V55 and Visual, Performance and Reliability QA integrated; final predecessor main PR checks passed.
 
 - Own update requests and reject stale results; lazily compose routing rules and reduce server catalog allocations.
 - Handle rejected VPN commands and atomically admit network restarts with existing recovery policies.
 - Extend offline Unix-stream JVM contracts, encrypted backup, process recovery and visual/performance regression evidence.
-- Existing signing identity, package, Xray version and storage schema retained. Signed build and physical acceptance pending.
+- Existing signing identity, package, Xray version and storage schema retained. [Signed testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4) published from `01ec0b9be16874163bbcf37391d84849242c6cb4`. [Final main CI](https://github.com/lolokeksu09/Vitrum/actions/runs/48946453257): 948 passed / 953 total, 5 skipped, zero failures/errors. [Signed build](https://github.com/lolokeksu09/Vitrum/actions/runs/48946516228) PASS. Official APK SHA-256: `476c8751f042829e743ba7563ceb9be482a120fa64ca6974d98bd3dc8327f2ac`. Physical acceptance pending.
 
 ## Vitrum 2.2.3 (305) — integrated performance and stability testing pre-release
 
