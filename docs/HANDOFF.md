@@ -1,10 +1,14 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-11.  
+Last synchronized: 2026-12-12.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.2](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.2). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.3](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.3). Physical upgrade and network acceptance remain open.
 
 ## Current candidate
+
+2.2.4 (306): V51–V55 (#338–343), Visual QA (#328–330), Performance QA (#331–334) and Reliability QA (#335–337) are integrated in predecessor main `a52a67c9596af63faa892b3fb17166127504f3fc`. [Final main PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/48940580360) PASS. The existing 2.2.3 pre-release points to `f65dd99148caca7556318b79d5f396a7c60e38a8`; the attempted build from newer main was correctly rejected by the immutable-tag guard. Preserve the existing tag/assets; prepare a new version. Exact release-preparation CI, signed build and physical acceptance remain pending. See [2.2.4 release candidate](releases/v2.2.4.md).
+
+## Historical 2.2.3 preparation
 
 2.2.3 (305) release preparation: V41–V49 are integrated in main at `0bb57141945acd3c8dce8731925ef926c28ecde3`. All seven V43–V49 PRs #320–326 merged; 21/21 exact-head workflows and 7/7 Codex reviews passed. Main tree matches tested V49 tree `43824031476aba265cebb1b73e7ee60cb78aa11a`; final main PR checks [48753255944](https://github.com/lolokeksu09/Vitrum/actions/runs/48753255944) PASS. V49 test report: 903 passed / 908 total, 5 skipped, 0 failures/errors; Android 13 startup and 280 navigation checks passed. Release version bump and signed artifact still require exact candidate checks. Physical Rust/ARM64 acceptance and before/after resource measurement remain pending. Only the existing maintainer-authorized testing pre-release path is appropriate; no stable promotion. See [2.2.3 release candidate](releases/v2.2.3.md).
 
