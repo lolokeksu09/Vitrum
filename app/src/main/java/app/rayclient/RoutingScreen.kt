@@ -57,36 +57,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     val scrollScope = rememberCoroutineScope()
     val appsEditing by model.appsEditing.collectAsStateWithLifecycle()
     var routePreview by remember { mutableStateOf(false) }
-    var routeQuery by remember { mutableStateOf("") }
-    var routeCandidate by remember { mutableStateOf<String?>(null) }
-    var routeTarget by remember { mutableStateOf("") }
-    var routePort by remember { mutableStateOf("") }
-    var routeProtocol by remember { mutableStateOf("tcp") }
-    var routeResult by remember(ui) { mutableStateOf<RouteExplanation?>(null) }
-    var routeApps by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
-    var routeAppsFailed by remember { mutableStateOf(false) }
-    var routeShowPackages by remember { mutableStateOf(false) }
-    val routeIcons = remember(packageManager, routePreview) { RoutingAppIconCache(packageManager) }
-    DisposableEffect(routeIcons) { onDispose { routeIcons.close() } }
-    LaunchedEffect(routePreview) {
-        if (routePreview) {
-            try { routeApps = loadRoutingApps(packageManager) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { routeAppsFailed = true }
-        }
-    }
-    val openRoutePreview: () -> Unit = {
-        routeQuery = ""
-        routeCandidate = null
-        routeTarget = ""
-        routePort = ""
-        routeProtocol = "tcp"
-        routeResult = null
-        routeApps = null
-        routeAppsFailed = false
-        routeShowPackages = false
-        routePreview = true
-    }
+    val openRoutePreview: () -> Unit = { routePreview = true }
     var askDefault by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var profDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmProfDel by remember { mutableStateOf<RoutingProfileLabel?>(null) }
@@ -456,77 +427,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
             onDismiss = { confirmProfDel = null }
         )
     }
-    if (routePreview) RoutingAppsFrame(
-        title = "Маршрут приложения · по настройкам",
-        onDismiss = { routePreview = false },
-        actions = { TextButton({ routePreview = false }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Закрыть")) } }
-    ) {
-        Text(I18n.tr("Прогноз по настройкам: Android TUN + порядок правил Xray. Не измерение реального трафика."),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val pkg = routeCandidate
-        if (pkg == null) {
-            OutlinedTextField(routeQuery, { routeQuery = it }, Modifier.fillMaxWidth(), singleLine = true,
-                leadingIcon = { Icon(RayIcons.Search, null) }, label = { Text(I18n.tr("Найти приложение")) })
-            FilterChip(routeShowPackages, { routeShowPackages = !routeShowPackages },
-                label = { Text(I18n.tr("Имена пакетов")) })
-            val filtered = remember(routeApps, routeQuery) {
-                RoutingAppListPolicy.visible(routeApps.orEmpty(), routeQuery)
-            }
-            val duplicateNames = remember(routeApps) { RoutingAppListPolicy.duplicateNames(routeApps.orEmpty()) }
-            when {
-                routeAppsFailed -> Text(I18n.tr("Не удалось загрузить список программ"), color = MaterialTheme.colorScheme.error)
-                routeApps == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                filtered.isEmpty() -> Text(I18n.tr("Подходящие приложения не найдены."), style = MaterialTheme.typography.bodyMedium)
-                else -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    items(filtered, key = { it.second }) { (label, packageId) ->
-                        RoutingAppRow(label, packageId, routeIcons,
-                            RoutingAppListPolicy.showPackage(label, packageId, duplicateNames, routeQuery, routeShowPackages),
-                            onClick = {
-                                routeCandidate = packageId
-                                routeResult = null
-                            })
-                    }
-                }
-            }
-        } else {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val label = routeApps?.firstOrNull { it.second == pkg }?.first ?: pkg
-                RoutingAppRow(label, pkg, routeIcons, showPackage = true, onClick = {
-                    routeCandidate = null
-                    routeResult = null
-                })
-                TextButton({ routeCandidate = null; routeResult = null }, Modifier.heightIn(min = 48.dp)) {
-                    Text(I18n.tr("Изменить приложение"))
-                }
-                OutlinedTextField(routeTarget, { routeTarget = it; routeResult = null },
-                    Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(I18n.tr("Домен или IP-адрес")) },
-                    placeholder = { Text(I18n.tr("example.org или 203.0.113.5")) })
-                OutlinedTextField(routePort, { routePort = it.filter(Char::isDigit).take(5); routeResult = null },
-                    Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(I18n.tr("Порт (необязательно)")) })
-                Segmented(listOf("TCP", "UDP"), if (routeProtocol == "tcp") 0 else 1) {
-                    routeProtocol = if (it == 0) "tcp" else "udp"
-                    routeResult = null
-                }
-                val validPort = routePort.isBlank() || routePort.toIntOrNull()?.let { it in 1..65535 } == true
-                if (!validPort) Text(I18n.tr("Порт вне диапазона 1–65535."), color = Pal.Red, style = MaterialTheme.typography.bodySmall)
-                FilledTonalButton({
-                    routeResult = model.explain(pkg, routeTarget, routePort.toIntOrNull(), routeProtocol)
-                }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = routeTarget.isNotBlank() && validPort) {
-                    Text(I18n.tr("Проверить маршрут"))
-                }
-                routeResult?.let { result -> RouteExplanationFlow(result) }
-                Text(I18n.tr("DNS IPv4: UNKNOWN · DNS IPv6: UNKNOWN · реальный трафик: UNKNOWN"),
-                    style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
-                Text(I18n.tr("Геобазы, DNS-разрешение, sniffing, правила на сервере и фактическая сеть не проверены. Результат только по текущим сохранённым настройкам; при активном VPN изменения могут ещё не примениться."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            }
-        }
-    }
+    if (routePreview) RoutingPreviewDialog(packageManager, ui, model::explain) { routePreview = false }
     appsEditing?.takeIf { it.entry == AppsPickerEntry.ROUTING }?.let { AppPicker(it, model::toggleApp, model::saveApps, model::closeApps) }
     bankPlan?.let { confirmation ->
         val plan = confirmation.plan
@@ -584,71 +485,3 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
 }
 
 // ================================================================ Настройки
-
-
-/** Presentation-only disclosure. Opening a group never invokes a routing action. */
-@Composable
-private fun RoutingAdvancedSection(title: String, summary: String, expanded: Boolean,
-                                   onToggle: () -> Unit, help: String? = null,
-                                   content: @Composable () -> Unit) {
-    var showHelp by remember { mutableStateOf(false) }
-    Panel(Modifier.padding(bottom = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).heightIn(min = VitrumVisualTokens.TOUCH_MIN.dp)
-                .semantics { stateDescription = I18n.tr(if (expanded) "Развёрнуто" else "Свёрнуто") }
-                .clickable(role = Role.Button, onClick = onToggle)
-                .padding(horizontal = VitrumVisualTokens.CONTENT_PADDING.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(I18n.tr(title), style = MaterialTheme.typography.titleSmall)
-                    Text(summary, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(RayIcons.Chevron, null, Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (help != null) IconButton({ showHelp = true }, Modifier.size(48.dp)) {
-                Icon(RayIcons.Info, I18n.tr("Что это?"), Modifier.size(17.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (expanded) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            content()
-        }
-    }
-    if (showHelp && help != null) RayInfoDialog(
-        title = I18n.tr(title), message = I18n.tr(help), onDismiss = { showHelp = false })
-}
-
-/** Slot keys remain unique even for duplicate values. Menu state belongs to the actual Rule reference,
- * not another equal rule occupying the same list position after a reorder or refresh. */
-internal class RoutingRuleIdentity(private val rule: Rule) {
-    override fun equals(other: Any?): Boolean = other is RoutingRuleIdentity && other.rule === rule
-    override fun hashCode(): Int = System.identityHashCode(rule)
-}
-
-/** A continuous panel assembled from independently lazy rows. Interior rows draw only side outlines;
- * the first and last segments retain the design-system corner radii. */
-@Composable
-private fun RoutingRuleSegment(first: Boolean, last: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    val corner = CornerSize(0.dp)
-    val large = MaterialTheme.shapes.large
-    val shape = large.copy(
-        topStart = if (first) large.topStart else corner,
-        topEnd = if (first) large.topEnd else corner,
-        bottomStart = if (last) large.bottomStart else corner,
-        bottomEnd = if (last) large.bottomEnd else corner
-    )
-    val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f)
-    val edge = if (first || last) Modifier.border(1.dp, outline, shape) else Modifier.drawBehind {
-        val width = 1.dp.toPx()
-        drawLine(outline, androidx.compose.ui.geometry.Offset(width / 2, 0f),
-            androidx.compose.ui.geometry.Offset(width / 2, size.height), strokeWidth = width)
-        drawLine(outline, androidx.compose.ui.geometry.Offset(size.width - width / 2, 0f),
-            androidx.compose.ui.geometry.Offset(size.width - width / 2, size.height), strokeWidth = width)
-    }
-    Column(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow).then(edge),
-        content = content)
-}
