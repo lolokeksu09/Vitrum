@@ -1,6 +1,7 @@
 package app.rayclient
 
 import java.io.IOException
+import java.net.ProtocolFamily
 import java.net.StandardProtocolFamily
 import java.net.SocketAddress
 import java.nio.channels.Channels
@@ -25,7 +26,11 @@ class UnixProbeContractTest {
         val dir = Files.createTempDirectory("vitrum-unix-")
         val socket = dir.resolve("p.sock")
         try {
-            ServerSocketChannel.open(StandardProtocolFamily.UNIX).use { server ->
+            // The host-JDK overload is also absent from the Android compile stubs.
+            val listener = ServerSocketChannel::class.java
+                .getMethod("open", ProtocolFamily::class.java)
+                .invoke(null, StandardProtocolFamily.UNIX) as ServerSocketChannel
+            listener.use { server ->
                 // Android's compile stubs omit this host-JDK type; resolve it only on the JVM.
                 // Missing support fails the test rather than skipping the real socket exchange.
                 val address = Class.forName("java.net.UnixDomainSocketAddress")
