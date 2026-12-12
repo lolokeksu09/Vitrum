@@ -447,33 +447,22 @@ class RayVpnService : VpnService() {
             Triple(previous, target, session)
         }
 
-        if (runCatching { prepare(g, target) }.isFailure) {
-            if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-            return restoreManualSwitch(g, previous, previousSession, "не удалось подготовить новый сервер")
+        val attempt = switchAttempt(g, target).manual()
+        val candidatePid = when (attempt) {
+            is VpnSwitchAttemptResult.Verified -> attempt.pid
+            VpnSwitchAttemptResult.Cancelled -> return null
+            is VpnSwitchAttemptResult.Failed -> {
+                if (attempt.reason == VpnSwitchFailure.PREPARATION &&
+                    !ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
+                val why = when (attempt.reason) {
+                    VpnSwitchFailure.PREPARATION -> "не удалось подготовить новый сервер"
+                    VpnSwitchFailure.LAUNCH -> "Xray нового сервера не запустился"
+                    VpnSwitchFailure.DEAD -> "Xray нового сервера завершился"
+                    VpnSwitchFailure.NO_REPLY -> "новый сервер не ответил через Xray"
+                }
+                return restoreManualSwitch(g, previous, previousSession, why)
+            }
         }
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-
-        if (!retireProcess(g)) return null
-        Thread.sleep(300)
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!relaunch(g, recoverableFailure = true))
-            return restoreManualSwitch(g, previous, previousSession, "Xray нового сервера не запустился")
-        Thread.sleep(1500)
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-
-        val candidatePid = pid
-        if (!Native.isRunning(candidatePid)) {
-            if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-            if (!clearDeadProcess(g, candidatePid)) return null
-            return restoreManualSwitch(g, previous, previousSession, "Xray нового сервера завершился")
-        }
-        // A running process is not enough: require a reply from the new route.
-        var replied = probeOk(6000).ms >= 0
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!replied) replied = probeOk(6000).ms >= 0
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!replied || pid != candidatePid || !Native.isRunning(candidatePid))
-            return restoreManualSwitch(g, previous, previousSession, "новый сервер не ответил через Xray")
 
         val committed = synchronized(pidLock) {
             if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null) || pid != candidatePid)
@@ -499,35 +488,19 @@ class RayVpnService : VpnService() {
     /** Attempt to recover the earlier server without dropping Android TUN. */
     private fun restoreManualSwitch(g: Int, previous: Server, previousSession: Long, why: String): String? {
         if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (runCatching { prepare(g, previous) }.isFailure) {
-            manualSwitchFailClosed(g, "$why; прежний сервер не удалось подготовить")
-            return null
-        }
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!retireProcess(g)) return null
-        Thread.sleep(300)
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!relaunch(g, recoverableFailure = true)) {
-            manualSwitchFailClosed(g, "$why; восстановление Xray не удалось")
-            return null
-        }
-        Thread.sleep(1500)
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        val restorePid = pid
-        if (!Native.isRunning(restorePid)) {
-            if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-            if (!clearDeadProcess(g, restorePid)) return null
-            manualSwitchFailClosed(g, "$why; прежний Xray завершился")
-            return null
-        }
-        // Restoring the process alone is not proof that the old route still works.
-        var restored = probeOk(6000).ms >= 0
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!restored) restored = probeOk(6000).ms >= 0
-        if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null)) return null
-        if (!restored || pid != restorePid || !Native.isRunning(restorePid)) {
-            manualSwitchFailClosed(g, "$why; прежний сервер не ответил")
-            return null
+        val restorePid = when (val attempt = switchAttempt(g, previous).manual()) {
+            is VpnSwitchAttemptResult.Verified -> attempt.pid
+            VpnSwitchAttemptResult.Cancelled -> return null
+            is VpnSwitchAttemptResult.Failed -> {
+                val detail = when (attempt.reason) {
+                    VpnSwitchFailure.PREPARATION -> "прежний сервер не удалось подготовить"
+                    VpnSwitchFailure.LAUNCH -> "восстановление Xray не удалось"
+                    VpnSwitchFailure.DEAD -> "прежний Xray завершился"
+                    VpnSwitchFailure.NO_REPLY -> "прежний сервер не ответил"
+                }
+                manualSwitchFailClosed(g, "$why; $detail")
+                return null
+            }
         }
         synchronized(pidLock) {
             if (!ManualSwitchEpoch.mayProceed(g, gen, pfd != null) || pid != restorePid)
@@ -816,25 +789,24 @@ class RayVpnService : VpnService() {
         return true
     }
 
+    /** Candidate attempts share the existing session checks; commits stay in this service. */
+    private fun switchAttempt(g: Int, server: Server) = VpnSwitchAttempt(
+        current = { ManualSwitchEpoch.mayProceed(g, gen, pfd != null) },
+        prepare = { prepare(g, server) },
+        retire = { retireProcess(g) },
+        launch = { relaunch(g, recoverableFailure = true) },
+        pid = { pid },
+        alive = Native::isRunning,
+        clearDead = { clearDeadProcess(g, it) },
+        probe = { probeOk(6000).ms >= 0 }
+    )
+
     /** A failed spawn is recoverable here: the next candidate must still get a chance. */
-    private fun attemptFailoverServer(g: Int, server: Server): Boolean {
-        val current = { FailoverEpoch.canModify(g, gen, pfd != null) }
-        if (!current()) return false
-        val prepared = runCatching { prepare(g, server) }.isSuccess
-        if (!current() || !prepared) return false
-        if (!beginXrayRestart(g) || !retireProcess(g)) return false
-        Thread.sleep(300)
-        if (!current() || !relaunch(g, recoverableFailure = true)) return false
-        Thread.sleep(1500)
-        if (!current()) return false
-        val candidatePid = pid
-        if (!Native.isRunning(candidatePid)) return false
-        var replied = probeOk(6000).ms >= 0
-        if (!current()) return false
-        if (!replied) replied = probeOk(6000).ms >= 0
-        if (!current()) return false
-        return replied && pid == candidatePid && Native.isRunning(candidatePid)
-    }
+    private fun attemptFailoverServer(g: Int, server: Server): Boolean =
+        switchAttempt(g, server).automatic(
+            current = { FailoverEpoch.canModify(g, gen, pfd != null) },
+            begin = { beginXrayRestart(g) }
+        )
 
     private fun speedMon(g: Int) = runVpnTrafficMonitor(
         this, g, sessions, { pfd != null }, ::updateNotification
