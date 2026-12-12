@@ -1,5 +1,8 @@
 package app.rayclient
 
+/** PROCEED means permission to continue the existing restart, not verified connectivity. */
+internal enum class RouteRestartDecision { ABORTED, DEFERRED, PROCEED }
+
 /** One generation and one lock for session-owned commits; do not hold it during DNS or probes. */
 internal class VpnSessionGate {
     val lock = Any()
@@ -15,6 +18,18 @@ internal class VpnSessionGate {
         else {
             cleanup(++generation)
             true
+        }
+    }
+
+    /** Keep the final eligibility check and existing child retirement under the callback/session lock.
+     * A callback already committed before entry must be reflected in the decision. */
+    fun admitRouteRestart(expected: Int, tunnelOpen: () -> Boolean,
+                          eligible: () -> Boolean, retireChild: () -> Boolean): RouteRestartDecision = synchronized(lock) {
+        when {
+            generation != expected || !tunnelOpen() -> RouteRestartDecision.ABORTED
+            !eligible() -> RouteRestartDecision.DEFERRED
+            retireChild() -> RouteRestartDecision.PROCEED
+            else -> RouteRestartDecision.ABORTED
         }
     }
 

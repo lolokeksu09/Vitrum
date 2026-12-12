@@ -251,19 +251,24 @@ class RayVpnService : VpnService() {
     }
 
     /** Network and periodic restarts use the same TUN-preserving lifecycle. */
-    private fun restartCurrentRoute(g: Int, name: String, message: String): Boolean {
-        if (!sessions.commit(g) {
+    private fun restartCurrentRoute(g: Int, name: String, message: String,
+                                    eligible: () -> Boolean, onBegin: () -> Unit): RouteRestartDecision {
+        val admission = sessions.admitRouteRestart(g, { pfd != null }, eligible) {
+            onBegin()
             beginXrayRestart(g)
             state = message
             updateNotification(state)
-        }) return false
-        if (!retireProcess(g)) return false
+            // Child retirement already uses pidLock. Keep that existing lock
+            // across admission as well, so committed network loss cannot slip into the gap.
+            retireProcess(g)
+        }
+        if (admission != RouteRestartDecision.PROCEED) return admission
         Thread.sleep(300)
-        if (g != gen || pfd == null) return false
-        if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return false
-        if (!relaunch(g)) return false
+        if (g != gen || pfd == null) return RouteRestartDecision.ABORTED
+        if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return RouteRestartDecision.ABORTED
+        if (!relaunch(g)) return RouteRestartDecision.ABORTED
         Thread.sleep(1500)
-        return confirmRelaunch(g, name)
+        return if (confirmRelaunch(g, name)) RouteRestartDecision.PROCEED else RouteRestartDecision.ABORTED
     }
 
     /** Never announce a restarted process after STOP or after its PID already died. */
@@ -668,19 +673,21 @@ class RayVpnService : VpnService() {
                 }
                 continue
             }
-            val changed = synchronized(pidLock) {
-                if (g != gen) return
-                val (next, claimed) = NetworkEvidencePolicy.claimReconnect(networkEvidence, AppState.reconnectNet)
-                networkEvidence = next
-                claimed
-            }
-            if (changed) {
-                wd.reset()
-                advisory.reset()
-                if (!sessions.commit(g) { failoverAdvisory = null }) return
-                if (!restartCurrentRoute(g, name, "Смена сети…")) return
-                timing.restarted()
-                continue
+            if (networkEvidence.reconnectPending) {
+                val restart = restartCurrentRoute(g, name, "Смена сети…", eligible = {
+                    val (next, claimed) = NetworkEvidencePolicy.claimReconnect(networkEvidence, AppState.reconnectNet)
+                    networkEvidence = next
+                    claimed
+                }, onBegin = {
+                    wd.reset()
+                    advisory.reset()
+                    failoverAdvisory = null
+                })
+                when (restart) {
+                    RouteRestartDecision.ABORTED -> return
+                    RouteRestartDecision.PROCEED -> { timing.restarted(); continue }
+                    RouteRestartDecision.DEFERRED -> Unit
+                }
             }
             val checkedPid = pid
             val isAlive = Native.isRunning(checkedPid)
@@ -699,13 +706,20 @@ class RayVpnService : VpnService() {
                 if (timing.stable(now)) restarts = 0
                 if (connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
                     HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
-                    // Hysteria2 по таймеру: Xray перезапускается, туннель остаётся открытым
-                    wd.reset()
-                advisory.reset()
-                if (!sessions.commit(g) { failoverAdvisory = null }) return
-                    if (!restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…")) return
-                    timing.restarted()
-                    continue
+                    // Recheck the same conditions at child retirement, not only at the first observation.
+                    val restart = restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…", eligible = {
+                        connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
+                            HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(timing.now()))
+                    }, onBegin = {
+                        wd.reset()
+                        advisory.reset()
+                        failoverAdvisory = null
+                    })
+                    when (restart) {
+                        RouteRestartDecision.ABORTED -> return
+                        RouteRestartDecision.PROCEED -> { timing.restarted(); continue }
+                        RouteRestartDecision.DEFERRED -> Unit
+                    }
                 }
                 if (AppState.autoSwitch && !switching && !wd.disabled && connected && !selectedIsAuto() && timing.probeDue(now)) {
                     timing.checked(now)
