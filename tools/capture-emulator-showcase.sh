@@ -290,50 +290,30 @@ capture_frame "home-shield-entry"
 adb shell input keyevent 4
 sleep 2
 assert_label home-shield-return "Connect"
-# Open the fullscreen offline atlas via its real visible accessibility node.
-capture atlas-before servers dark en
-dump_ui atlas-before
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-before.xml tap-contains "Server map")"
+# The removed atlas must not appear. Preserve country filtering via its existing dropdown.
+capture catalog-country-before servers dark en
+assert_label catalog-country-before "Search by name"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-country-before.xml absent "Server map" | tee -a emulator-showcase/navigation.txt
+tap_label catalog-country-open "All countries"
+dump_ui catalog-country-menu
+capture_frame "catalog-country-menu"
+point="$(python3 tools/showcase-ui-assert.py emulator-showcase/catalog-country-menu.xml tap-contains "🇩🇪 Germany")"
 adb shell input tap ${point}
 sleep 2
-dump_ui atlas-expanded
-python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml assert-contains "Schematic map based on flags in names." | tee -a emulator-showcase/navigation.txt
-capture_frame "atlas-expanded"
-adb shell pidof app.rayclient >/dev/null
-# Expand a multi-country cluster using its accessible label, then select from the country list.
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-expanded.xml tap-contains "Germany,")"
-adb shell input tap ${point}
-sleep 2
-assert_label atlas-cluster "Show all countries"
-capture_frame "atlas-cluster"
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-cluster.xml tap-contains "🇩🇪 Germany")"
-adb shell input tap ${point}
-sleep 2
-assert_label atlas-filtered "Filtered servers: 1 of 9"
-assert_label atlas-filtered "Germany · Frankfurt"
-python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml absent "Netherlands · Amsterdam" | tee -a emulator-showcase/navigation.txt
-capture_frame "atlas-filtered"
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-filtered.xml tap-contains "Server map")"
-adb shell input tap ${point}
-sleep 2
-# Dismiss without altering the current filter, then reopen and clear.
+assert_label catalog-country-filtered "Filtered servers: 1 of 9"
+assert_label catalog-country-filtered "Germany · Frankfurt"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-country-filtered.xml absent "Netherlands · Amsterdam" | tee -a emulator-showcase/navigation.txt
+capture_frame "catalog-country-filtered"
+# Closing the country menu must preserve the filter; clearing must restore the list.
+tap_label catalog-country-reopen "Germany"
 adb shell input keyevent 4
 sleep 2
-assert_label atlas-dismiss-filtered "Filtered servers: 1 of 9"
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-dismiss-filtered.xml tap-contains "Server map")"
-adb shell input tap ${point}
-sleep 2
-tap_label atlas-reset-entry "All countries"
-assert_label atlas-reset "All countries"
-assert_label atlas-reset "Netherlands · Amsterdam"
-# Back from the atlas must leave catalog selection and filters unchanged.
-dump_ui atlas-reset
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-reset.xml tap-contains "Server map")"
-adb shell input tap ${point}
-sleep 2
-adb shell input keyevent 4
-sleep 2
-assert_label atlas-back "Search by name"
+assert_label catalog-country-dismiss "Filtered servers: 1 of 9"
+tap_label catalog-country-clear-menu "Germany"
+tap_label catalog-country-reset-entry "All countries"
+assert_label catalog-country-reset "All countries"
+assert_label catalog-country-reset "Netherlands · Amsterdam"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-country-reset.xml absent "Server map" | tee -a emulator-showcase/navigation.txt
 capture catalog-empty servers dark en --es vitrum_state empty
 assert_label catalog-empty "Nothing here yet"
 capture catalog-filter-empty servers light en --es vitrum_query unmatched-fixture
@@ -354,13 +334,9 @@ assert_label catalog-quality-light "Measuring…"
 capture catalog-quality-unknown servers light en --es vitrum_state catalog-quality --es vitrum_query Finland
 assert_label catalog-quality-unknown "No data"
 set_capture_font 2.0
-capture atlas-large-before servers light ru
-dump_ui atlas-large-before
-point="$(python3 tools/showcase-ui-assert.py emulator-showcase/atlas-large-before.xml tap-contains "Карта серверов")"
-adb shell input tap ${point}
-sleep 2
-assert_label atlas-large "Карта серверов"
-capture_frame "atlas-large"
+capture catalog-country-large servers light ru
+assert_label catalog-country-large "Поиск по названию"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-country-large.xml absent "Карта серверов" | tee -a emulator-showcase/navigation.txt
 set_capture_font 1.0
 # Verify each independent service page renders its own controls.
 capture settings-service settings:service dark en
@@ -909,7 +885,7 @@ import struct
 
 folder = Path("emulator-showcase/captures")
 paths = [folder / f"{name}-android13-demo.png" for name in
-         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "atlas-expanded", "atlas-cluster", "atlas-filtered", "atlas-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "diagnostics-compact", "diagnostics-speed-expanded", "diagnostics-log-expanded", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "protection-compact", "protection-privacy-open", "protection-stability-open", "protection-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-service-memory", "settings-service-200", "appearance-dark", "appearance-light", "appearance-200", "traffic-limit-expanded", "data-compact", "data-expanded", "data-200", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
+         ["home", "servers", "routing", "shield", "settings", "game", "home-connected", "home-empty", "home-connecting", "home-switching", "home-blocked", "home-error", "home-selecting", "home-unselected", "home-width-320", "home-width-360", "home-width-411", "home-width-600", "home-320-130", "catalog-country-before", "catalog-country-menu", "catalog-country-filtered", "catalog-country-large", "catalog-empty", "catalog-filter-empty", "catalog-offline", "catalog-busy", "catalog-quality", "catalog-quality-light", "catalog-quality-unknown", "game-results", "game-comparison", "game-settings-expanded", "game-partial", "game-busy", "game-empty", "game-live", "game-200", "diagnostics", "diagnostics-compact", "diagnostics-speed-expanded", "diagnostics-log-expanded", "routing-large", "settings-large", "home-200", "servers-200", "shield-200", "routing-200", "settings-200", "routing-apps", "routing-app-picker", "routing-app-preview", "routing-rules-compact", "routing-rules-expanded", "routing-rules-200", "routing-advanced", "routing-filters-expanded", "routing-games-expanded", "routing-domain-expanded", "routing-advanced-large", "settings-auto", "automation-assignments", "automation-wifi-rules", "automation-schedule", "automation-scenarios", "automation-200", "settings-connect", "connection-help", "connection-interval", "connection-monitor", "connection-200", "settings-network", "network-dns-expanded", "network-fragment-expanded", "network-fingerprint-expanded", "network-tunnel-expanded", "network-ping-expanded", "network-200", "settings-help", "help-expanded", "help-search", "help-200", "protection-compact", "protection-privacy-open", "protection-stability-open", "protection-200", "settings-about", "about-signature", "about-privacy", "about-200", "settings-service", "settings-custom", "settings-service-memory", "settings-service-200", "appearance-dark", "appearance-light", "appearance-200", "traffic-limit-expanded", "data-compact", "data-expanded", "data-200", "settings-search", "settings-search-empty", "settings-traffic", "traffic-today", "traffic-empty", "traffic-200", "shield-history", "settings-diagnostics-200"]]
 digests = set()
 for path in paths:
     raw = path.read_bytes()

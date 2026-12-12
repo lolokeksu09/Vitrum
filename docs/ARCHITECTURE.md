@@ -143,9 +143,9 @@ No changes to native runtime ownership, process ABI, Xray, TUN or routing. The q
 
 ConnectionHero consumes UI-only state and caller slots; a single accessible action dispatches the existing ViewModel power policy. Visual mode and status text share precedence. Ornament arcs indicate state only, not percentage or verified protection. Finite theme transitions snap when the server sheet is open; no infinite animation. Existing screen-scoped timer, traffic snapshot, networking and persistence are unchanged.
 
-### V25 offline server geography
+### V25 offline server geography (historical; map UI removed in V57)
 
-The existing catalog metadata scan builds aggregate counts and last positive ping summaries. The atlas uses approximate country representative points from the pinned Google DSPL sample, not the location of servers, devices, exit nodes or auto-plan outbounds. Cell clustering is bounded to 40 cells. Unknown/missing points remain visible through the existing catalog. Country choice filters rows; it does not start or switch VPN. No new external services, dependencies or stored fields. The source and BSD license are included in the application and docs.
+The existing catalog metadata scan builds aggregate counts and last positive ping summaries. The atlas uses approximate country representative points from the pinned Google DSPL sample, not the location of servers, devices, exit nodes or auto-plan outbounds. Cell clustering is bounded to 40 cells. Unknown/missing points remain visible through the existing catalog. Country choice filters rows; it does not start or switch VPN. No new external services, dependencies or stored fields. The source and BSD license are retained with the existing geography helpers and docs. V57 removes the atlas entry, dialog and map rendering component; the existing country dropdown, filter totals and underlying metadata remain unchanged.
 
 ### V26 Smart Gaming 2.0 candidate
 
