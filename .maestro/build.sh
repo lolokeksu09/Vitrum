@@ -15,6 +15,7 @@ if src.count(needle)!=1: raise SystemExit('Unexpected ABI configuration')
 p.write_text(src.replace(needle,'abiFilters += listOf("x86_64")'))
 ABI
 echo 'UI-only x86_64 debug. No VPN traffic or ARM64 validation.' >evidence/scope.txt
+bash tools/FETCH_BINARIES.sh
 bash ./gradlew :app:assembleDebug --no-daemon --build-cache --console=plain
 apks=(app/build/outputs/apk/debug/*.apk)
 test "${#apks[@]}" -eq 1

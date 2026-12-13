@@ -1,10 +1,7 @@
 appId: app.rayclient
 name: Vitrum offline navigation
 ---
-- launchApp:
-    clearState: true
-    permissions:
-      all: deny
+# Newly installed fixture launched by run.sh on a fresh CI emulator.
 - extendedWaitUntil:
     visible: "Skip|Пропустить"
     timeout: 35000

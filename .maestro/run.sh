@@ -42,6 +42,15 @@ adb install "$RUNNER_TEMP/fixture.apk"
 pkg=app.rayclient
 adb shell dumpsys package "$pkg" | grep 'versionName=' >evidence/version.txt
 maestro --version
+# Same explicit main activity as tools/main-app-startup-smoke.sh.
+adb shell am start -W -n app.rayclient/.MainActivity
+sleep 8
+adb shell pidof app.rayclient || {
+  adb logcat -d -b crash | grep -E 'Exception|Error|app.rayclient' | head -40 || true
+  exit 1
+}
+adb shell uiautomator dump /sdcard/before.xml
+adb exec-out cat /sdcard/before.xml > evidence/before.xml
 if ! timeout 300 maestro test --format JUNIT --output evidence/maestro.xml .maestro/navigation.yaml; then
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true
   adb shell uiautomator dump /sdcard/qa.xml && adb exec-out cat /sdcard/qa.xml > evidence/hierarchy.xml || true
