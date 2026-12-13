@@ -1,0 +1,14 @@
+appId: app.rayclient
+name: Vitrum offline navigation
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: "Skip|Пропустить"
+    timeout: 35000
+- tapOn: "Skip|Пропустить"
+- assertVisible: "Add a server|Добавьте сервер"
+- tapOn: "Settings|Настройки"
+- assertVisible: "Search settings|Поиск настроек"
