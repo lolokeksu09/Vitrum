@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +47,6 @@ internal fun MainActivity.ServersTab() {
     var infoSub by remember { mutableStateOf<String?>(null) }
     val comparison by model.comparison.collectAsStateWithLifecycle()
     var showComparison by remember { mutableStateOf(false) }
-    var showAtlas by rememberSaveable { mutableStateOf(false) }
     val countries = ui.countries
     val countryNow = ui.effectiveCountry
     val favList = ui.favorites
@@ -73,9 +71,6 @@ internal fun MainActivity.ServersTab() {
                 label = { Text(I18n.tr("Поиск по названию")) }, leadingIcon = { Icon(RayIcons.Search, null) },
                 trailingIcon = { if (ui.filters.query.isNotEmpty()) IconButton({ model.search("") }) { Icon(RayIcons.Close, I18n.tr("Очистить")) } },
                 shape = RoundedCornerShape(10.dp))
-            if (ui.hasServers) {
-                ServerAtlasLauncher(ui.geography, countryNow) { showAtlas = true }
-            }
             if (!internetAvailable) {
                 RayInlineNotice(
                     I18n.tr("Нет подключения к интернету. Сохранённый список доступен; обновление и замер появятся после восстановления сети."),
@@ -288,8 +283,6 @@ internal fun MainActivity.ServersTab() {
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
-    if (showAtlas) ServerAtlasDialog(ui.geography, countryNow,
-        onDismiss = { showAtlas = false }, onCountry = { code -> model.selectCountry(code); showAtlas = false })
     if (showComparison) {
         val period by model.comparisonPeriod.collectAsStateWithLifecycle()
         val history by model.comparisonHistory.collectAsStateWithLifecycle()
