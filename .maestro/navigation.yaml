@@ -9,3 +9,21 @@ name: Vitrum offline navigation
 - assertVisible: "Add a server|Добавьте сервер"
 - tapOn: "Settings|Настройки"
 - assertVisible: "Search settings|Поиск настроек"
+# A synthetic impossible query must expose the real empty state.
+- tapOn: "Search settings|Поиск настроек"
+- inputText: "zzventryqa987654321"
+- hideKeyboard
+- assertVisible: "No results found|Ничего не найдено"
+- tapOn: "Reset search|Сбросить поиск"
+- assertNotVisible: "No results found|Ничего не найдено"
+- assertVisible: "Search settings|Поиск настроек"
+# Search uses the actual catalog and can be cleared without changing settings.
+- tapOn: "Search settings|Поиск настроек"
+- inputText: "DNS"
+- hideKeyboard
+- assertVisible: "Search results|Результаты поиска"
+- assertVisible: "Network and DNS|Сеть и DNS"
+- tapOn: "Clear search|Очистить поиск"
+- assertNotVisible: "Search results|Результаты поиска"
+- tapOn: "Home|Главная"
+- assertVisible: "Add a server|Добавьте сервер"
