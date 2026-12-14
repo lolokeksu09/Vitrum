@@ -52,8 +52,8 @@ internal fun MainActivity.JournalDialog() {
                 }
                 Segmented(listOf(I18n.tr("Трафик"), I18n.tr("События VPN")), page) { model.selectPage(it) }
                 if (page == 1) {
-                    Column {
-                        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        item { Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(I18n.tr("Последние 40 событий только в памяти процесса. IP, домены, ссылки и ключи не записываются. История исчезнет при завершении процесса."),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(I18n.tr("Смен серверов: {0}".replace("{0}", eventSummary.switches.toString())), style = MaterialTheme.typography.bodySmall)
@@ -66,9 +66,23 @@ internal fun MainActivity.JournalDialog() {
                                 onClick = { copy(model.report(events), sensitive = false) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) { Text(I18n.tr("Скопировать отчёт без адресов и ключей")) }
+                        } }
+                        if (ui.recovery.isNotEmpty()) {
+                            item {
+                                Text(I18n.tr("Хронология восстановления VPN"),
+                                    Modifier.padding(top = 12.dp, bottom = 4.dp),
+                                    style = MaterialTheme.typography.titleMedium)
+                                Text(I18n.tr("Длительность этапа, не измеренный простой интернета."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            items(ui.recovery) { interval -> VpnRecoveryCard(interval) }
+                            item {
+                                Text(I18n.tr("Все события VPN"), Modifier.padding(top = 16.dp, bottom = 4.dp),
+                                    style = MaterialTheme.typography.titleMedium)
+                            }
                         }
-                    }
-                    if (events.isEmpty()) {
+                        if (events.isEmpty()) item {
                         Panel(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                             Row(
                                 Modifier.fillMaxWidth().padding(16.dp),
@@ -84,8 +98,7 @@ internal fun MainActivity.JournalDialog() {
                                 )
                             }
                         }
-                    } else {
-                        LazyColumn(Modifier.weight(1f).padding(top = 10.dp)) {
+                        } else {
                             items(events.asReversed()) { event ->
                                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {

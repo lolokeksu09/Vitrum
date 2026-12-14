@@ -103,7 +103,8 @@ class RayVpnService : VpnService() {
                     switching = true
                     pendingSwitchId = target
                     pendingSwitchManual = !intent.getBooleanExtra(EXTRA_SWITCH_AUTOMATIC, false)
-                    VpnEventHistory.record(VpnEventType.SWITCH_REQUEST)
+                    VpnEventHistory.record(VpnEventType.SWITCH_REQUEST, reason = if (pendingSwitchManual)
+                         VpnRecoveryReason.MANUAL_SWITCH else VpnRecoveryReason.POLICY_SWITCH)
                     state = "Переключение сервера…"
                     updateNotification(state)
                 }
@@ -207,8 +208,8 @@ class RayVpnService : VpnService() {
     }
 
     /** Перезапуск Xray из `watch`: только если это всё ещё то же подключение (gen) и туннель открыт. */
-    private fun beginXrayRestart(g: Int): Boolean = sessions.commit(g) {
-        VpnEventHistory.record(VpnEventType.RECONNECTING)
+    private fun beginXrayRestart(g: Int, reason: VpnRecoveryReason? = null): Boolean = sessions.commit(g) {
+        VpnEventHistory.record(VpnEventType.RECONNECTING, reason = reason)
         ConnectionEvidence.invalidate()
         connected = false
         busy = true
@@ -235,12 +236,12 @@ class RayVpnService : VpnService() {
     }
 
     /** Network and periodic restarts use the same TUN-preserving lifecycle. */
-    private fun restartCurrentRoute(g: Int, name: String, message: String,
+    private fun restartCurrentRoute(g: Int, name: String, message: String, reason: VpnRecoveryReason,
                                     eligible: () -> Boolean, onBegin: () -> Unit): RouteRestartDecision =
         VpnRouteRestart.run(sessions, g, { pfd != null }, eligible,
             retireChild = {
                 onBegin()
-                beginXrayRestart(g)
+                beginXrayRestart(g, reason)
                 state = message
                 updateNotification(state)
                 retireProcess(g)
@@ -438,6 +439,7 @@ class RayVpnService : VpnService() {
                 state = "Подключено: $name"
                 updateNotification(state)
                 // A missing catalog entry is not a reason to terminate a live watcher.
+                VpnEventHistory.record(VpnEventType.SWITCH_CANCELLED)
                 return name
             }
             val session = since
@@ -612,7 +614,7 @@ class RayVpnService : VpnService() {
                 // prepare() may block in DNS resolution while STOP or a newer START runs.
                 if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
                 if (prepared) {
-                    if (!beginXrayRestart(g) || !retireProcess(g)) return
+                    if (!beginXrayRestart(g, VpnRecoveryReason.RELOAD) || !retireProcess(g)) return
                     Thread.sleep(300)
                     if (g != gen || pfd == null) return
                     if (!sessions.commit(g) {
@@ -625,7 +627,7 @@ class RayVpnService : VpnService() {
                 continue
             }
             if (networkEvidence.reconnectPending) {
-                val restart = restartCurrentRoute(g, name, "Смена сети…", eligible = {
+                val restart = restartCurrentRoute(g, name, "Смена сети…", VpnRecoveryReason.NETWORK_CHANGE, eligible = {
                     val (next, claimed) = NetworkEvidencePolicy.claimReconnect(networkEvidence, AppState.reconnectNet)
                     networkEvidence = next
                     claimed
@@ -658,7 +660,7 @@ class RayVpnService : VpnService() {
                 if (connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
                     HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
                     // Recheck the same conditions at child retirement, not only at the first observation.
-                    val restart = restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…", eligible = {
+                    val restart = restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…", VpnRecoveryReason.PERIODIC, eligible = {
                         connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
                             HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(timing.now()))
                     }, onBegin = {
@@ -708,7 +710,7 @@ class RayVpnService : VpnService() {
                 Thread.sleep(1000)
             } else {
                 if (processDecision == WatchProcessDecision.FAILED) { if (clearDeadProcess(g, checkedPid)) fail(g, "xray остановился", withLog = true); return }   // only current watcher can fail its session
-                if (!beginXrayRestart(g)) return
+                if (!beginXrayRestart(g, VpnRecoveryReason.PROCESS_EXIT)) return
                 val current = { g == gen && pfd != null }
                 val recovery = CrashRestart.run(restarts, current) { attempt ->
                     if (!sessions.commit(g) {
@@ -756,6 +758,7 @@ class RayVpnService : VpnService() {
             val server = AppState.servers.firstOrNull { it.id == cur && it.link == observation.link } ?: return true
             switching = true
             ConnectionEvidence.invalidate()
+            VpnEventHistory.record(VpnEventType.AUTO_SWITCH_REQUEST)
             state = "Сервер не отвечает, ищу другой…"; updateNotification(state)
             server
         }
@@ -850,7 +853,7 @@ class RayVpnService : VpnService() {
     }
     override fun onDestroy() {
         val g = advanceSession()
-        stop(g, false)
+        if (stop(g, false)) sessions.commit(g) { VpnEventHistory.record(VpnEventType.SESSION_ENDED) }
         super.onDestroy()
     }
 }
