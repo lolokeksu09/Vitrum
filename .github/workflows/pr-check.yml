@@ -28,7 +28,7 @@ jobs:
         run: python3 tools/check-kotlin-plugins.py
       - name: Test native device evidence parser and identity guards
         run: python3 tools/rust-device-evidence.py --self-test
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '21'
