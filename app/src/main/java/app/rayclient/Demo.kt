@@ -96,6 +96,10 @@ object Demo {
             "shield" -> AppState.showShield = true
             "game" -> AppState.showGame = true
             "journal" -> AppState.showJournal = true
+            "journal-recovery" -> {
+                VpnEventHistory.seedDemo()
+                AppState.showJournal = true
+            }
             "game-results", "game-partial", "game-busy", "game-live" -> {
                 // In-memory measurements deliberately generated for UI only. Demo cannot start probes or recommend a server.
                 val byId = AppState.servers.associateBy { it.id }

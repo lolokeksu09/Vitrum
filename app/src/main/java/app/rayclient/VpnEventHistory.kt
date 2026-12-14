@@ -34,7 +34,7 @@ internal enum class VpnEventType(val title: String, val problem: Boolean = false
 
 internal data class VpnEvent(val type: VpnEventType, val atMs: Long, val count: Int = 1,
     val elapsedMs: Long? = null, val firstElapsedMs: Long? = elapsedMs,
-    val reason: VpnRecoveryReason? = null)
+    val reason: VpnRecoveryReason? = null, val firstAtMs: Long = atMs)
 internal data class VpnEventSummary(val switches: Int, val problems: Int, val networkLosses: Int)
 
 internal object VpnEventPolicy {
@@ -105,6 +105,20 @@ internal object VpnEventHistory {
     @Synchronized fun record(type: VpnEventType, atMs: Long = System.currentTimeMillis(),
                              reason: VpnRecoveryReason? = null) {
         published.value = VpnEventPolicy.append(published.value, type, atMs, SystemClock.elapsedRealtime(), reason)
+    }
+
+    // Explicit synthetic scene only, guarded by the existing debuggable Demo entry.
+    @Synchronized fun seedDemo() {
+        if (!Demo.active) return
+        val t = 1_700_000_000_000L
+        published.value = listOf(
+            VpnEvent(VpnEventType.START_REQUEST, t, elapsedMs = 0),
+            VpnEvent(VpnEventType.CONNECTED, t + 1800, elapsedMs = 1800),
+            VpnEvent(VpnEventType.NETWORK_LOST, t + 4000, elapsedMs = 4000),
+            VpnEvent(VpnEventType.NETWORK_AVAILABLE, t + 7000, elapsedMs = 7000),
+            VpnEvent(VpnEventType.AUTO_SWITCH_REQUEST, t + 8000, elapsedMs = 8000),
+            VpnEvent(VpnEventType.AUTO_SWITCH_RESTORED, t + 11000, elapsedMs = 11000)
+        )
     }
 
     @Synchronized fun clear() { published.value = emptyList() }

@@ -56,7 +56,9 @@ class VpnRecoveryTimelineTest {
         events = VpnEventPolicy.append(events, VpnEventType.NETWORK_LOST, 100, 200)
         events = VpnEventPolicy.append(events, VpnEventType.NETWORK_AVAILABLE, 50, 400)
         assertEquals(2, events.first().count)
-        assertEquals(300L, VpnRecoveryTimeline.analyze(events).single().durationMs)
+        val row = VpnRecoveryTimeline.analyze(events).single()
+        assertEquals(300L, row.durationMs)
+        assertEquals(900L, row.startedAtMs)
     }
 
     @Test fun blockedOrCancelledSwitchNeverClaimsVerifiedRoute() {

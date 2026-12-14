@@ -58,7 +58,7 @@ internal object VpnRecoveryTimeline {
             val stop = end?.elapsedMs
             val duration = if (start != null && stop != null && start >= 0 && stop >= start)
                 stop - start else null
-            rows += p.index to VpnRecoveryInterval(p.reason, p.event.atMs, outcome, duration)
+            rows += p.index to VpnRecoveryInterval(p.reason, p.event.firstAtMs, outcome, duration)
         }
         fun endOperation(event: VpnEvent, outcome: VpnRecoveryOutcome) {
             finish(operation, event, outcome)
