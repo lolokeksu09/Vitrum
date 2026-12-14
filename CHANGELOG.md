@@ -1,5 +1,15 @@
 # Vitrum Changelog
 
+## Vitrum 2.2.5 (307) — integrated refactoring and QA candidate (not published)
+
+[Scope and release gates](docs/releases/v2.2.5.md).
+
+- V57 (#347): remove server map and retain country filtering.
+- V58–V59 (#348–349): separate UI components and root composition from MainActivity.
+- V60–V62 (#350–352): isolate session monitors, child restart orchestration and manual/automatic candidate verification; preserve existing VPN policies. Restore original rollback message templates to satisfy unchanged translation checks.
+- Maestro (#353, #358): Android 13 offline navigation, settings search, empty result/reset and return to Home; provision disposable emulator and verify foreground focus.
+- Exact candidate CI, signed build and physical acceptance pending.
+
 ## Vitrum 2.2.4 (306) — integrated reliability and QA testing pre-release (2026-12-12)
 
 [Scope and release gates](docs/releases/v2.2.4.md). V51–V55 and Visual, Performance and Reliability QA integrated; final predecessor main PR checks passed.
