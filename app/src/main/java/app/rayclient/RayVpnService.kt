@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -785,49 +784,9 @@ class RayVpnService : VpnService() {
         }
     }
 
-    /** Игровой режим: постоянный туннель через служебный сокет, замер раз в 2 с; пинг, джиттер и потери в приложении и в уведомлении. */
-    private fun gameMon(g: Int, name: String) {
-        var tun: Tunnel? = null; var tgt = ""; var lastNote = 0L
-        var owner: VpnProbeOwner? = null
-        val buf = ArrayDeque<Int>()
-        try {
-        while (g == gen && pfd != null) {   // не pid: при перезапуске Xray он на время равен 0, и мониторинг выходил насовсем
-            val captured = synchronized(pidLock) { probeOwner(g)?.takeIf { AppState.gameMode } }
-            if (captured == null) {
-                tun?.close(); tun = null; tgt = ""; owner = null; buf.clear()
-                if (!sessions.commit(g) { if (AppState.gameLive != null) AppState.gameLive = null }) return
-                try { Thread.sleep(1500) } catch (_: InterruptedException) { return }
-                continue
-            }
-            val target = AppState.gameTarget
-            if (tun == null || tgt != target || owner != captured) {
-                tun?.close(); buf.clear(); tgt = target; owner = captured; lastNote = 0L
-                if (!sessions.commit(g) { AppState.gameLive = null }) return
-                val t = GameStats.parseTarget(target) ?: Target("cp.cloudflare.com", 80, "/generate_204")
-                tun = Tunnel(Pinger.connector(captured.path), t.host, t.port, t.path, 3000).also { if (it.open() >= 0) it.ping() }   // прогрев не считается
-            }
-            val r = tun!!.ping()
-            if (r < 0 && tun.open() >= 0) tun.ping()
-            if (!sessions.commit(g) {
-                if (VpnProbeOwner.accepts(captured, probeOwner(g)) && AppState.gameTarget == target && AppState.gameMode) {
-                    buf.addLast(r); while (buf.size > 40) buf.removeFirst()
-                    val live = GameStats.live(buf.toList())
-                    AppState.gameLive = live
-                    val now = System.currentTimeMillis()
-                    if (now - lastNote > 6000) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "пинг ${live.avg} мс · джиттер ${live.jitter} мс · потери ${live.loss}%" else "нет ответа") }
-                } else {
-                    buf.clear()
-                    owner = null
-                    AppState.gameLive = null
-                }
-            }) return
-            try { Thread.sleep(2000) } catch (_: InterruptedException) { return }
-        }
-        } finally {
-            runCatching { tun?.close() }
-            sessions.commit(g) { AppState.gameLive = null }
-        }
-    }
+    private fun gameMon(g: Int, name: String) = runVpnGameMonitor(
+        g, name, sessions, { pfd != null }, { probeOwner(g) }, ::updateNotification
+    )
 
     /** Try all candidates, then the previous route. Every failure preserves Android TUN. */
     private fun failover(g: Int, observation: VpnProbeOwner): Boolean {
@@ -898,35 +857,9 @@ class RayVpnService : VpnService() {
         return replied && pid == candidatePid && Native.isRunning(candidatePid)
     }
 
-    /** Скорость для главного экрана считается здесь, а не в интерфейсе: график не обнуляется при смене вкладки. */
-    private fun speedMon(g: Int) {
-        val uid = android.os.Process.myUid()
-        val startedAt = System.nanoTime()
-        val sampler = VpnTrafficSampler(TrafficStats.getUidRxBytes(uid), TrafficStats.getUidTxBytes(uid), startedAt)
-        if (!sessions.commit(g) { Speed.reset() }) return
-        val maintenance = VpnTrafficMaintenance(startedAt)
-        var mobile = TrafficLog.mobileNow(this); var step = 0   // тип сети для статистики (Wi-Fi или мобильная) проверяется раз в 5 секунд
-        try {
-        while (g == gen && pfd != null) {
-            try { Thread.sleep(1000) } catch (_: InterruptedException) { return }
-            if (g != gen || pfd == null) return
-            if (step++ % 5 == 4) mobile = TrafficLog.mobileNow(this)
-            val r = TrafficStats.getUidRxBytes(uid); val x = TrafficStats.getUidTxBytes(uid); val now = System.nanoTime()
-            val sample = sampler.sample(r, x, now)
-            val d = sample.downPerSecond; val u = sample.upPerSecond
-            if (!sessions.commit(g) {
-                Speed.add(d, u, sample.sessionTotal)
-                if (sample.hasTrafficDelta) TrafficLog.add(TrafficLog.today(), sample.rxDelta, sample.txDelta, mobile)
-                // «Показывать скорость в уведомлении» (по умолчанию выключено): раз в секунду, только пока подключено
-                if (AppState.notifSpeed && connected && state.startsWith("Подключено")) updateNotification("$state · ↓ ${speed(d)} ↑ ${speed(u)}")
-                if (maintenance.due(now)) {
-                    TrafficLog.save(this)
-                    TrafficLimit.check(this)
-                }
-            }) return
-        }
-        } finally { sessions.commit(g) { TrafficLog.save(this) } }
-    }
+    private fun speedMon(g: Int) = runVpnTrafficMonitor(
+        this, g, sessions, { pfd != null }, ::updateNotification
+    )
 
     /** Shared terminal runtime cleanup under pidLock. TUN ownership is deliberately separate. */
     private fun releaseRuntime() {
