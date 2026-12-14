@@ -1,8 +1,12 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-12.  
+Last synchronized: 2026-12-14.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.4](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4). Physical upgrade and network acceptance remain open.
+
+## Current candidate
+
+2.2.5 (307): V57–V62 and extended Maestro integrated in predecessor main `92b4f5b6b1391b368481b364d106832889998a01`. V62 and corrected Maestro exact-head CI passed; combined main and release-preparation checks must be verified separately. Physical acceptance and signed build pending. See [2.2.5 candidate](releases/v2.2.5.md). Preserve existing 2.2.4 tag and assets.
 
 ## Current testing release
 
