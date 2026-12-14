@@ -492,13 +492,13 @@ class RayVpnService : VpnService() {
             is VpnSwitchAttemptResult.Verified -> attempt.pid
             VpnSwitchAttemptResult.Cancelled -> return null
             is VpnSwitchAttemptResult.Failed -> {
-                val detail = when (attempt.reason) {
-                    VpnSwitchFailure.PREPARATION -> "прежний сервер не удалось подготовить"
-                    VpnSwitchFailure.LAUNCH -> "восстановление Xray не удалось"
-                    VpnSwitchFailure.DEAD -> "прежний Xray завершился"
-                    VpnSwitchFailure.NO_REPLY -> "прежний сервер не ответил"
+                val message = when (attempt.reason) {
+                    VpnSwitchFailure.PREPARATION -> "$why; прежний сервер не удалось подготовить"
+                    VpnSwitchFailure.LAUNCH -> "$why; восстановление Xray не удалось"
+                    VpnSwitchFailure.DEAD -> "$why; прежний Xray завершился"
+                    VpnSwitchFailure.NO_REPLY -> "$why; прежний сервер не ответил"
                 }
-                manualSwitchFailClosed(g, "$why; $detail")
+                manualSwitchFailClosed(g, message)
                 return null
             }
         }
