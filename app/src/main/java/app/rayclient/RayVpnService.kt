@@ -57,8 +57,9 @@ class RayVpnService : VpnService() {
     }
 
     @Volatile private var pfd: ParcelFileDescriptor? = null
-    @Volatile private var pid = 0
     private val sessions = VpnSessionGate()
+    private val child = VpnChildProcess(sessions, Native::stop)
+    private val pid: Int get() = child.pid
     private val gen: Int get() = sessions.generation
     private val workers = VpnSessionWorkers()
     @Volatile private var pendingSwitchId: String? = null
@@ -213,31 +214,15 @@ class RayVpnService : VpnService() {
         busy = true
     }
 
-    /** Detach only the process of the active generation; a stale watcher cannot retire a new PID. */
-    private fun retireProcess(g: Int): Boolean = synchronized(pidLock) {
-        if (g != gen || pfd == null) return false
-        val old = pid
-        // Do not publish a detached handle until termination has completed.
-        // A newer start must not reuse config/socket/TUN while the old child is being stopped.
-        Native.stop(old)
-        pid = 0
-        true
-    }
+    private fun retireProcess(g: Int): Boolean = child.retire(g) { pfd != null }
 
-    private fun clearDeadProcess(g: Int, checked: Int): Boolean {
-        synchronized(pidLock) {
-            if (g != gen || pid != checked) return false
-            pid = 0
-            return true
-        }
-    }
+    private fun clearDeadProcess(g: Int, checked: Int): Boolean = child.clearDead(g, checked)
 
     private fun relaunch(g: Int, recoverableFailure: Boolean = false): Boolean {
         val spawned = synchronized(pidLock) {
             if (g != gen || pfd == null) return false
             if (!beginXrayRestart(g)) return false
-            pid = launch()
-            pid
+            child.spawn(::launch)
         }
         // fork() can return -1; otherwise the watcher would exit on pid <= 0
         // while the old connected status might remain visible.
@@ -251,24 +236,18 @@ class RayVpnService : VpnService() {
 
     /** Network and periodic restarts use the same TUN-preserving lifecycle. */
     private fun restartCurrentRoute(g: Int, name: String, message: String,
-                                    eligible: () -> Boolean, onBegin: () -> Unit): RouteRestartDecision {
-        val admission = sessions.admitRouteRestart(g, { pfd != null }, eligible) {
-            onBegin()
-            beginXrayRestart(g)
-            state = message
-            updateNotification(state)
-            // Child retirement already uses pidLock. Keep that existing lock
-            // across admission as well, so committed network loss cannot slip into the gap.
-            retireProcess(g)
-        }
-        if (admission != RouteRestartDecision.PROCEED) return admission
-        Thread.sleep(300)
-        if (g != gen || pfd == null) return RouteRestartDecision.ABORTED
-        if (!sessions.commit(g) { File(Pinger.probePath).delete() }) return RouteRestartDecision.ABORTED
-        if (!relaunch(g)) return RouteRestartDecision.ABORTED
-        Thread.sleep(1500)
-        return if (confirmRelaunch(g, name)) RouteRestartDecision.PROCEED else RouteRestartDecision.ABORTED
-    }
+                                    eligible: () -> Boolean, onBegin: () -> Unit): RouteRestartDecision =
+        VpnRouteRestart.run(sessions, g, { pfd != null }, eligible,
+            retireChild = {
+                onBegin()
+                beginXrayRestart(g)
+                state = message
+                updateNotification(state)
+                retireProcess(g)
+            },
+            clearProbe = { File(Pinger.probePath).delete() },
+            relaunch = { relaunch(g) },
+            confirm = { confirmRelaunch(g, name) })
 
     /** Never announce a restarted process after STOP or after its PID already died. */
     private fun confirmRelaunch(g: Int, name: String): Boolean {
@@ -412,7 +391,7 @@ class RayVpnService : VpnService() {
                 pfd = b.establish() ?: return fail(g, "система не выдала TUN (VPN отозван или нет разрешения)")
                 oldTun?.let { runCatching { it.close() } }
                 if (Build.VERSION.SDK_INT >= 29) { alwaysOn = isAlwaysOn; lockdown = isLockdownEnabled }
-                pid = launch()
+                child.spawn(::launch)
             }
             Thread.sleep(1500)
             // alive() уже убрал завершившийся процесс: его PID больше не наш, kill по нему слать нельзя
@@ -864,9 +843,7 @@ class RayVpnService : VpnService() {
     /** Shared terminal runtime cleanup under pidLock. TUN ownership is deliberately separate. */
     private fun releaseRuntime() {
         ConnectionEvidence.invalidate()
-        val p = pid
-        Native.stop(p)
-        pid = 0
+        child.release()
         unregisterNet()
         ConnLog.stopReader(); ConnLog.clear(); runCatching { File(filesDir, "access.log").delete() }
         runCatching { Health.save(this) }
