@@ -32,10 +32,22 @@ for i in {1..80}; do
   sleep 3
 done
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-echo 'ANDROID_READY' 
+echo 'ANDROID_READY'
+# Provision only the disposable GitHub-hosted emulator. A delayed Google SDK
+# setup activity can otherwise steal focus from Vitrum after am start succeeds.
+test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 33
+adb shell settings put global device_provisioned 1
+adb shell settings --user 0 put secure user_setup_complete 1
+if adb shell pm path com.google.android.sdksetup | grep -q '^package:'; then
+  adb shell am force-stop --user 0 com.google.android.sdksetup
+  adb shell pm disable-user --user 0 com.google.android.sdksetup
+  adb shell pm list packages -d --user 0 | tr -d '\r' | grep -Fx 'package:com.google.android.sdksetup'
+fi
+test "$(adb shell settings get global device_provisioned | tr -d '\r')" = 1
+test "$(adb shell settings --user 0 get secure user_setup_complete | tr -d '\r')" = 1
 adb shell input keyevent 82
 for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$k" 0; done
-test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 33
 adb shell wm size 720x1440
 adb shell wm density 300
 adb install "$RUNNER_TEMP/fixture.apk"
@@ -44,11 +56,26 @@ adb shell dumpsys package "$pkg" | grep 'versionName=' >evidence/version.txt
 maestro --version
 # Same explicit main activity as tools/main-app-startup-smoke.sh.
 adb shell am start -W -n app.rayclient/.MainActivity
-sleep 8
-adb shell pidof app.rayclient || {
+# A process ID alone is not evidence that the activity owns the screen.
+# Require two consecutive focused-window observations before starting Maestro.
+focused=0
+for i in {1..30}; do
+  focus="$(adb shell dumpsys window | grep 'mCurrentFocus=' | head -1 || true)"
+  if [[ "$focus" == *app.rayclient/* ]]; then
+    focused=$((focused + 1))
+    if [[ "$focused" -ge 2 ]]; then break; fi
+  else
+    focused=0
+  fi
+  sleep 2
+done
+printf '%s\n' "$focus" > evidence/foreground.txt
+if [[ "$focused" -lt 2 ]] || ! adb shell pidof app.rayclient; then
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true
   adb logcat -d -b crash | grep -E 'Exception|Error|app.rayclient' | head -40 || true
+  echo 'Vitrum did not acquire foreground focus' >&2
   exit 1
-}
+fi
 adb shell uiautomator dump /sdcard/before.xml
 adb exec-out cat /sdcard/before.xml > evidence/before.xml
 if ! timeout 300 maestro test --format JUNIT --output evidence/maestro.xml .maestro/navigation.yaml; then
