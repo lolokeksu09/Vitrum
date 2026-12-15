@@ -1,6 +1,16 @@
 # Vitrum Changelog
 
-## Vitrum 2.2.5 (307) — integrated refactoring and QA candidate (not published)
+## Vitrum 2.2.6 (308) — integrated VPN reliability testing candidate
+
+[Scope and release gates](docs/releases/v2.2.6.md).
+
+- V63–V68: VPN diagnostics, freshness-aware ratings, Smart Gaming quality, traffic-accounting efficiency, subscription resilience and VPN service ownership boundaries.
+- Final V68 PR 4/4 checks passed; merged into main as `e1b94d81461765b930cd09f09e6110a346745679`.
+- Version-preparation CI, signed APK and physical acceptance pending.
+
+## Vitrum 2.2.5 (307) — integrated refactoring and QA testing pre-release
+
+[Published testing APK](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.5). Official asset SHA-256: `82b2411596466efed61a182e8c0bb568a4520f3026f76f4a3d51198d9099bd0e`. Physical acceptance pending.
 
 [Scope and release gates](docs/releases/v2.2.5.md).
 
@@ -8,7 +18,7 @@
 - V58–V59 (#348–349): separate UI components and root composition from MainActivity.
 - V60–V62 (#350–352): isolate session monitors, child restart orchestration and manual/automatic candidate verification; preserve existing VPN policies. Restore original rollback message templates to satisfy unchanged translation checks.
 - Maestro (#353, #358): Android 13 offline navigation, settings search, empty result/reset and return to Home; provision disposable emulator and verify foreground focus.
-- Exact candidate CI, signed build and physical acceptance pending.
+- Signed testing release published; physical acceptance pending.
 
 ## Vitrum 2.2.4 (306) — integrated reliability and QA testing pre-release (2026-12-12)
 
