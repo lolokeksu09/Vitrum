@@ -60,3 +60,22 @@ internal class VpnTrafficMaintenance(startNanos: Long) {
         return true
     }
 }
+
+/** Session-local network attribution cache. Active accounting retains a maximum
+ * five-second observation age; idle/unsupported samples never query connectivity.
+ * Classification is approximate, as in the previous periodic network check.
+ */
+internal class VpnTrafficNetworkSampling {
+    private var at: Long? = null
+    private var mobile = false
+
+    fun mobileFor(sample: VpnTrafficSample, nowNanos: Long, read: () -> Boolean): Boolean {
+        if (!sample.hasTrafficDelta) return false
+        val previous = at
+        if (previous == null || nowNanos < previous || nowNanos - previous >= 5_000_000_000L) {
+            mobile = read()
+            at = nowNanos
+        }
+        return mobile
+    }
+}

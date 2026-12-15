@@ -11,14 +11,16 @@ internal fun runVpnTrafficMonitor(context: Context, g: Int, sessions: VpnSession
     val sampler = VpnTrafficSampler(TrafficStats.getUidRxBytes(uid), TrafficStats.getUidTxBytes(uid), startedAt)
     if (!sessions.commit(g) { Speed.reset() }) return
     val maintenance = VpnTrafficMaintenance(startedAt)
-    var mobile = TrafficLog.mobileNow(context); var step = 0   // тип сети для статистики (Wi-Fi или мобильная) проверяется раз в 5 секунд
+    val network = VpnTrafficNetworkSampling()
     try {
     while (g == sessions.generation && tunnelOpen()) {
         try { Thread.sleep(1000) } catch (_: InterruptedException) { return }
         if (g != sessions.generation || !tunnelOpen()) return
-        if (step++ % 5 == 4) mobile = TrafficLog.mobileNow(context)
         val r = TrafficStats.getUidRxBytes(uid); val x = TrafficStats.getUidTxBytes(uid); val now = System.nanoTime()
         val sample = sampler.sample(r, x, now)
+        // Do not enumerate Android networks while there are no bytes to classify.
+        // Keep the classification read outside the session lock, as before.
+        val mobile = network.mobileFor(sample, now) { TrafficLog.mobileNow(context) }
         val d = sample.downPerSecond; val u = sample.upPerSecond
         if (!sessions.commit(g) {
             Speed.add(d, u, sample.sessionTotal)

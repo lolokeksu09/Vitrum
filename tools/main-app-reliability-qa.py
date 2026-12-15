@@ -275,6 +275,41 @@ def run(apk, out):
         probe.evidence("11-back-settings", "hub")
         probe.back()
         probe.evidence("12-back-home", "home")
+        # Actual app-process memory at a fixed, explicitly disconnected workload.
+        # Keep the existing process-restoration assertions and add a separate
+        # background/return observation on the same post-restore PID/task.
+        resource_samples = []
+        report["resource_samples"] = resource_samples
+        report["resource_scope"] = "R8 x86_64 UI-only, disconnected empty home; app PSS KiB, not Xray or battery"
+        def resource_sample(phase, seconds, in_background=False):
+            started = time.monotonic()
+            time.sleep(seconds)
+            shared.ensure_alive(probe.pid)
+            state = top()
+            if in_background:
+                if not state or state["package"] != launcher:
+                    raise ValueError("Launcher lost foreground during resource sample")
+            else:
+                probe.check_identity()
+            pss = shared.parse_pss(shared.adb("shell", "dumpsys", "meminfo", "-s", probe.pid))
+            shared.ensure_alive(probe.pid)
+            state = top()
+            if in_background:
+                if not state or state["package"] != launcher:
+                    raise ValueError("Background sample changed foreground")
+            else:
+                probe.check_identity()
+            resource_samples.append({"phase": phase, "pid": probe.pid, "task": probe.task,
+                                     "settle_seconds": seconds,
+                                     "elapsed_seconds": round(time.monotonic() - started, 3),
+                                     "pss_kib": pss})
+            print(f"RESOURCE: {phase} PSS={pss} KiB, PID={probe.pid}", flush=True)
+        resource_sample("foreground", 3)
+        probe.home(launcher)
+        resource_sample("background", 15, True)
+        probe.reopen()
+        resource_sample("returned", 3)
+        probe.evidence("13-resource-return-home", "home")
         report["status"] = "PASS"
     except Exception as error:
         report["failure"] = str(error)

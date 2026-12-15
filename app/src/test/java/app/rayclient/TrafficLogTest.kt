@@ -169,6 +169,47 @@ class TrafficLogTest {
         TrafficLog.add("2026-10-07", 5, 6); TrafficLog.fromJson("не json"); assertEquals(0L to 0L, TrafficLog.lastDays(1, today))
         TrafficLog.fromJson("""{"плохая дата":[1,2],"2026-10-07":[3,4]}"""); assertEquals(3L to 4L, TrafficLog.lastDays(1, today))
     }
+    @Test fun unchangedPreferenceSkipsEditorsButChangedDataAndExternalReplacementWrite() {
+        var stored: String? = null
+        var writes = 0
+        fun save() = TrafficLog.saveIfChanged(today, { stored }) { stored = it; writes++ }
+        TrafficLog.add(today.toString(), 10, 20)
+        assertTrue(save())
+        repeat(60) { assertFalse(save()) }
+        assertEquals(1, writes)
+        TrafficLog.add(today.toString(), 1, 2)
+        assertTrue(save())
+        stored = "externally replaced"
+        assertTrue(save())
+        TrafficLog.clear()
+        assertTrue(save())
+        assertEquals("{}", stored)
+        assertEquals(4, writes)
+    }
+
+    @Test fun retentionDateChangeAndRollbackAreNotSkipped() {
+        val boundary = today.minusDays((TrafficLog.KEEP_DAYS - 1).toLong()).toString()
+        TrafficLog.add(boundary, 1, 2)
+        var stored: String? = null
+        fun save(day: LocalDate) = TrafficLog.saveIfChanged(day, { stored }) { stored = it }
+        assertTrue(save(today))
+        assertTrue(save(today.plusDays(1)))
+        assertEquals("{}", stored)
+        assertTrue(save(today))
+        assertTrue(org.json.JSONObject(stored!!).has(boundary))
+    }
+
+    @Test fun failedWriteDoesNotAcknowledgeAnUnchangedSnapshot() {
+        var stored: String? = null
+        TrafficLog.add(today.toString(), 1, 2)
+        try {
+            TrafficLog.saveIfChanged(today, { stored }) { throw IllegalStateException("write failed") }
+            fail("failure swallowed")
+        } catch (_: IllegalStateException) {}
+        assertTrue(TrafficLog.saveIfChanged(today, { stored }) { stored = it })
+        assertFalse(TrafficLog.saveIfChanged(today, { stored }) { error("unchanged write") })
+    }
+
 }
 
 class TrafficLimitTest {
