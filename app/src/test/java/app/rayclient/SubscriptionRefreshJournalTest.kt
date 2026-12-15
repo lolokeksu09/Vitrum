@@ -72,4 +72,47 @@ class SubscriptionRefreshJournalTest {
         assertEquals(setOf("b", "c"), journal.history.keys)
         assertNull(journal.states["a"])
     }
+
+    @Test fun jsonPartialKeepsBothCountsAndReasonButNewAttemptStartsClean() {
+        val journal = SubscriptionRefreshJournal()
+        val owner = key()
+        journal.begin(owner)
+        journal.set(owner, SubscriptionRefreshPhase.DOWNLOADING, ordinary = SubscriptionImportCounts(4, 1, 2))
+        journal.set(owner, SubscriptionRefreshPhase.JSON, auto = SubscriptionImportCounts(0, 3))
+        journal.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.JSON_EMPTY, preserved = true)
+        journal.set(owner, SubscriptionRefreshPhase.PARTIAL)
+        val entry = journal.history.getValue("a").single()
+        assertEquals(SubscriptionImportCounts(4, 1, 2), entry.ordinary)
+        assertEquals(SubscriptionImportCounts(0, 3), entry.auto)
+        assertTrue(entry.preserved)
+        assertEquals(SubscriptionFailure.JSON_EMPTY, entry.reason)
+        journal.begin(owner)
+        assertNull(journal.states.getValue("a").ordinary)
+        assertFalse(journal.states.getValue("a").preserved)
+    }
+
+    @Test fun finalHttpCodeIsTypedAndRetainedAcrossJsonPartialOnly() {
+        val journal = SubscriptionRefreshJournal()
+        val owner = key()
+        journal.begin(owner)
+        journal.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.HTTP, httpCode = 503)
+        journal.set(owner, SubscriptionRefreshPhase.PARTIAL)
+        assertEquals(503, journal.history.getValue("a").first().httpCode)
+        journal.begin(owner)
+        journal.set(owner, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.HTTP, httpCode = -1)
+        assertNull(journal.history.getValue("a").first().httpCode)
+        assertEquals(SubscriptionFailure.HTTP, SubscriptionErrorText.downloadReason(SubscriptionHttpFailure(403)))
+    }
+
+    @Test fun obsoleteLeaseCannotPublishCountsOrRetentionDecision() {
+        val journal = SubscriptionRefreshJournal()
+        val old = key(epoch = 1)
+        val current = key(epoch = 2)
+        journal.begin(old)
+        journal.begin(current)
+        assertFalse(journal.set(old, SubscriptionRefreshPhase.UNSUPPORTED, SubscriptionFailure.INCOMPLETE,
+            ordinary = SubscriptionImportCounts(1, 2), preserved = true))
+        assertNull(journal.states.getValue("a").ordinary)
+        assertFalse(journal.states.getValue("a").preserved)
+    }
 }

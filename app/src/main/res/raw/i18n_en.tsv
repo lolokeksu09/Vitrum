@@ -1699,3 +1699,8 @@ S	Проверок за 6 ч: {0} из {1}	Checks in 6h: {0} of {1}
 S	Максимум неответов подряд: {0}	Longest no-reply streak: {0}
 S	Оценка HTTP-серии: {0}	HTTP series score: {0}
 S	Меньшая оценка HTTP-серии лучше. Учитываются задержка, её скачки и неответы подряд.	A lower HTTP series score is better. Latency, spikes and consecutive non-responses are considered.
+S	Ответ содержит неподдерживаемые записи и не включает прежние серверы. Обновление не применено.	The response contains unsupported entries and omits previous servers. Update not applied.
+S	В ответе /json нет поддерживаемых авто-серверов.	The /json response has no supported auto servers.
+S	Прежние серверы сохранены	Previous servers preserved
+S	Распознано: {0}; отклонено: {1}	Recognized: {0}; rejected: {1}
+S	Дубликаты: {0}	Duplicates: {0}

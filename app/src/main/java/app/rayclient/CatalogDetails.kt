@@ -7,7 +7,9 @@ internal enum class SubscriptionRefreshPhase {
     val inProgress: Boolean get() = this == QUEUED || this == DOWNLOADING || this == JSON
 }
 internal data class SubscriptionRefreshStatus(val phase: SubscriptionRefreshPhase, val at: Long,
-    val reason: SubscriptionFailure? = null, val usedFallback: Boolean = false)
+    val reason: SubscriptionFailure? = null, val usedFallback: Boolean = false,
+    val ordinary: SubscriptionImportCounts? = null, val auto: SubscriptionImportCounts? = null,
+    val preserved: Boolean = false, val httpCode: Int? = null)
 
 /** Process-only journal. Callers serialize all changes with the existing AppState monitor.
  * No URL, server response, credentials, exception text or configuration is retained. */
@@ -25,12 +27,17 @@ internal class SubscriptionRefreshJournal(
     }
 
     fun set(key: SubscriptionRefreshLeases.Key, phase: SubscriptionRefreshPhase,
-            reason: SubscriptionFailure? = null, fallback: Boolean = false): Boolean {
+            reason: SubscriptionFailure? = null, fallback: Boolean = false,
+            ordinary: SubscriptionImportCounts? = null, auto: SubscriptionImportCounts? = null,
+            preserved: Boolean = false, httpCode: Int? = null): Boolean {
         if (owners[key.id] != key) return false
         val old = states[key.id]
         val entry = SubscriptionRefreshStatus(phase, now(),
             reason ?: old?.reason?.takeIf { phase == SubscriptionRefreshPhase.PARTIAL },
-            fallback || old?.usedFallback == true)
+            fallback || old?.usedFallback == true,
+            ordinary ?: old?.ordinary, auto ?: old?.auto,
+            preserved || old?.preserved == true,
+            httpCode?.takeIf { it in 100..599 } ?: old?.httpCode?.takeIf { phase == SubscriptionRefreshPhase.PARTIAL })
         states[key.id] = entry
         if (!phase.inProgress) {
             owners.remove(key.id)
@@ -64,8 +71,10 @@ internal object SubscriptionRefreshUi {
     val history get() = journal.history
     fun begin(key: SubscriptionRefreshLeases.Key) = journal.begin(key)
     fun set(key: SubscriptionRefreshLeases.Key, phase: SubscriptionRefreshPhase,
-            reason: SubscriptionFailure? = null, fallback: Boolean = false) =
-        journal.set(key, phase, reason, fallback)
+            reason: SubscriptionFailure? = null, fallback: Boolean = false,
+            ordinary: SubscriptionImportCounts? = null, auto: SubscriptionImportCounts? = null,
+            preserved: Boolean = false, httpCode: Int? = null) =
+        journal.set(key, phase, reason, fallback, ordinary, auto, preserved, httpCode)
     fun finish(key: SubscriptionRefreshLeases.Key) = journal.finish(key)
     fun clear(id: String) = journal.clear(id)
 }

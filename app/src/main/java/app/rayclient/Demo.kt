@@ -165,6 +165,13 @@ object Demo {
                         now - n * 60_000L, HealthMethod.HEAD) }
                 }
             }
+            "catalog-subscription-protected" -> {
+                val key = SubscriptionRefreshLeases.Key("demo", 1)
+                SubscriptionRefreshUi.clear("demo")
+                SubscriptionRefreshUi.begin(key)
+                SubscriptionRefreshUi.set(key, SubscriptionRefreshPhase.UNSUPPORTED,
+                    SubscriptionFailure.INCOMPLETE, ordinary = SubscriptionImportCounts(4, 2, 1), preserved = true)
+            }
             "catalog-quality" -> {
                 // Synthetic measurement states only; no probes or persistence.
                 AppState.pings["demo-0"] = -1

@@ -7,13 +7,15 @@ import java.util.Locale
 import javax.net.ssl.SSLException
 
 internal enum class SubscriptionFailure {
-    HTML, FORMAT, JSON_FORMAT, DNS, TIMEOUT, TLS, CONNECTION, DOWNLOAD, STORAGE, ACTIVE_SERVER, HTTP, QUEUE, JSON_ADDRESS
+    HTML, FORMAT, JSON_FORMAT, DNS, TIMEOUT, TLS, CONNECTION, DOWNLOAD, STORAGE, ACTIVE_SERVER, HTTP, QUEUE, JSON_ADDRESS, INCOMPLETE, JSON_EMPTY
 }
 
 /**
  * UI messages for subscription failures. Never include server-controlled response
  * content, headers, exception messages or subscription URLs in user-visible errors.
  */
+internal class SubscriptionHttpFailure(val code: Int) : java.io.IOException()
+
 internal object SubscriptionErrorText {
     fun unsupportedReason(contentType: String?): SubscriptionFailure {
         val type = contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
@@ -25,6 +27,7 @@ internal object SubscriptionErrorText {
     }
 
     fun downloadReason(error: Exception): SubscriptionFailure = when (error) {
+        is SubscriptionHttpFailure -> SubscriptionFailure.HTTP
         is UnknownHostException -> SubscriptionFailure.DNS
         is SocketTimeoutException -> SubscriptionFailure.TIMEOUT
         is SSLException -> SubscriptionFailure.TLS
@@ -46,6 +49,8 @@ internal object SubscriptionErrorText {
         SubscriptionFailure.HTTP -> "Сервис подписки вернул ошибку HTTP."
         SubscriptionFailure.QUEUE -> "Очередь обновления подписок заполнена. Повторите позже."
         SubscriptionFailure.JSON_ADDRESS -> "JSON-режим: нужен адрес https://"
+        SubscriptionFailure.INCOMPLETE -> "Ответ содержит неподдерживаемые записи и не включает прежние серверы. Обновление не применено."
+        SubscriptionFailure.JSON_EMPTY -> "В ответе /json нет поддерживаемых авто-серверов."
     }
 
     fun unsupportedResponse(contentType: String?): String = reasonText(unsupportedReason(contentType))

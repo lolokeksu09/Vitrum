@@ -57,4 +57,37 @@ class SubscriptionImportTest {
             fail("oversized response accepted")
         } catch (_: java.io.IOException) {}
     }
+
+    @Test fun detailedImportCountsMalformedUnsupportedAndDuplicateRecordsWithoutEcho() {
+        val result = SubscriptionImport.parseDetailed(
+            "\uFEFFvless://synthetic-a\n# vless://comment\n vless://synthetic-a \ntrojan://broken\nwireguard://unsupported\nhttps://example.invalid/help\nplain text", { true }) {
+            if (it.startsWith("trojan:")) error("bad record")
+            "name"
+        }
+        assertEquals(SubscriptionImportCounts(1, 2, 1), result.counts)
+        assertEquals(listOf("vless://synthetic-a"), result.candidates.map { it.link })
+    }
+
+    @Test fun ambiguousPartialResponseCannotRemovePreviousCatalog() {
+        val old = setOf("old-a", "old-b")
+        assertTrue(SubscriptionReplacementPolicy.preserve(old, setOf("old-a"), 1))
+        assertTrue(SubscriptionReplacementPolicy.preserve(old, emptySet(), 0))
+        assertTrue(SubscriptionReplacementPolicy.preserve(old, emptySet(), 4))
+        assertFalse(SubscriptionReplacementPolicy.preserve(old, setOf("old-a", "old-b", "new"), 1))
+        assertFalse(SubscriptionReplacementPolicy.preserve(old, setOf("old-a"), 0))
+        assertFalse(SubscriptionReplacementPolicy.preserve(emptySet(), setOf("new"), 1))
+    }
+
+    @Test fun partialImportCannotDeleteSelectionOrNetworkAssignmentWhenRejected() {
+        val a = "vless://a"
+        val b = "vless://b"
+        val old = listOf(Server("one", "One", a, "sub"), Server("two", "Two", b, "sub"))
+        val parsed = SubscriptionImport.parseDetailed("$a\ntrojan://bad", { true }) {
+            if (it != a) error("bad")
+            "One"
+        }
+        val fresh = SubscriptionImport.materialize(parsed.candidates, old, "sub") { "new" }
+        assertTrue(SubscriptionReplacementPolicy.preserve(old.map { it.link }.toSet(), fresh.map { it.link }.toSet(), parsed.counts.rejected))
+        assertEquals("one", fresh.single().id)
+    }
 }
