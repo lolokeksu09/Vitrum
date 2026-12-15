@@ -162,5 +162,11 @@ private fun CatalogQualityMetrics(row: CatalogRow, supportingColor: Color) {
         if (row.sampleCount >= 3) Text(I18n.tr("${(row.uptime * 100).roundToInt()}% за сутки" +
             (if (row.medianMs > 0 && row.ping == null) " · ${row.medianMs} мс" else "")),
             style = MaterialTheme.typography.labelMedium, color = supportingColor)
+        row.rating?.let { rating ->
+            Text(I18n.tr("HTTP-рейтинг: {0}/100".replace("{0}", (rating.score() * 100).roundToInt().toString())),
+                style = MaterialTheme.typography.labelMedium, color = supportingColor)
+            Text(I18n.tr("Проверок за 6 ч: {0} из {1}".replace("{0}", rating.recentCount.toString())
+                .replace("{1}", rating.count.toString())), style = MaterialTheme.typography.labelSmall, color = supportingColor)
+        }
     }
 }

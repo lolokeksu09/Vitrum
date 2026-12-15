@@ -110,8 +110,17 @@ object Pinger {
             if (!allowed()) tasks.cancel(id)
             // Rank only freshly measured targets. Do not read mutable catalog ping values for Smart Connect.
             val measured = list.mapNotNull { successful[it.id] }.filter { engine.current(it.first) }
-            val best = if (onDone == null) null else measured
-                .maxByOrNull { (target, ms) -> Health.rank(target.server.link, ms) }?.first?.server?.id
+            val best = if (onDone == null) null else {
+                val now = System.currentTimeMillis()
+                val elapsed = android.os.SystemClock.elapsedRealtime()
+                measured.filter { (target, _, measuredAt) ->
+                    AppState.pingUrl == url && SmartConnectPolicy.fresh(measuredAt, elapsed) &&
+                        (!target.server.isAuto || AppState.balancerStrategy == strategy)
+                }.maxByOrNull { (target, ms) ->
+                    if (target.server.isAuto) ServerRatingPolicy.unknown.score(ms)
+                    else Health.rank(target.server.link, ms, now)
+                }?.first?.server?.id
+            }
             val smart = if (onSmart == null) null else {
                 val now = System.currentTimeMillis()
                 val elapsed = android.os.SystemClock.elapsedRealtime()
@@ -146,9 +155,9 @@ object Pinger {
     /** Candidates include JSON auto plans, with the same favorite/rating limit for both tests. */
     fun gameCandidates(): List<Server> {
         val favorites = AppState.favs.toSet()
-        val pings = AppState.pings.toMap()
+        val now = System.currentTimeMillis()
         return ProbeCandidateOrder.choose(AppState.servers.toList(), { it.link in favorites },
-            { Health.rank(it.link, pings[it.id]?.takeIf { p -> p > 0 }) }, 10)
+            { if (it.isAuto) ServerRatingPolicy.unknown.score() else Health.rank(it.link, now = now) }, 10)
     }
 
     private var gamingBatch by androidx.compose.runtime.mutableStateOf<SmartGamingBatch?>(null)
