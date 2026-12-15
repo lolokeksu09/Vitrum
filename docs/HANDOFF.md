@@ -1,8 +1,12 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-14.  
+Last synchronized: 2026-12-15.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.4](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.5](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.5). Physical upgrade and network acceptance remain open.
+
+## Current release preparation — 2.2.6 (308)
+
+V63–V68 integrated in main at `e1b94d81461765b930cd09f09e6110a346745679`. All four final V68 PR workflows passed. Prior V63–V68 candidate sections below describe historical scope and gates, not outstanding merges. Current release scope: [2.2.6](releases/v2.2.6.md). Version preparation and post-integration CI must be checked separately. Existing published 2.2.5 remains unchanged. Signed 2.2.6 build and physical acceptance pending. No promotion to stable.
 
 ## V68 — VPN service ownership boundaries candidate
 
