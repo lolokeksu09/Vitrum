@@ -136,7 +136,23 @@ object TrafficLog {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ray", Context.MODE_PRIVATE)
     fun load(ctx: Context) = fromJson(prefs(ctx).getString(KEY, "{}") ?: "{}")
-    @Synchronized fun save(ctx: Context) { if (!AppState.frozen) prefs(ctx).edit().putString(KEY, toJson()).apply() }
+    /** Compare with the actual preference, not a speculative in-memory write flag.
+     * A cleared/replaced value or a new retention date must still be saved.
+     */
+    @Synchronized internal fun saveIfChanged(today: LocalDate, read: () -> String?, write: (String) -> Unit): Boolean {
+        val next = toJson(today)
+        if (read() == next) return false
+        write(next)
+        return true
+    }
+
+    @Synchronized fun save(ctx: Context) {
+        if (AppState.frozen) return
+        val store = prefs(ctx)
+        saveIfChanged(LocalDate.now(), { runCatching { store.getString(KEY, null) }.getOrNull() }) {
+            store.edit().putString(KEY, it).apply()
+        }
+    }
 }
 
 /** Предупреждение о месячном лимите трафика: уровни 80 % и 100 % от заданного в ГБ, каждый раз в месяц один раз. */

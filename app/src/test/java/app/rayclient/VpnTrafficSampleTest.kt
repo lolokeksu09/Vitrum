@@ -103,3 +103,47 @@ class VpnTrafficSamplerTest {
         assertFalse(maintenance.due(240_000_000_101L))
     }
 }
+
+class VpnTrafficNetworkSamplingTest {
+    private val sec = 1_000_000_000L
+    private val idle = VpnTrafficSample(0, 0, 0, 0, 0, true)
+    private val active = VpnTrafficSample(1, 0, 1, 1, 0, true)
+    private val invalid = idle.copy(accountable = false, rxDelta = 10)
+
+    @Test fun idleHourNeedsNoNetworkEnumeration() {
+        val sampling = VpnTrafficNetworkSampling()
+        var calls = 0
+        repeat(3600) { assertFalse(sampling.mobileFor(idle, it * sec) { calls++; true }) }
+        assertEquals(0, calls)
+    }
+
+    @Test fun activeSamplesReuseClassificationUntilExactBoundary() {
+        val sampling = VpnTrafficNetworkSampling()
+        var calls = 0
+        repeat(5) { assertTrue(sampling.mobileFor(active, it * sec) { calls++; true }) }
+        assertEquals(1, calls)
+        assertFalse(sampling.mobileFor(active, 5 * sec) { calls++; false })
+        assertEquals(2, calls)
+    }
+
+    @Test fun newTrafficAfterLongIdleRechecksCurrentNetwork() {
+        val sampling = VpnTrafficNetworkSampling()
+        assertTrue(sampling.mobileFor(active, 0) { true })
+        repeat(60) { assertFalse(sampling.mobileFor(idle, (it+1) * sec) { error("idle read") }) }
+        assertFalse(sampling.mobileFor(active, 61 * sec) { false })
+    }
+
+    @Test fun unsupportedCountersNeverTriggerClassificationAndClockRollbackRefreshes() {
+        val sampling = VpnTrafficNetworkSampling()
+        assertFalse(sampling.mobileFor(invalid, 0) { error("invalid read") })
+        assertTrue(sampling.mobileFor(active, 10 * sec) { true })
+        assertFalse(sampling.mobileFor(active, 9 * sec) { false })
+    }
+
+    @Test fun oneHourContinuousTrafficBoundsReadsAndPreservesClassification() {
+        val sampling = VpnTrafficNetworkSampling()
+        var reads = 0
+        repeat(3600) { assertTrue(sampling.mobileFor(active, it * sec) { reads++; true }) }
+        assertEquals(720, reads)
+    }
+}
