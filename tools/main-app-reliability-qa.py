@@ -101,6 +101,7 @@ class Probe:
             ("failure-activities.txt", ("dumpsys", "activity", "activities")),
             ("failure-window.txt", ("dumpsys", "window", "windows")),
             ("failure-pid.txt", ("pidof", PACKAGE)),
+            ("failure-processes.txt", ("dumpsys", "activity", "processes")),
         ):
             try:
                 result = subprocess.run(["adb", "shell", *args], capture_output=True, text=True, timeout=30)
@@ -242,9 +243,22 @@ def run(apk, out):
         probe.evidence("08-background-return", "backup")
         old_pid = probe.pid
         probe.home(launcher)
-        # ActivityManager kills only background app processes, retaining saved task state.
-        shared.adb("shell", "am", "kill", PACKAGE)
-        wait_state(lambda: shared.pid() is None, "old background process killed")
+        # HOME may become resumed before Android finishes moving the app to a
+        # killable background state. am kill can then be a successful no-op.
+        # Retry only the original background PID, with the launcher still on top.
+        # Never use force-stop or clear the task; the existing recovery gate remains.
+        def kill_background():
+            current = shared.pid()
+            if current is None:
+                return True
+            if current != old_pid:
+                raise ValueError("Unexpected process replacement before controlled kill")
+            foreground = top()
+            if not foreground or foreground["package"] != launcher:
+                raise ValueError("Launcher lost foreground before controlled kill")
+            shared.adb("shell", "am", "kill", PACKAGE)
+            return shared.pid() is None
+        wait_state(kill_background, "old background process killed")
         crash = shared.adb("logcat", "-d", "-b", "crash", "-v", "threadtime")
         if re.search(r"FATAL EXCEPTION|Fatal signal", crash):
             raise ValueError("Crash during controlled process termination")

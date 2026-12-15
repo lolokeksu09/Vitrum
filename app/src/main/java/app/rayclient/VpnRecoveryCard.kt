@@ -19,8 +19,10 @@ internal fun VpnRecoveryCard(interval: VpnRecoveryInterval) {
                 color = MaterialTheme.colorScheme.onSurface)
             val duration = interval.durationMs?.let { I18n.tr("${it} мс") }
                 ?: I18n.tr("Длительность неизвестна")
-            Text(DateFormat.getTimeInstance(DateFormat.MEDIUM, I18n.locale).format(Date(interval.startedAtMs)) +
-                " · " + duration, style = MaterialTheme.typography.labelSmall,
+            Text(DateFormat.getTimeInstance(DateFormat.MEDIUM, I18n.locale).format(Date(interval.startedAtMs)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(duration, style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(I18n.tr(interval.guidance), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
