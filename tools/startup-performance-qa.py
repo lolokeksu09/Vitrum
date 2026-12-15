@@ -167,8 +167,23 @@ def compare(current, previous):
     return {"status": "COMPARED", "variants": metrics}
 
 
-def api(endpoint):
-    return json.loads(command("gh", "api", "--method", "GET", endpoint))
+def api(endpoint, request=None, pause=time.sleep):
+    # Read-only API calls occasionally fail with a truncated JSON response.
+    # Retry transport/decoding failures only; never skip missing history or
+    # relax downstream artifact identity, digest or report validation.
+    if request is None:
+        request = lambda: command("gh", "api", "--method", "GET", endpoint)
+    for attempt in range(3):
+        try:
+            result = json.loads(request())
+            if not isinstance(result, dict):
+                raise ValueError("Expected GitHub API JSON object")
+            return result
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            if attempt == 2:
+                raise
+            print(f"Transient GitHub API read failure; retry {attempt + 1}/2", flush=True)
+            pause(2 ** (attempt + 1))
 
 
 def baseline_report(repo, base, current_id):
@@ -281,7 +296,26 @@ def self_test():
     assert compare(new, old)["variants"]["release"]["pss_kib"]["status"] == "WITHIN_ADVISORY_THRESHOLD"
     assert compare(old, new)["variants"]["debug"]["startup_ms"]["status"] == "IMPROVEMENT_CANDIDATE"
     assert compare(fixture(100, 50000), fixture(90, 50000))["variants"]["debug"]["startup_ms"]["status"] == "WITHIN_ADVISORY_THRESHOLD"
-    print("PASS: performance measurement and comparison self-test")
+    # Reproduce truncated API response and failed gh process; keep exhaustion fatal.
+    responses = iter(["{", subprocess.CalledProcessError(1, ["gh", "api"]), '{"artifacts": []}'])
+    waits = []
+    def transient():
+        value = next(responses)
+        if isinstance(value, Exception):
+            raise value
+        return value
+    assert api("fixture", request=transient, pause=waits.append) == {"artifacts": []}
+    assert waits == [2, 4]
+    exhausted = []
+    try:
+        api("fixture", request=lambda: "{", pause=exhausted.append)
+    except json.JSONDecodeError:
+        pass
+    else:
+        raise AssertionError("Incomplete API response accepted after retries")
+    assert exhausted == [2, 4]
+    rejects(lambda value: api("fixture", request=lambda: value, pause=lambda _: None), "[]")
+    print("PASS: performance measurement, API retry and comparison self-test")
 
 
 def main():
