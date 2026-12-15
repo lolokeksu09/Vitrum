@@ -1,9 +1,6 @@
 package app.rayclient
 
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -64,13 +61,14 @@ class RayVpnService : VpnService() {
     private val workers = VpnSessionWorkers()
     @Volatile private var pendingSwitchId: String? = null
     @Volatile private var pendingSwitchManual = true
-    @Volatile private var usesHy = false
-    @Volatile private var networkEvidence = NetworkEvidenceState<Network>()
-    private var cm: ConnectivityManager? = null
-    @Volatile private var netCb: ConnectivityManager.NetworkCallback? = null
-    private lateinit var exe: String
-    private lateinit var cfgPath: String
-    private lateinit var logFile: File
+    private val network = VpnDefaultNetworkMonitor(this, sessions,
+        established = { NetworkEvidencePolicy.established(pfd != null, since, blocked) },
+        reconnectEnabled = { AppState.reconnectNet },
+        onInvalidated = { event ->
+            ConnectionEvidence.invalidate()
+            VpnEventHistory.record(event)
+        })
+    private val runtimeConfig = VpnRuntimeConfig(this, sessions)
     @Volatile private var lastStartId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -86,7 +84,7 @@ class RayVpnService : VpnService() {
                 val g = advanceSession()
                 sessions.commit(g) {
                     pendingSwitchId = null; pendingSwitchManual = true; switching = false
-                    networkEvidence = NetworkEvidenceState()
+                    network.resetEvidence()
                     ConnectionEvidence.invalidate()
                     VpnEventHistory.record(VpnEventType.START_REQUEST)
                 }
@@ -158,19 +156,13 @@ class RayVpnService : VpnService() {
         stopSelf(lastStartId)
     }
 
-    private fun hasNetwork(): Boolean = runCatching {
-        val c = cm ?: getSystemService(ConnectivityManager::class.java)
-        val n = c.activeNetwork
-        n != null && c.getNetworkCapabilities(n)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }.getOrDefault(true)
-
     // ---------- запуск ----------
     private fun fail(g: Int, msg: String, withLog: Boolean = false) {
         synchronized(pidLock) {
         if (g != gen) return
         ConnectionEvidence.invalidate()
         VpnEventHistory.record(VpnEventType.START_FAILED)
-        val raw = if (withLog) runCatching { LogTail.read(logFile) }.getOrDefault("") else ""
+        val raw = if (withLog) runCatching { runtimeConfig.readLog() }.getOrDefault("") else ""
         logTail = raw.takeLast(1500)
         var text = if (raw.isNotBlank()) friendly(raw).ifBlank { msg } else msg
         // скачанная база не подошла (Xray не нашёл метку или не смог прочитать файл): возвращаемся на встроенную, чтобы приложение не осталось без VPN
@@ -192,11 +184,6 @@ class RayVpnService : VpnService() {
         }
         }
     }
-
-    /** Конфигурация с ключами сервера: файл только для приложения, удаляется при отключении. */
-    private fun writeConfig(text: String): String = File(filesDir, "config.json").apply {
-        SafeFileReplace.write(this, text.toByteArray(Charsets.UTF_8))
-    }.absolutePath
 
     /** Замок на смену pid: `watch` не должен запускать Xray после остановки или нового подключения (иначе два Xray на одном туннеле). */
     private val pidLock = sessions.lock
@@ -275,79 +262,12 @@ class RayVpnService : VpnService() {
         }
     }
 
-    private fun launch(): Int {
-        // предел памяти Xray: переменная окружения наследуется дочерним процессом (применяется при запуске)
-        runCatching { MemLimit.env(AppState.memLimit)?.let { android.system.Os.setenv("GOMEMLIMIT", it, true) } ?: android.system.Os.unsetenv("GOMEMLIMIT") }
-        return Native.start(exe, cfgPath, GeoData.assetDir(this), logFile.absolutePath, pfd!!.fd)
-    }
+    private fun launch(): Int = runtimeConfig.launch(pfd!!.fd)
 
-    /** Resolve/build outside the session lock; publish the config and socket only if still current. */
-    private fun prepare(g: Int, sv: Server): ParsedLink {
-        val sock = File(File(filesDir, "probe"), "main.sock")
-        val acc = File(filesDir, "access.log")
-        val accessPath = if (AppState.connLog) acc.absolutePath else null
-        val prepared = VpnConfigPreparation.build(this, sv, sock.absolutePath, accessPath) { AppState.routingOptions() }
-        if (!sessions.commit(g) {
-                sock.parentFile?.mkdirs()
-                cfgPath = writeConfig(prepared.text)
-                sock.delete()
-                acc.delete()
-                Pinger.probePath = sock.absolutePath
-                usesHy = prepared.hysteria
-            }) throw ObsoleteVpnSession()
-        return prepared.parsed
-    }
-
+    private fun prepare(g: Int, sv: Server): ParsedLink = runtimeConfig.prepare(g, sv)
 
     /** Выбранный сервер — авто: переключением между серверами занимается балансировщик Xray, поэтому своё автопереключение не нужно. */
     private fun selectedIsAuto() = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.isAuto == true
-
-    private fun registerNet() {
-        runCatching {
-            val c = getSystemService(ConnectivityManager::class.java); cm = c
-            val owner = gen
-            val cb = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    // Ignore a queued callback belonging to an unregistered/obsolete listener.
-                    synchronized(pidLock) {
-                    if (gen != owner || netCb !== this) return
-                    val change = NetworkEvidencePolicy.available(
-                        networkEvidence, network, NetworkEvidencePolicy.established(pfd != null, since, blocked),
-                        AppState.reconnectNet
-                    )
-                    networkEvidence = change.state
-                    if (change.invalidateProof) {
-                        ConnectionEvidence.invalidate()
-                        VpnEventHistory.record(VpnEventType.NETWORK_AVAILABLE)
-                    }
-                    }
-                }
-
-                override fun onLost(network: Network) {
-                    synchronized(pidLock) {
-                    if (gen != owner || netCb !== this) return
-                    val change = NetworkEvidencePolicy.lost(networkEvidence, network,
-                        NetworkEvidencePolicy.established(pfd != null, since, blocked))
-                    networkEvidence = change.state
-                    // A successful HTTP probe before network loss does not verify access now.
-                    // Defer Xray relaunch until onAvailable signals a usable replacement network.
-                    if (change.invalidateProof) {
-                        ConnectionEvidence.invalidate()
-                        VpnEventHistory.record(VpnEventType.NETWORK_LOST)
-                    }
-                    }
-                }
-            }
-            netCb = cb; c.registerDefaultNetworkCallback(cb)
-        }
-    }
-
-    private fun unregisterNet() {
-        val old = netCb
-        netCb = null
-        runCatching { old?.let { cm?.unregisterNetworkCallback(it) } }
-        networkEvidence = NetworkEvidenceState()
-    }
 
     @Synchronized private fun start(g: Int) {
         // A START worker may be queued behind STOP or a newer START. Reject it
@@ -360,16 +280,14 @@ class RayVpnService : VpnService() {
             if (!sessions.commit(g) {
                 if (!stop(g, false, keepTun = oldTun != null)) throw ObsoleteVpnSession()
                 busy = true; state = "Подключение…"; logTail = ""; hint = ""
-                logFile = File(filesDir, "xray.log")
-                logFile.writeText("")
+                runtimeConfig.initializeLog()
                 logReady = true
             }) return
             val sv = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return fail(g, "не выбран сервер")
             val parsed = try { prepare(g, sv) } catch (e: java.net.UnknownHostException) { return fail(g, "не удалось найти адрес сервера") }
             if (!sessions.commit(g) {
-                exe = xrayPath(this)
                 // Only the current generation may clean up abandoned children.
-                XrayOrphans.kill(exe)
+                runtimeConfig.initializeExecutable()
             }) return
 
             val b = Builder().setSession(parsed.name).setMtu(TunParams.orDefault(AppState.mtu))
@@ -409,7 +327,7 @@ class RayVpnService : VpnService() {
                 state = "Подключено: ${sv.name}"; connected = true; busy = false; blocked = false; since = System.currentTimeMillis()
                 VpnEventHistory.record(VpnEventType.CONNECTED)
                 updateNotification(state); tileRefresh()
-                registerNet()
+                network.register(g)
                 if (AppState.connLog) ConnLog.startReader(File(filesDir, "access.log"))
                 workers.start("VitrumVpnWatch-$g") { watch(g, sv.name) }
                 workers.start("VitrumVpnGame-$g") { gameMon(g, sv.name) }
@@ -553,7 +471,7 @@ class RayVpnService : VpnService() {
     /** Capture and compare under pidLock; never hold the lock during network IO. */
     private fun probeOwner(g: Int): VpnProbeOwner? {
         if (g != gen || pfd == null || pid <= 0 || !connected || busy || blocked ||
-            switching || networkEvidence.lost || networkEvidence.reconnectPending ||
+            switching || network.state.lost || network.state.reconnectPending ||
             reloadRequests.pending || Pinger.probePath.isBlank()) return null
         val server = AppState.servers.firstOrNull { it.id == AppState.selectedId } ?: return null
         return VpnProbeOwner(FailoverObservationOwner(since, server.id, ConnectionEvidence.token, pid),
@@ -626,11 +544,9 @@ class RayVpnService : VpnService() {
                 }
                 continue
             }
-            if (networkEvidence.reconnectPending) {
+            if (network.state.reconnectPending) {
                 val restart = restartCurrentRoute(g, name, "Смена сети…", VpnRecoveryReason.NETWORK_CHANGE, eligible = {
-                    val (next, claimed) = NetworkEvidencePolicy.claimReconnect(networkEvidence, AppState.reconnectNet)
-                    networkEvidence = next
-                    claimed
+                    network.claimReconnect(g)
                 }, onBegin = {
                     wd.reset()
                     advisory.reset()
@@ -649,7 +565,7 @@ class RayVpnService : VpnService() {
             )
             if (processDecision == WatchProcessDecision.IGNORE) return
             if (processDecision == WatchProcessDecision.RUNNING) {
-                val raw = runCatching { LogTail.read(logFile) }.getOrDefault("")
+                val raw = runCatching { runtimeConfig.readLog() }.getOrDefault("")
                 if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
                 if (!sessions.commit(g) {
                     logTail = raw.takeLast(1500)
@@ -657,12 +573,12 @@ class RayVpnService : VpnService() {
                 }) return
                 val now = timing.now()
                 if (timing.stable(now)) restarts = 0
-                if (connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
-                    HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(now))) {
+                if (connected && NetworkEvidencePolicy.allowPeriodicRestart(network.state) &&
+                    HyRestart.due(AppState.hyRestart, runtimeConfig.usesHysteria, AppState.hyRestartMin, timing.sinceStart(now))) {
                     // Recheck the same conditions at child retirement, not only at the first observation.
                     val restart = restartCurrentRoute(g, name, "Перезапуск Xray (Hysteria2)…", VpnRecoveryReason.PERIODIC, eligible = {
-                        connected && NetworkEvidencePolicy.allowPeriodicRestart(networkEvidence) &&
-                            HyRestart.due(AppState.hyRestart, usesHy, AppState.hyRestartMin, timing.sinceStart(timing.now()))
+                        connected && NetworkEvidencePolicy.allowPeriodicRestart(network.state) &&
+                            HyRestart.due(AppState.hyRestart, runtimeConfig.usesHysteria, AppState.hyRestartMin, timing.sinceStart(timing.now()))
                     }, onBegin = {
                         wd.reset()
                         advisory.reset()
@@ -680,7 +596,7 @@ class RayVpnService : VpnService() {
                         probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() }
                     } ?: continue
                     val r = HeadProbe.head(HEALTH_URL, Pinger.connector(observation.path), 5000, false)
-                    val networkAvailable = hasNetwork()
+                    val networkAvailable = network.hasNetwork()
                     var verdict: Failover.Verdict? = null
                     if (!sessions.commit(g) {
                         val current = probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() }
@@ -821,10 +737,10 @@ class RayVpnService : VpnService() {
     private fun releaseRuntime() {
         ConnectionEvidence.invalidate()
         child.release()
-        unregisterNet()
+        network.unregister()
         ConnLog.stopReader(); ConnLog.clear(); runCatching { File(filesDir, "access.log").delete() }
         runCatching { Health.save(this) }
-        runCatching { File(filesDir, "config.json").delete() }   // в конфигурации ключи сервера
+        runtimeConfig.removeConfig()
         pendingSwitchId = null; pendingSwitchManual = true
         Pinger.probePath = ""; Speed.reset()
         AppState.myIp = ""
