@@ -86,6 +86,7 @@ internal fun GameComparisonPanel(rows: List<GameRow>, modifier: Modifier = Modif
                 Text(I18n.tr("Успешные ответы: ${row.successCount}/${row.sampleCount}") +
                     " · " + I18n.tr("Выполнено замеров: ${row.sampleCount}/${SmartGamingPolicy.SERIES_SIZE}"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                GameQualityDetails(row, MaterialTheme.colorScheme.onSurfaceVariant)
                 val samples = GameAnalysisPolicy.series(row)
                 if (samples != null) {
                     GameSeriesChart(samples, SmartGamingPolicy.SERIES_SIZE, maxMs)
@@ -101,4 +102,19 @@ internal fun GameComparisonPanel(rows: List<GameRow>, modifier: Modifier = Modif
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** Show only observed statistics; incomplete series remain inspectable, not recommended. */
+@Composable
+internal fun GameQualityDetails(row: GameRow, color: androidx.compose.ui.graphics.Color) {
+    val quality = row.quality ?: return
+    fun ms(value: Int?): String = value?.let { I18n.tr("$it мс") } ?: "—"
+    Text(I18n.tr("Медиана") + ": " + ms(quality.medianMs) +
+        " · P90: " + ms(quality.p90Ms),
+        style = MaterialTheme.typography.bodySmall, color = color)
+    Text(I18n.tr("Максимум неответов подряд: {0}".replace("{0}", quality.longestNoReply.toString())),
+        style = MaterialTheme.typography.bodySmall, color = color)
+    if (SmartGamingPolicy.eligible(row)) Text(I18n.tr("Оценка HTTP-серии: {0}".replace("{0}",
+        kotlin.math.round(quality.score).toLong().toString())),
+        style = MaterialTheme.typography.labelMedium, color = color)
 }

@@ -9,7 +9,8 @@ internal object GameAnalysisPolicy {
      * Legacy/demo summary rows have no raw series; do not reconstruct them. */
     fun series(row: GameRow): List<Int>? = row.samples.takeIf {
         row.sampleCount in 1..SmartGamingPolicy.SERIES_SIZE &&
-            it.size == row.sampleCount && row.successCount == it.count { value -> value >= 0 }
+            it.size == row.sampleCount && it.all { value -> value >= -1 } &&
+            row.successCount == it.count { value -> value >= 0 }
     }
 
     fun overview(rows: List<GameRow>): GameBatchOverview {
