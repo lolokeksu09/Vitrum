@@ -122,9 +122,12 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             expectedEpoch
         }
         val owner = SubscriptionRefreshLeases.Key(s.id, epoch)
-        fun status(phase: SubscriptionRefreshPhase, reason: SubscriptionFailure? = null) = synchronized(AppState) {
+        fun status(phase: SubscriptionRefreshPhase, reason: SubscriptionFailure? = null,
+                   ordinary: SubscriptionImportCounts? = null, preserved: Boolean = false,
+                   httpCode: Int? = null) = synchronized(AppState) {
             if (allowed() && current(s, epoch))
-                SubscriptionRefreshUi.set(owner, phase, reason, fallback = urlOverride != null)
+                SubscriptionRefreshUi.set(owner, phase, reason, fallback = urlOverride != null,
+                    ordinary = ordinary, preserved = preserved, httpCode = httpCode)
         }
         fun stillCurrent() = allowed() && synchronized(AppState) { current(s, epoch) }
         status(SubscriptionRefreshPhase.DOWNLOADING)
@@ -133,6 +136,8 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             val conn = (URL(urlOverride ?: s.url).openConnection() as HttpURLConnection).also { connection = it }
             conn.connectTimeout = 15000; conn.readTimeout = 20000
             conn.setRequestProperty("User-Agent", userAgent())
+            val code = conn.responseCode
+            if (code !in 200..299) throw SubscriptionHttpFailure(code)
             val ctype = conn.contentType ?: "?"
             val headers = { n: String -> conn.getHeaderField(n)?.trim().orEmpty() }
             fun decB64(v: String) = if (v.startsWith("base64:")) runCatching { String(java.util.Base64.getDecoder().decode(v.removePrefix("base64:"))) }.getOrDefault("") else v
@@ -147,22 +152,30 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             // адреса поддержки и запасной берём только из заголовков ответа: комментарий в тексте подписки может написать любой автор текста
             val meta = SubMetaParser.parse({ n -> if (n == "fallback-url") headers(n) else hdr(n) }, s.url)
             val title = decB64(hdr("profile-title")); val announce = decB64(hdr("announce")); val support = SubMetaParser.httpsUrl(headers("support-url")) ?: ""; val routingHdr = headers("routing")
-            val candidates = SubscriptionImport.parse(text, ::stillCurrent)
+            val parsed = SubscriptionImport.parseDetailed(text, ::stillCurrent)
             val freshCount = synchronized(AppState) {
             if (!allowed() || !current(s, epoch)) return
             // сервер с той же ссылкой сохраняет id: по нему лежат замеры, а выбранный сервер не теряется
-            val fresh = SubscriptionImport.materialize(candidates, servers, s.id) { UUID.randomUUID().toString() }
+            val previous = servers.filter { it.subId == s.id && !it.isAuto }.mapTo(HashSet()) { it.link }
+            val fresh = SubscriptionImport.materialize(parsed.candidates, servers, s.id) { UUID.randomUUID().toString() }
+            status(SubscriptionRefreshPhase.DOWNLOADING, ordinary = parsed.counts)
             if (fresh.isEmpty()) {
-                status(SubscriptionRefreshPhase.UNSUPPORTED, SubscriptionErrorText.unsupportedReason(ctype))
+                status(SubscriptionRefreshPhase.UNSUPPORTED, SubscriptionErrorText.unsupportedReason(ctype),
+                    preserved = previous.isNotEmpty())
                 message = SubscriptionErrorText.unsupportedResponse(ctype)
+                return
+            }
+            val incomingLinks = fresh.mapTo(HashSet()) { it.link }
+            if (SubscriptionReplacementPolicy.preserve(previous, incomingLinks, parsed.counts.rejected)) {
+                status(SubscriptionRefreshPhase.UNSUPPORTED, SubscriptionFailure.INCOMPLETE, preserved = true)
+                message = SubscriptionErrorText.reasonText(SubscriptionFailure.INCOMPLETE)
                 return
             }
             val selectedBefore = servers.firstOrNull { it.id == selectedId }
             val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
-            val incomingLinks = fresh.mapTo(mutableSetOf()) { it.link }
             if (selectedBefore?.subId == s.id && !selectedBefore.isAuto &&
                 !SubscriptionRefreshPolicy.mayApply(selectedBefore.subId, selectedBefore.link, s.id, incomingLinks, routeProtected)) {
-                status(SubscriptionRefreshPhase.PROTECTED, SubscriptionFailure.ACTIVE_SERVER)
+                status(SubscriptionRefreshPhase.PROTECTED, SubscriptionFailure.ACTIVE_SERVER, preserved = true)
                 message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
                 return
             }
@@ -208,7 +221,8 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                     message = "Основной адрес недоступен, пробую запасной"
                     fallback
                 } else {
-                    status(SubscriptionRefreshPhase.FAILED, SubscriptionErrorText.downloadReason(e))
+                    status(SubscriptionRefreshPhase.FAILED, SubscriptionErrorText.downloadReason(e),
+                        httpCode = (e as? SubscriptionHttpFailure)?.code)
                     message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
                     null
                 }
@@ -357,9 +371,10 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
     if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
     var connection: HttpURLConnection? = null
     val owner = SubscriptionRefreshLeases.Key(s.id, epoch)
-    fun publishMessage(text: String, reason: SubscriptionFailure) = synchronized(AppState) {
+    fun publishMessage(text: String, reason: SubscriptionFailure, httpCode: Int? = null) = synchronized(AppState) {
         if (allowed() && current(s, epoch, requireJson = true)) {
-            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, reason)
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, reason,
+                preserved = servers.any { it.subId == s.id && it.isAuto }, httpCode = httpCode)
             message = text
         }
     }
@@ -371,7 +386,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         if (!allowed()) return null
         val code = conn.responseCode
         if (!allowed() || !synchronized(AppState) { current(s, epoch, requireJson = true) }) return null
-        if (code != 200) { publishMessage("JSON-режим: сервис ответил $code", SubscriptionFailure.HTTP); return null }
+        if (code != 200) { publishMessage("JSON-режим: сервис ответил $code", SubscriptionFailure.HTTP, code); return null }
         val body = conn.inputStream.use {
             readResponse(it, 6_000_000) { allowed() && synchronized(AppState) { current(s, epoch, requireJson = true) } }
         }
@@ -381,21 +396,31 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         val selectedBefore = servers.firstOrNull { it.id == selectedId }
         val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
         val incomingLinks = parsed.configs.mapTo(mutableSetOf()) { it.key }
+        val previous = servers.filter { it.subId == s.id && it.isAuto }.mapTo(HashSet()) { it.link }
+        SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON,
+            auto = SubscriptionImportCounts(parsed.configs.size, parsed.skipped))
+        if (parsed.configs.isEmpty()) {
+            publishMessage(SubscriptionErrorText.reasonText(SubscriptionFailure.JSON_EMPTY), SubscriptionFailure.JSON_EMPTY)
+            return null
+        }
+        if (SubscriptionReplacementPolicy.preserve(previous, incomingLinks, parsed.skipped)) {
+            publishMessage(SubscriptionErrorText.reasonText(SubscriptionFailure.INCOMPLETE), SubscriptionFailure.INCOMPLETE)
+            return null
+        }
         if (selectedBefore?.subId == s.id && selectedBefore.isAuto &&
             !SubscriptionRefreshPolicy.mayApply(selectedBefore.subId, selectedBefore.link, s.id, incomingLinks, routeProtected)) {
-            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.ACTIVE_SERVER)
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.ACTIVE_SERVER, preserved = true)
             message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
             return null
         }
         val next = autoCatalogSnapshot().refresh(s.id, parsed.configs) { UUID.randomUUID().toString() }
         if (!commitAutoCatalog(s.id, parsed.configs, next)) {
-            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.PARTIAL, SubscriptionFailure.STORAGE)
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.STORAGE, preserved = previous.isNotEmpty())
             message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
                 else "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
             return null
         }
-        if (parsed.configs.isEmpty()) message = "В ответе /json нет конфигов с балансировщиком"
-        else if (parsed.skipped > 0) message = "Пропущено конфигов, которые приложение не поддерживает: ${parsed.skipped}"
+        if (parsed.skipped > 0) message = "Пропущено конфигов, которые приложение не поддерживает: ${parsed.skipped}"
         parsed.configs.size
         }
     } catch (_: CancellationException) { null }

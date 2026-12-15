@@ -335,6 +335,9 @@ dump_ui catalog-offline
 python3 tools/showcase-ui-assert.py emulator-showcase/catalog-offline.xml assert-contains "No internet connection" | tee -a emulator-showcase/navigation.txt
 capture catalog-busy servers light en --ez vitrum_sub_busy true
 assert_label catalog-busy "Updating subscriptions…"
+capture catalog-subscription-protected servers dark en --es vitrum_state catalog-subscription-protected
+assert_game_label catalog-subscription-preserved "Previous servers preserved"
+capture_frame catalog-subscription-preserved
 capture catalog-quality servers dark en --es vitrum_state catalog-quality
 assert_label catalog-quality "No response"
 assert_label catalog-quality "Measuring…"
