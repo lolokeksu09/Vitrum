@@ -188,7 +188,8 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                 support = support, announce = announce, routing = routingHdr,
                 intervalH = meta.intervalH, refill = meta.refill, page = meta.page, fallback = meta.fallback ?: cur.fallback)
             if (!commitCatalog(before.refreshOrdinary(s.id, fresh, updated))) {
-                SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.STORAGE, fallback = urlOverride != null)
+                SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.STORAGE, fallback = urlOverride != null,
+                    preserved = !frozen && previous.isNotEmpty())
                 catalogSaveError()
                 return
             }
@@ -222,6 +223,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                     fallback
                 } else {
                     status(SubscriptionRefreshPhase.FAILED, SubscriptionErrorText.downloadReason(e),
+                        preserved = servers.any { it.subId == s.id && !it.isAuto },
                         httpCode = (e as? SubscriptionHttpFailure)?.code)
                     message = "Ошибка обновления: ${SubscriptionErrorText.downloadFailure(e)}"
                     null
@@ -415,7 +417,7 @@ internal fun AppState.fetchAuto(s: Sub, baseUrl: String, epoch: Long = synchroni
         }
         val next = autoCatalogSnapshot().refresh(s.id, parsed.configs) { UUID.randomUUID().toString() }
         if (!commitAutoCatalog(s.id, parsed.configs, next)) {
-            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.STORAGE, preserved = previous.isNotEmpty())
+            SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.JSON, SubscriptionFailure.STORAGE, preserved = !frozen && previous.isNotEmpty())
             message = if (frozen) "Не удалось подтвердить сохранение. Перезапустите приложение."
                 else "JSON-режим: не удалось сохранить авто-серверы; прежние настройки сохранены"
             return null

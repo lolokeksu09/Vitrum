@@ -251,7 +251,7 @@ internal fun MainActivity.ServersTab() {
                                 Text(I18n.tr("${group.count} серверов · $upd"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (group.autoCount > 0) Text(I18n.tr("Авто-серверы") + ": " + group.autoCount, style = MaterialTheme.typography.labelSmall)
                                 group.refresh?.let { status ->
-                                    Text(subscriptionRefreshLabel(status.phase),
+                                    Text(subscriptionRefreshLabel(status),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (status.phase in setOf(SubscriptionRefreshPhase.FAILED, SubscriptionRefreshPhase.PARTIAL, SubscriptionRefreshPhase.PROTECTED, SubscriptionRefreshPhase.UNSUPPORTED)) Pal.Amber else MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (status.preserved) Text(I18n.tr("Прежние серверы сохранены"),
@@ -321,14 +321,14 @@ internal fun MainActivity.ServersTab() {
                             java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, I18n.locale
                         ).format(java.util.Date(attempt.at))
                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                        Text(subscriptionRefreshLabel(attempt.phase), style = MaterialTheme.typography.labelLarge)
+                        Text(subscriptionRefreshLabel(attempt), style = MaterialTheme.typography.labelLarge)
                         Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (attempt.usedFallback) Text(I18n.tr("Использован запасной адрес"), style = MaterialTheme.typography.bodySmall)
                         attempt.ordinary?.let { SubscriptionCountsText("Обычные серверы", it) }
-                         attempt.auto?.let { SubscriptionCountsText("Авто-серверы", it) }
-                         if (attempt.preserved) Text(I18n.tr("Прежние серверы сохранены"), style = MaterialTheme.typography.bodySmall)
-                         attempt.httpCode?.let { Text("HTTP: $it", style = MaterialTheme.typography.bodySmall) }
-                         attempt.reason?.let { reason ->
+                        attempt.auto?.let { SubscriptionCountsText("Авто-серверы", it) }
+                        if (attempt.preserved) Text(I18n.tr("Прежние серверы сохранены"), style = MaterialTheme.typography.bodySmall)
+                        attempt.httpCode?.let { Text("HTTP: $it", style = MaterialTheme.typography.bodySmall) }
+                        attempt.reason?.let { reason ->
                             Text(I18n.tr(SubscriptionErrorText.reasonText(reason)), style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -359,6 +359,11 @@ private fun CatalogProbeNotice(model: ServerCatalogViewModel) {
 }
 
 // ================================================================ Маршруты
+
+private fun subscriptionRefreshLabel(status: SubscriptionRefreshStatus): String =
+    if (status.phase == SubscriptionRefreshPhase.UNSUPPORTED && status.reason == SubscriptionFailure.INCOMPLETE)
+        I18n.tr("Обновление не применено")
+    else subscriptionRefreshLabel(status.phase)
 
 private fun subscriptionRefreshLabel(phase: SubscriptionRefreshPhase): String = I18n.tr(when (phase) {
     SubscriptionRefreshPhase.QUEUED -> "В очереди обновления"
