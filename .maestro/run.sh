@@ -54,34 +54,106 @@ adb install "$RUNNER_TEMP/fixture.apk"
 pkg=app.rayclient
 adb shell dumpsys package "$pkg" | grep 'versionName=' >evidence/version.txt
 maestro --version
-# Same explicit main activity as tools/main-app-startup-smoke.sh.
-adb shell am start -W -n app.rayclient/.MainActivity
-# A process ID alone is not evidence that the activity owns the screen.
-# Require two consecutive focused-window observations before starting Maestro.
-focused=0
-for i in {1..30}; do
+# Only the isolated, provisioned Android 13 emulator reaches this block.
+# A successful am start is not proof of focus: main run 49480504202
+# reported Status: ok but NexusLauncher became focused before Maestro started.
+# Wake/dismiss keyguard and stabilize the launcher before attempting entry.
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell input keyevent KEYCODE_HOME
+launcher="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | tail -1)"
+[[ "$launcher" =~ ^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$ ]]
+launcher_pkg="${launcher%%/*}"
+[[ "$launcher_pkg" != "$pkg" ]]
+mkdir -p evidence
+: > evidence/foreground-attempts.txt
+capture_launch_failure() {
+  adb shell dumpsys window windows > evidence/failure-window.txt 2>&1 || true
+  adb shell dumpsys activity activities > evidence/failure-activities.txt 2>&1 || true
+  adb shell dumpsys activity processes > evidence/failure-processes.txt 2>&1 || true
+  adb shell pidof "$pkg" > evidence/failure-pid.txt 2>&1 || true
+  adb logcat -d -b crash -v threadtime > evidence/failure-crash.txt 2>&1 || true
+  adb logcat -d -v threadtime -t 350 > evidence/failure-logcat.txt 2>&1 || true
+  adb exec-out screencap -p > evidence/failure-screen.png || true
+  adb shell uiautomator dump /sdcard/launch-failure.xml >/dev/null 2>&1 &&
+    adb exec-out cat /sdcard/launch-failure.xml > evidence/failure-hierarchy.xml || true
+}
+fail_launch() {
+  capture_launch_failure
+  echo "$1" >&2
+  exit 1
+}
+# Extract an actual package component from the focused window, not merely a
+# running process or mFocusedApp (which may be stale while mCurrentFocus=null).
+focused_package() {
+  sed -nE 's/.*[[:space:]]([A-Za-z0-9_.]+)\/[A-Za-z0-9_.$]+([[:space:]\}].*|$)/\1/p' <<<"$1"
+}
+# Test both observed failure forms, and avoid accepting a similarly named app.
+[[ "$(focused_package 'mCurrentFocus=Window{a u0 app.rayclient/app.rayclient.MainActivity}')" == "$pkg" ]]
+[[ -z "$(focused_package 'mCurrentFocus=null')" ]]
+[[ "$(focused_package 'mCurrentFocus=Window{a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity}')" == com.google.android.apps.nexuslauncher ]]
+[[ "$(focused_package 'mCurrentFocus=Window{a u0 app.rayclient.fake/.MainActivity}')" != "$pkg" ]]
+launcher_ready=0
+for i in {1..15}; do
   focus="$(adb shell dumpsys window | grep 'mCurrentFocus=' | head -1 || true)"
-  if [[ "$focus" == *app.rayclient/* ]]; then
-    focused=$((focused + 1))
-    if [[ "$focused" -ge 2 ]]; then break; fi
+  if [[ "$(focused_package "$focus")" == "$launcher_pkg" ]]; then
+    launcher_ready=$((launcher_ready + 1))
+    if [[ "$launcher_ready" -ge 2 ]]; then break; fi
   else
-    focused=0
+    launcher_ready=0
   fi
   sleep 2
 done
+[[ "$launcher_ready" -ge 2 ]] || fail_launch 'Launcher not stable before app launch'
+# Never clear a crash buffer or retry a crashed/dead app to obtain a green result.
+# Allow at most three explicit starts without force-stop, data clearing or
+# skipping the original Maestro navigation. Retry only after launcher takeover.
+focused=0
+original_pid=""
+for attempt in {1..3}; do
+  if ! timeout 60 adb shell am start -W -n "$pkg/.MainActivity" >"evidence/launch-$attempt.txt" 2>&1; then
+    fail_launch 'am start failed'
+  fi
+  grep -Eq '^Status:[[:space:]]+ok[[:space:]]*$' "evidence/launch-$attempt.txt" ||
+    fail_launch 'Android did not report a successful launch'
+  focused=0
+  for i in {1..15}; do
+    crash="$(adb logcat -d -b crash -v threadtime)"
+    if grep -Eq 'FATAL EXCEPTION|Fatal signal' <<<"$crash"; then fail_launch 'Fatal event in emulator crash buffer'; fi
+    current_pid="$(adb shell pidof "$pkg" | tr -d '\r' || true)"
+    [[ -n "$current_pid" ]] || fail_launch 'Vitrum process missing after launch'
+    if [[ -z "$original_pid" ]]; then original_pid="$current_pid"; fi
+    [[ "$current_pid" == "$original_pid" ]] || fail_launch 'Vitrum process replaced during focus acquisition'
+    focus="$(adb shell dumpsys window | grep 'mCurrentFocus=' | head -1 || true)"
+    owner="$(focused_package "$focus")"
+    printf 'attempt=%s observation=%s pid=%s %s\n' "$attempt" "$i" "$current_pid" "$focus" >> evidence/foreground-attempts.txt
+    if [[ "$owner" == "$pkg" ]]; then
+      focused=$((focused + 1))
+      if [[ "$focused" -ge 2 ]]; then break; fi
+    else
+      focused=0
+    fi
+    sleep 2
+  done
+  if [[ "$focused" -ge 2 ]]; then break; fi
+  # Do not steal focus from an unexpected activity. mCurrentFocus may be null
+  # during a transition: require the known launcher as the focused app then.
+  focused_app="$(adb shell dumpsys window | grep 'mFocusedApp=' | head -1 || true)"
+  if [[ "$owner" != "$launcher_pkg" && ( -n "$owner" || "$(focused_package "$focused_app")" != "$launcher_pkg" ) ]]; then
+    fail_launch 'Unexpected foreground owner; refusing relaunch'
+  fi
+  echo "Launcher retained focus after attempt $attempt; retrying explicit launch"
+done
 printf '%s\n' "$focus" > evidence/foreground.txt
-if [[ "$focused" -lt 2 ]] || ! adb shell pidof app.rayclient; then
-  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true
-  adb logcat -d -b crash | grep -E 'Exception|Error|app.rayclient' | head -40 || true
-  echo 'Vitrum did not acquire foreground focus' >&2
-  exit 1
-fi
+[[ "$focused" -ge 2 ]] || fail_launch 'Vitrum did not acquire foreground focus'
 adb shell uiautomator dump /sdcard/before.xml
 adb exec-out cat /sdcard/before.xml > evidence/before.xml
 if ! timeout 300 maestro test --format JUNIT --output evidence/maestro.xml .maestro/navigation.yaml; then
-  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true
-  adb shell uiautomator dump /sdcard/qa.xml && adb exec-out cat /sdcard/qa.xml > evidence/hierarchy.xml || true
+  capture_launch_failure
   exit 1
 fi
-adb shell pidof "$pkg" >/dev/null
+final_pid="$(adb shell pidof "$pkg" | tr -d '\r' || true)"
+[[ "$final_pid" == "$original_pid" ]] || fail_launch 'Vitrum process changed during navigation'
+crash="$(adb logcat -d -b crash -v threadtime)"
+if grep -Eq 'FATAL EXCEPTION|Fatal signal' <<<"$crash"; then fail_launch 'Fatal event during Maestro navigation'; fi
 python3 .maestro/verify.py evidence/maestro.xml
