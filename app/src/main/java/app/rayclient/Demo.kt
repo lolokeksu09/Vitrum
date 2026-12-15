@@ -157,6 +157,14 @@ object Demo {
             "error" -> {
                 RayVpnService.state = "Ошибка: Тестовая ошибка подключения"
             }
+            "catalog-rating" -> {
+                // Dedicated synthetic HTTP evidence; never change real persisted history.
+                val now = System.currentTimeMillis()
+                AppState.servers.filter { it.subId == "demo" }.forEachIndexed { index, server ->
+                    repeat(8) { n -> Health.add(server.link, index == 0 || n % 2 == 0, 80 + index * 20,
+                        now - n * 60_000L, HealthMethod.HEAD) }
+                }
+            }
             "catalog-quality" -> {
                 // Synthetic measurement states only; no probes or persistence.
                 AppState.pings["demo-0"] = -1

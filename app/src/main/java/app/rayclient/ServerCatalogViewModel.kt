@@ -28,7 +28,8 @@ internal data class CatalogRow(
     val sampleCount: Int,
     val uptime: Double,
     val medianMs: Int,
-    val methodStats: List<MethodStat> = emptyList()
+    val methodStats: List<MethodStat> = emptyList(),
+    val rating: ServerRatingEvidence? = null
 )
 internal data class CatalogGroup(val subscription: Sub, val count: Int, val rows: List<CatalogRow>,
     val autoCount: Int = 0, val refresh: SubscriptionRefreshStatus? = null)
@@ -99,7 +100,11 @@ internal object CatalogProjection {
         val sorted = when (source.sort) {
             CatalogSort.DEFAULT -> matching
             CatalogSort.PING -> matching.sortedBy { source.pings[it.id]?.takeIf { p -> p > 0 } ?: Int.MAX_VALUE }
-            CatalogSort.RATING -> matching.map { it to rank(health(it.link), source.pings[it.id]) }.sortedByDescending { it.second }.map { it.first }
+            CatalogSort.RATING -> matching.map {
+                // Auto-plan identity can change without its link changing. Untyped ping
+                // may be TCP/ICMP or stale; neither is evidence of the current HTTP route.
+                it to rank(if (it.isAuto) null else health(it.link), null)
+            }.sortedByDescending { it.second }.map { it.first }
         }
         val names = source.subscriptions.associate { it.id to it.name }
         val previousById = previousRows.associateBy { it.server.id }
@@ -115,14 +120,15 @@ internal object CatalogProjection {
             val uptime = health?.uptime ?: 0.0
             val median = health?.medianMs ?: 0
             val methods = health?.methods.orEmpty()
+            val rating = health?.rating?.takeIf { !server.isAuto && it.count > 0 }
             val old = previousById[server.id]
             // Compare the actual fields before allocation, including fresh history.
             // Double.compareTo preserves data-class equality for NaN and signed zero.
             val next = if (old != null && old.server == server && old.selected == selected &&
                 old.favorite == favorite && old.subscriptionName == name && old.ping == ping &&
                 old.note == note && old.sampleCount == count && old.uptime.compareTo(uptime) == 0 &&
-                old.medianMs == median && old.methodStats == methods) old
-            else CatalogRow(server, selected, favorite, name, ping, note, count, uptime, median, methods)
+                old.medianMs == median && old.methodStats == methods && old.rating == rating) old
+            else CatalogRow(server, selected, favorite, name, ping, note, count, uptime, median, methods, rating)
             rowsById[server.id] = next
             next
         }
@@ -172,11 +178,16 @@ internal class ServerCatalogViewModel(
         // Scoped to the active upstream subscription; no separate persistent row cache.
         var previousRows = emptyList<CatalogRow>()
         val metadataCache = CatalogMetadataCache()
-        emitAll(combine(repository.snapshots, filters, repository.internet) { source, filter, online ->
+        // Refresh expiring scores only while the catalog state has subscribers.
+        val ratingClock = flow {
+            while (true) { emit(System.currentTimeMillis()); delay(60_000L) }
+        }
+        emitAll(combine(repository.snapshots, filters, repository.internet, ratingClock) { source, filter, online, _ ->
             Triple(source, filter, online)
         }.mapLatest { (source, filter, online) ->
             val next = withContext(Dispatchers.Default) {
-                CatalogProjection.build(source, filter, online, repository::stats,
+                val now = System.currentTimeMillis()
+                CatalogProjection.build(source, filter, online, { repository.stats(it, now) },
                     previousRows = previousRows, metadataCache = metadataCache, checkActive = { ensureActive() })
             }
             previousRows = next.comparisonRows

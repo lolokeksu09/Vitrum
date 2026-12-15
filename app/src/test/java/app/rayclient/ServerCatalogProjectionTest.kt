@@ -108,7 +108,7 @@ class ServerCatalogProjectionTest {
             { link -> if (link == de.link) Stat(3, 1.0, 40, emptyList()) else null },
             { stat, ping -> calls += ping; if (stat != null) 1.0 else 0.0 })
         assertEquals(3, calls.size)
-        assertEquals(3, calls.distinct().size)
+        assertTrue(calls.all { it == null }) // Untyped/stale catalog pings must not enter rating.
         assertEquals(de.id, ranked.groups.first().rows.first().server.id)
     }
 
@@ -377,5 +377,20 @@ class ServerCatalogProjectionTest {
         assertEquals(999, first.comparisonRows.zip(second.comparisonRows).count { (a, b) -> a === b })
         assertEquals(10, second.comparisonRows[10].ping)
         assertEquals(second.comparisonRows.filter { it.server.name.contains("Synthetic 10") }, second.manual)
+    }
+
+    @Test fun ratingIgnoresUntypedPingsAndAutoPlanHistory() {
+        val now = 2_000_000_000_000L
+        val auto = Server("auto", "Auto", "vitrum-auto://sub/auto", "sub")
+        val evidence = ServerRatingPolicy.evaluate(List(12) { Sample(now, true, 150, HealthMethod.HEAD) }, now)
+        val input = source.copy(servers = listOf(nl, auto, de), favorites = emptySet(),
+            sort = CatalogSort.RATING, pings = mapOf(nl.id to 1, auto.id to 1, de.id to 500))
+        val ui = CatalogProjection.build(input, CatalogFilters(), true, { link ->
+            if (link == de.link || link == auto.link) Stat(12, 1.0, 150, emptyList(), rating = evidence) else null
+        })
+        assertEquals(listOf(de.id, nl.id, auto.id), ui.groups.single { it.subscription.id == "sub" }.rows.map { it.server.id })
+        assertEquals(evidence, ui.comparisonRows.single { it.server.id == de.id }.rating)
+        assertNull(ui.comparisonRows.single { it.server.id == auto.id }.rating)
+        assertNull(ui.comparisonRows.single { it.server.id == nl.id }.rating)
     }
 }

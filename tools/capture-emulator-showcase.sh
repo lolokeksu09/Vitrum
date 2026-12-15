@@ -291,6 +291,10 @@ adb shell input keyevent 4
 sleep 2
 assert_label home-shield-return "Connect"
 # The removed atlas must not appear. Preserve country filtering via its existing dropdown.
+capture catalog-rating servers dark en --es vitrum_state catalog-rating
+assert_game_label catalog-rating-score "HTTP rating:" assert-contains
+assert_game_label catalog-rating-count "Checks in 6h: 8 of 8"
+capture_frame catalog-rating-evidence
 capture catalog-country-before servers dark en
 assert_label catalog-country-before "Search by name"
 python3 tools/showcase-ui-assert.py emulator-showcase/catalog-country-before.xml absent "Server map" | tee -a emulator-showcase/navigation.txt

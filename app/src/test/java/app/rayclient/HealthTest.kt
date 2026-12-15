@@ -177,8 +177,8 @@ class HealthTest {
         Health.clear()
         val now = 1_000_000_000_000L
         // A: стабильный (20 из 20), 150 мс. B: быстрый, но нестабильный (12 из 20), 70 мс. C: мало данных. D: всегда мёртвый.
-        for (i in 0 until 20) { Health.add("A", true, 150, now - (20 - i) * H / 2); Health.add("B", i % 5 < 3, 70, now - (20 - i) * H / 2); Health.add("D", false, 0, now - (20 - i) * H / 2) }
-        Health.add("C", true, 60, now - H)
+        for (i in 0 until 20) { Health.add("A", true, 150, now - (20 - i) * H / 2, HealthMethod.HEAD); Health.add("B", i % 5 < 3, 70, now - (20 - i) * H / 2, HealthMethod.HEAD); Health.add("D", false, 0, now - (20 - i) * H / 2, HealthMethod.HEAD) }
+        Health.add("C", true, 60, now - H, HealthMethod.HEAD)
         val a = Health.rank("A", null, now); val b = Health.rank("B", null, now); val c = Health.rank("C", null, now); val d = Health.rank("D", null, now)
         println("A=$a B=$b C=$c D=$d")
         assertTrue("стабильный выше быстрого, но нестабильного", a > b)

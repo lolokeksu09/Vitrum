@@ -18,7 +18,8 @@ enum class HealthMethod(val code: Int) {
 class Sample(val t: Long, val ok: Boolean, val ms: Int, val method: HealthMethod = HealthMethod.UNKNOWN)
 data class MethodStat(val method: HealthMethod, val n: Int, val uptime: Double, val medianMs: Int, val lastAt: Long)
 class Stat(val n: Int, val uptime: Double, val medianMs: Int, val dots: List<Boolean>,
-    val methods: List<MethodStat> = emptyList())
+    val methods: List<MethodStat> = emptyList(),
+    val rating: ServerRatingEvidence = ServerRatingPolicy.unknown)
 
 /** Счётчик для перерисовки списков при изменении истории. */
 object HealthUi { var version by mutableIntStateOf(0) }
@@ -112,11 +113,7 @@ object Health {
         catalogCache[key]?.let { cached ->
             if (now >= cached.computedAt && now <= cached.validThrough) return cached.value
         }
-        // The existing 24-hour window includes the exact boundary. Recompute on
-        // the first millisecond after the oldest included observation expires.
-        val oldest = samples.asSequence().filter { now - it.t <= DAY_MS }.minOfOrNull { it.t }
-        val through = oldest?.let { if (it > Long.MAX_VALUE - DAY_MS) Long.MAX_VALUE else it + DAY_MS }
-            ?: Long.MAX_VALUE
+        val through = ServerRatingPolicy.validThrough(samples, now)
         val value = summarize(samples, now, true)
         catalogCache[key] = CachedSummary(now, through, value)
         return value
@@ -131,7 +128,7 @@ object Health {
         CatalogComparison.summarize(map[k(link)].orEmpty(), period, now)
 
     private fun summarize(samples: Collection<Sample>, now: Long, includeMethods: Boolean): Stat? {
-        val day = samples.filter { now - it.t <= DAY_MS }
+        val day = samples.filter { ServerRatingPolicy.valid(it, now) }
         if (day.isEmpty()) return null
         fun median(rows: List<Sample>): Int = if (rows.isEmpty()) 0 else rows.map { it.ms }.sorted()[rows.size / 2]
         val oks = day.filter { it.ok }
@@ -139,42 +136,18 @@ object Health {
             val good = rows.filter { it.ok }
             MethodStat(method, rows.size, good.size.toDouble() / rows.size, median(good), rows.maxOf { it.t })
         } else emptyList()
-        return Stat(day.size, oks.size.toDouble() / day.size, median(oks), day.takeLast(12).map { it.ok }, methods)
+        return Stat(day.size, oks.size.toDouble() / day.size, median(oks), day.takeLast(12).map { it.ok }, methods,
+            ServerRatingPolicy.evaluate(day, now))
     }
 
-    /** Рейтинг 0..1: 70% доля успешных замеров за сутки (нужно хотя бы 3), 30% задержка. Нет данных — нейтральные 0.5. */
-    @Synchronized fun rank(link: String, pingNow: Int? = null, now: Long = System.currentTimeMillis()): Double {
-        val ping = pingNow?.takeIf { it > 0 }
-        val samples = map[k(link)] ?: return rankFromValues(0.5, ping)
-        // The ranking path needs neither timeline dots nor per-method summaries.
-        // When an actual positive ping exists, the historical median is unused.
-        val times = if (ping == null) IntArray(samples.size) else null
-        var count = 0
-        var good = 0
-        for (sample in samples) {
-            if (now - sample.t > DAY_MS) continue
-            count++
-            if (sample.ok) {
-                times?.set(good, sample.ms)
-                good++
-            }
-        }
-        val uptime = if (count >= 3) good.toDouble() / count else 0.5
-        val latency = ping ?: if (times != null && good > 0) {
-            java.util.Arrays.sort(times, 0, good)
-            times[good / 2].takeIf { it > 0 }
-        } else null
-        return rankFromValues(uptime, latency)
-    }
+    /** Historical ranking never consumes the untyped catalog ping map.
+     * A positive override must be from a caller's fresh HTTP measurement.
+     */
+    @Synchronized fun rank(link: String, pingNow: Int? = null, now: Long = System.currentTimeMillis()): Double =
+        rankFromStats(catalogStats(link, now), pingNow)
 
     internal fun rankFromStats(st: Stat?, pingNow: Int?): Double =
-        rankFromValues(st?.takeIf { it.n >= 3 }?.uptime ?: 0.5,
-            pingNow?.takeIf { it > 0 } ?: st?.medianMs?.takeIf { it > 0 })
-
-    private fun rankFromValues(up: Double, ms: Int?): Double {
-        val lat = if (ms == null) 0.5 else (1.0 - (ms - 50) / 450.0).coerceIn(0.0, 1.0)
-        return 0.7 * up + 0.3 * lat
-    }
+        (st?.rating ?: ServerRatingPolicy.unknown).score(pingNow)
 
     @Synchronized fun count(): Int = total
 

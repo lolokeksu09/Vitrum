@@ -688,7 +688,7 @@ class RayVpnService : VpnService() {
                         if (verdict != null) {
                             failoverAdvisory = advisory.observe(observation.route, r.ms, r.note, networkAvailable, System.currentTimeMillis())
                             if (networkAvailable && r.note != HeadProbe.PROXY_UNAVAILABLE)
-                                Health.add(observation.link, r.ms >= 0, r.ms)
+                                Health.add(observation.link, r.ms >= 0, r.ms, method = HealthMethod.MONITOR)
                             if (verdict == Failover.Verdict.DISABLED)
                                 AppState.message = "Автопереключение отключено: служебный сокет недоступен"
                         } else {
@@ -747,7 +747,9 @@ class RayVpnService : VpnService() {
         val current = { FailoverEpoch.canModify(g, gen, pfd != null) }
         if (!current()) return false
         val cur = observation.route.serverId
-        val cands = Failover.candidates(AppState.servers.filter { !it.isAuto }, cur, AppState.favs.toSet(), { Health.rank(it.link, AppState.pings[it.id]?.takeIf { p -> p > 0 }) })
+        val rankingAt = System.currentTimeMillis()
+        val cands = Failover.candidates(AppState.servers.filter { !it.isAuto }, cur, AppState.favs.toSet(),
+            { Health.rank(it.link, now = rankingAt) })
         if (cands.isEmpty()) return true
         // Ranking can take time; admit only a still-current observation. A queued manual
         // switch/reload or network transition must win before any candidate is launched.
