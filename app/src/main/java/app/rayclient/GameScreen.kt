@@ -103,6 +103,8 @@ internal fun MainActivity.GameDialog() {
                                 ProbeTaskNotice(probeTasks, setOf(ProbeKind.GAME), model::cancelProbe)
                                 Text(I18n.tr("Оценка HTTP, а не UDP-пинг игры. Рекомендация действует до пяти минут."),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (res.isNotEmpty()) Text(I18n.tr("Меньшая оценка HTTP-серии лучше. Учитываются задержка, её скачки и неответы подряд."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 TextButton({ targetExpanded = !targetExpanded },
                                     enabled = !targetChanged, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                     Text(I18n.tr(if (targetExpanded || targetChanged) "Свернуть" else "Настройки замера"))
@@ -216,6 +218,7 @@ private fun GameResultMetricsText(row: GameRow, color: Color) {
     Text(I18n.tr("Успешные ответы: ${row.successCount}/${row.sampleCount}") +
         " · " + I18n.tr("Выполнено замеров: ${row.sampleCount}/${SmartGamingPolicy.SERIES_SIZE}"),
         style = MaterialTheme.typography.labelSmall, color = color)
+    GameQualityDetails(row, color)
 }
 
 @Composable

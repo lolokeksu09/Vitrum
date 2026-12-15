@@ -1696,3 +1696,6 @@ S	Все события VPN	All VPN events
 S	Длительность неизвестна	Duration unknown
 S	HTTP-рейтинг: {0}/100	HTTP rating: {0}/100
 S	Проверок за 6 ч: {0} из {1}	Checks in 6h: {0} of {1}
+S	Максимум неответов подряд: {0}	Longest no-reply streak: {0}
+S	Оценка HTTP-серии: {0}	HTTP series score: {0}
+S	Меньшая оценка HTTP-серии лучше. Учитываются задержка, её скачки и неответы подряд.	A lower HTTP series score is better. Latency, spikes and consecutive non-responses are considered.

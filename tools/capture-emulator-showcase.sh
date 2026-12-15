@@ -217,6 +217,12 @@ assert_game_label game-compare-selected "In comparison"
 assert_game_label game-compare-panel "Compare HTTP measurements" assert-contains
 assert_game_label game-compare-scale "Shared scale" assert-contains
 capture_frame "game-comparison"
+# Independent scene: keep the existing comparison/navigation assertions unchanged.
+capture game-quality game-results dark en
+assert_game_label game-quality-tail "P90: 50 ms" assert-contains
+assert_game_label game-quality-burst "Longest no-reply streak: 0" assert-contains
+assert_game_label game-quality-score "HTTP series score:" assert-contains
+capture_frame game-quality-details
 capture game-settings-before game dark en
 tap_label game-settings-entry "Measurement settings"
 assert_game_label game-settings-expanded "Save"

@@ -6,8 +6,7 @@ internal object SmartGamingPolicy {
     private const val MAX_AGE_MS = 300_000L
 
     /** History accepts only a full series of actually attempted HTTP requests. */
-    fun recordable(row: GameRow): Boolean = row.sampleCount == SERIES_SIZE &&
-        row.successCount in 0..SERIES_SIZE
+    fun recordable(row: GameRow): Boolean = GameQualityPolicy.complete(row)
 
     fun eligible(row: GameRow): Boolean = recordable(row) &&
         row.successCount in 9..SERIES_SIZE && row.avg >= 0 &&

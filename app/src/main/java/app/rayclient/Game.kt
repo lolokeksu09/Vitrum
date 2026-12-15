@@ -7,8 +7,11 @@ import java.net.URL
 class GameLive(val last: Int, val avg: Int, val jitter: Int, val loss: Int, val samples: List<Int>)
 class GameRow(val id: String, val name: String, val avg: Int, val min: Int, val max: Int, val jitter: Int, val loss: Int, val connectMs: Int, val note: String,
     val sampleCount: Int = 0, val successCount: Int = 0, val samples: List<Int> = emptyList()) {
-    /** Shared ranking: latency, variation, failed HTTP attempts and spikes. */
-    val score: Double get() = if (avg < 0) Double.POSITIVE_INFINITY
+    /** Raw observations drive recommendations. Legacy summaries retain their
+     * display-only score, but cannot be admitted as recommendation evidence.
+     */
+    internal val quality: GameSeriesQuality? get() = GameQualityPolicy.analyze(this)
+    val score: Double get() = quality?.score ?: if (avg < 0) Double.POSITIVE_INFINITY
         else avg + 2.0 * jitter + 8.0 * loss + 0.25 * (max - avg).coerceAtLeast(0)
 }
 class Target(val host: String, val port: Int, val path: String)
