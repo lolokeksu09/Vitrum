@@ -854,6 +854,21 @@ assert_label nav-protection-hub "Search settings"
 adb shell input keyevent 4
 sleep 2
 assert_label nav-protection-home "Connect"
+# V63 recovery chronology uses only typed synthetic observations, never a live VPN.
+capture recovery-entry journal-recovery dark en
+tap_label recovery-events "VPN events"
+assert_game_label recovery-title "VPN recovery timeline"
+assert_game_label recovery-rollback "Previous route replied to the probe"
+assert_game_label recovery-duration "3000 ms"
+capture_frame recovery-timeline
+assert_game_label recovery-network "Network change observed; access not verified"
+assert_game_label recovery-process "Process started; access not verified"
+assert_game_label recovery-raw "All VPN events"
+capture recovery-ru-entry journal-recovery light ru
+tap_label recovery-ru-events "События VPN"
+assert_game_label recovery-ru-title "Хронология восстановления VPN"
+assert_game_label recovery-ru-rollback "Прежний маршрут ответил на проверку"
+capture_frame recovery-timeline-ru
 capture navigation-home home dark en
 # Same verified route, three repetitions in the already running debug emulator.
 for perf_sample in 1 2 3; do

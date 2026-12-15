@@ -22,7 +22,8 @@ internal data class JournalUiState(
     val rows: List<ConnEntry>,
     val totals: List<Int>,
     val events: List<VpnEvent>,
-    val summary: VpnEventSummary
+    val summary: VpnEventSummary,
+    val recovery: List<VpnRecoveryInterval> = VpnRecoveryTimeline.analyze(events)
 )
 
 internal object JournalProjection {
@@ -40,6 +41,7 @@ internal object JournalProjection {
         private var filtered = emptyList<ConnEntry>()
         private var events: List<VpnEvent>? = null
         private var eventSummary = VpnEventPolicy.summary(emptyList())
+        private var recovery = emptyList<VpnRecoveryInterval>()
 
         fun build(input: List<ConnEntry>, eventInput: List<VpnEvent>, settings: JournalSettings,
                   selection: JournalSelection): JournalUiState {
@@ -61,8 +63,9 @@ internal object JournalProjection {
             if (events !== eventInput) {
                 events = eventInput
                 eventSummary = VpnEventPolicy.summary(eventInput)
+                recovery = VpnRecoveryTimeline.analyze(eventInput)
             }
-            return JournalUiState(selection, settings, all, filtered, totals, eventInput, eventSummary)
+            return JournalUiState(selection, settings, all, filtered, totals, eventInput, eventSummary, recovery)
         }
     }
 }

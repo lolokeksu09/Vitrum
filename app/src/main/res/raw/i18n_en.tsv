@@ -1664,3 +1664,33 @@ S	Не удалось проверить обновления	Could not check fo
 S	Не удалось открыть страницу загрузки	Could not open the download page
 S	Android не удалось запустить VPN. Откройте приложение и повторите попытку.	Android could not start the VPN. Open the app and try again.
 S	Android не удалось отправить команду отключения VPN. Откройте приложение и повторите попытку.	Android could not send the VPN stop command. Open the app and try again.
+S	Проверьте Wi-Fi или мобильную сеть; после восстановления проверьте доступ через VPN.	Check Wi-Fi or mobile data; verify access through VPN after the network returns.
+S	Проверка относится только к служебному HTTP-запросу, а не ко всему трафику.	This check covers only the diagnostic HTTP request, not all traffic.
+S	Проверьте сервер и журнал. Не отключайте VPN, если прямой доступ недопустим.	Check the server and log. Do not disconnect VPN if direct access is unacceptable.
+S	Проверьте настройки сервера и доступность сети; при повторе откройте диагностику.	Check server settings and network availability; open diagnostics if it happens again.
+S	Запустите проверку доступа на главном экране после подключения.	Run the access check on Home after connecting.
+S	Недостаточно событий для вывода о восстановлении.	There are not enough events to determine recovery.
+S	Подключение VPN	VPN connection
+S	Потеря основной сети	Underlying network loss
+S	Смена основной сети	Underlying network change
+S	Остановка процесса Xray	Xray process exit
+S	Применение настроек VPN	Applying VPN settings
+S	Плановый перезапуск Xray	Scheduled Xray restart
+S	Ручное переключение сервера	Manual server switch
+S	Переключение по сценарию	Scenario-based switch
+S	Автопереключение после отсутствия ответа	Automatic switch after no reply
+S	Процесс запущен; доступ не подтверждён	Process started; access not verified
+S	Получен сигнал о смене сети; доступ не подтверждён	Network change observed; access not verified
+S	Новый маршрут ответил на проверку	New route replied to the probe
+S	Прежний маршрут ответил на проверку	Previous route replied to the probe
+S	Операция завершилась ошибкой	Operation failed
+S	VPN сообщил о блокировке трафика	VPN reported traffic blocked
+S	Операция прервана или заменена	Operation interrupted or superseded
+S	Завершение не зафиксировано	Completion not recorded
+S	Запрос автоматического восстановления	Automatic recovery requested
+S	Переключение отменено	Switch cancelled
+S	Служба VPN завершена	VPN service ended
+S	Хронология восстановления VPN	VPN recovery timeline
+S	Длительность этапа, не измеренный простой интернета.	Phase duration, not measured internet downtime.
+S	Все события VPN	All VPN events
+S	Длительность неизвестна	Duration unknown

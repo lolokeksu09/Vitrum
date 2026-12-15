@@ -4,6 +4,10 @@ Last synchronized: 2026-12-14.
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.4](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.4). Physical upgrade and network acceptance remain open.
 
+## V63 — connection recovery intelligence candidate
+
+A bounded projection over existing 40 in-memory VPN events distinguishes underlying network observations, initial process launch, typed restart triggers, requested switching and watchdog failover. Durations use elapsedRealtime, never wall-clock subtraction; coalesced observations retain the original monotonic opening. Missing endpoints, superseded operations, stop, cancelled switches and process end do not imply successful recovery. A process launch or network callback is not proof of internet access; only existing successful route probes qualify the corresponding switch. No extra network calls, telemetry, disk writes, permissions or VPN policy changes. Journal screen and copyable report retain the original raw history, counts and clear confirmation. Added nine focused JVM cases; exact-head CI and rendered/physical acceptance pending.
+
 ## Current candidate
 
 2.2.5 (307): V57–V62 and extended Maestro integrated in predecessor main `92b4f5b6b1391b368481b364d106832889998a01`. V62 and corrected Maestro exact-head CI passed; combined main and release-preparation checks must be verified separately. Physical acceptance and signed build pending. See [2.2.5 candidate](releases/v2.2.5.md). Preserve existing 2.2.4 tag and assets.
