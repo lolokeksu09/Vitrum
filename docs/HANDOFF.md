@@ -2,9 +2,15 @@
 
 Last synchronized: 2026-12-16.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.6](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.6). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). Physical upgrade and network acceptance remain open.
 
-## Current release preparation — 2.2.7 (309)
+## Current checkpoint — published 2.2.7 (309)
+
+Signed testing release published from `27d282451c78e4218f0555ff91e4354873f3f78e`; [release workflow](https://github.com/lolokeksu09/Vitrum/actions/runs/49797463581) PASS. APK SHA-256 `e0b0d557782a38f52e365cb69ba606721eaceaaeed722e7bee0da06893f5bb78`. Main `a46f24693e8d3f783a7562c98c088784fbbf4784` includes disabling scheduled Dependabot version PRs (#372); no dependency upgrades. After branch retirement, main and QA #189 remained. The TV feature branch and routine Dependabot branches were retired without merging their unique changes; archives retained by maintainer. Stable remains 2.1.1.
+
+[Functional audit](FUNCTIONAL_AUDIT_2.2.7.md) is the post-V73 capability baseline. [Signed APK acceptance](https://github.com/lolokeksu09/Vitrum/actions/runs/49810359513) on QA head `ba9b63e99ce7f2aa7dd284b2bfbb0d45d8b9060a`: 16 PASS, 1 FAIL, 2 NOT RUN; [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/49810359592) PASS. Do not merge QA #189 with the VPN gate failing. No physical ARM64, energy or stable claim. Proposed next feature work is recorded in ROADMAP; no implementation approved by this documentation update.
+
+## Historical release preparation — 2.2.7 (309)
 
 Stacked candidate on V73 head `181d49d06a73d2f8fa95c3179f11f9a00ceddcfd`. V70 and V71 merged into main at `7d1b519fe7b39abc5331de195ce999e765e7a97a`. V72 repeat PR checks and Android 13 startup passed; visual QA pending at preparation. V73 PR checks and startup passed. Do not merge the release candidate until V72/V73 are integrated, required CI is green and the base is verified. See [2.2.7 scope and release gates](releases/v2.2.7.md). Signed publication and physical acceptance pending. No stable promotion. Codex automated review unavailable because of usage limits; manual source review is not a Codex pass.
 

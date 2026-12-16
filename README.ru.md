@@ -14,9 +14,9 @@
 
 **Текущий стабильный релиз:** `v2.1.1` (`versionCode 286`). Исправляет падение WorkManager при запуске проблемной предварительной версии `v2.1.0`. Устанавливайте официальный APK поверх предыдущей версии, не очищая данные. [Причина ошибки и проверки](docs/releases/v2.1.1.md).
 
-**В разработке:** [тестовый кандидат 2.2.7 (309) с улучшениями стабильности VPN](docs/releases/v2.2.7.md), ещё не опубликован.
+**Текущая тестовая версия:** [2.2.7 (309) с улучшениями стабильности VPN](docs/releases/v2.2.7.md), опубликована 16.12.2026.
 
-**Тестовая версия 2.2.6 (308).** Физическая приёмка ещё не завершена. [Скачать APK с авторской подписью](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.6/Vitrum-2.2.6.apk) · [Страница релиза](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.6). Перед обновлением сделайте резервную копию.
+**Тестовая версия 2.2.7 (309).** Физическая приёмка ещё не завершена. [Скачать APK с авторской подписью](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.7/Vitrum-2.2.7.apk) · [Страница релиза](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) · [Функциональный аудит](docs/FUNCTIONAL_AUDIT_2.2.7.md). Перед обновлением сделайте резервную копию.
 
 ## Быстрый старт
 
@@ -83,7 +83,7 @@
 | Выпуск | Application ID | Android | Архитектура |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — стабильный](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.2.6 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.6) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.2.7 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |
