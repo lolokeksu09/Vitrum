@@ -1,8 +1,12 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-15.  
+Last synchronized: 2026-12-16.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
-Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.5](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.5). Physical upgrade and network acceptance remain open.
+Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.6](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.6). Physical upgrade and network acceptance remain open.
+
+## Current release preparation — 2.2.7 (309)
+
+Stacked candidate on V73 head `181d49d06a73d2f8fa95c3179f11f9a00ceddcfd`. V70 and V71 merged into main at `7d1b519fe7b39abc5331de195ce999e765e7a97a`. V72 repeat PR checks and Android 13 startup passed; visual QA pending at preparation. V73 PR checks and startup passed. Do not merge the release candidate until V72/V73 are integrated, required CI is green and the base is verified. See [2.2.7 scope and release gates](releases/v2.2.7.md). Signed publication and physical acceptance pending. No stable promotion. Codex automated review unavailable because of usage limits; manual source review is not a Codex pass.
 
 ## V73 — integrated regression candidate
 
@@ -20,9 +24,9 @@ The watchdog previously treated any exception reading Android's active network a
 
 Maintainer reports basic VPN operation on 2.2.6; this is not full ARM64 acceptance. The existing Shield and audit history compared literal IP strings and could incorrectly award positive evidence for mixed address families or equivalent IPv6 representations. V70 uses the existing validated literal parser and byte equality; mixed families, invalid values and missing observations are UNKNOWN. Comparable equal addresses are WARN/SAME, not proof of leakage; different same-family addresses remain limited exit evidence. Legacy diagnostic uses the same equality rule. Kill switch text separates existing-TUN retention from Android lockdown and does not claim measured traffic blocking. No new requests, permissions, telemetry, storage, routes, DNS configuration or TUN semantics. Three focused JVM cases cover UI score/history parity, family mismatch, equivalent literals and same-family differing exits. CI and physical DNS/IPv6/Kill Switch checks remain pending; use the existing ANDROID_RUNTIME_CHECKS matrix. No stable promotion.
 
-## Current release preparation — 2.2.6 (308)
+## Previous testing release — 2.2.6 (308)
 
-V63–V68 integrated in main at `e1b94d81461765b930cd09f09e6110a346745679`. All four final V68 PR workflows passed. Prior V63–V68 candidate sections below describe historical scope and gates, not outstanding merges. Current release scope: [2.2.6](releases/v2.2.6.md). Version preparation and post-integration CI must be checked separately. Existing published 2.2.5 remains unchanged. Signed 2.2.6 build and physical acceptance pending. No promotion to stable.
+V63–V68 integrated in main at `e1b94d81461765b930cd09f09e6110a346745679`. All four final V68 PR workflows passed. Prior V63–V68 candidate sections below describe historical scope and gates, not outstanding merges. Current release scope: [2.2.6](releases/v2.2.6.md). Version preparation and post-integration CI must be checked separately. Signed 2.2.6 testing publication confirmed by [release workflow](https://github.com/lolokeksu09/Vitrum/actions/runs/49596345380). Existing releases remain unchanged. Full physical acceptance pending. No promotion to stable.
 
 ## V68 — VPN service ownership boundaries candidate
 
