@@ -85,7 +85,7 @@ internal fun AppState.reviewSub(s: Sub) = synchronized(AppState) {
 private fun AppState.enqueueRefresh(s: Sub, review: Long?, onDone: () -> Unit) {
     val key = reserveRefresh(s) ?: run { onDone(); return }
     if (!SubscriptionRefreshOwner.queue.submit {
-        try { fetchSub(s, expectedEpoch = key.epoch,
+        try { fetchSubInternal(s, null, key.epoch,
             allowed = { review == null || SubscriptionReviewOwner.active(review) }, review = review) }
         finally { releaseRefresh(key); onDone() }
     }) {
@@ -130,7 +130,10 @@ private fun readResponse(input: InputStream, limit: Int, allowed: () -> Boolean 
     }
 }
 
-internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }, review: Long? = null) {
+internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }) =
+    fetchSubInternal(s, urlOverride, expectedEpoch, allowed, null)
+
+private fun AppState.fetchSubInternal(s: Sub, urlOverride: String?, expectedEpoch: Long, allowed: () -> Boolean, review: Long?) {
     synchronized(subLock) {
         val epoch = synchronized(AppState) {
             if (!allowed() || !current(s, expectedEpoch)) return
@@ -252,7 +255,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             if (fb != null) {
                 connection?.disconnect()
                 connection = null
-                fetchSub(s, fb, epoch, allowed, review)
+                fetchSubInternal(s, fb, epoch, allowed, review)
             }
         } finally {
             connection?.disconnect()
@@ -278,8 +281,8 @@ internal fun AppState.applySubscriptionReview(ticket: Long) = synchronized(AppSt
         message = "Предпросмотр устарел. Проверьте изменения заново."
         return@synchronized
     }
-    val protected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
-    if (!proposal.mayApply(live.servers.firstOrNull { it.id == live.selectedId }, protected)) {
+    val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
+    if (!proposal.mayApply(live.servers.firstOrNull { it.id == live.selectedId }, routeProtected)) {
         message = SubscriptionErrorText.reasonText(SubscriptionFailure.ACTIVE_SERVER)
         return@synchronized
     }

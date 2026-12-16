@@ -34,10 +34,10 @@ internal class SubscriptionReviewProposal(
     val proposedUrl: String?, val counts: SubscriptionImportCounts, val fallback: Boolean
 ) {
     fun matches(current: AutoCatalogSnapshot) = before == current
-    fun mayApply(selected: Server?, protected: Boolean): Boolean {
+    fun mayApply(selected: Server?, routeProtected: Boolean): Boolean {
         if (selected == null || selected.isAuto) return true
         val incoming = next.servers.filter { it.subId == sub.id && !it.isAuto }.mapTo(HashSet()) { it.link }
-        return SubscriptionRefreshPolicy.mayApply(selected.subId, selected.link, sub.id, incoming, protected)
+        return SubscriptionRefreshPolicy.mayApply(selected.subId, selected.link, sub.id, incoming, routeProtected)
     }
 }
 
@@ -57,7 +57,7 @@ internal class SubscriptionReviewSlot {
         if (ui != null) return null
         val ticket = ++sequence
         started = now
-        ui = SubscriptionReviewUi(ticket, sub.name.take(100), sub.json)
+        ui = SubscriptionReviewUi(ticket, sub.name.takeUnless { "://" in it || it.any(Char::isISOControl) }?.take(100).orEmpty(), sub.json)
         return ticket
     }
     fun active(ticket: Long, now: Long): Boolean {
@@ -67,17 +67,19 @@ internal class SubscriptionReviewSlot {
     fun stage(ticket: Long, value: SubscriptionReviewProposal, now: Long): Boolean {
         if (!active(ticket, now) || proposal != null) return false
         proposal = value
-        ui = ui!!.copy(diff = SubscriptionDiff.between(value.before, value.next, value.sub.id))
         return true
     }
     fun take(ticket: Long, now: Long): SubscriptionReviewProposal? {
         if (!active(ticket, now)) return null
+        if (ui?.diff == null) return null
         val result = proposal ?: return null
         invalidate()
         return result
     }
     fun finishDownload(ticket: Long) {
-        if (ui?.ticket == ticket && proposal == null) invalidate()
+        if (ui?.ticket != ticket) return
+        val ready = proposal ?: run { invalidate(); return }
+        ui = ui!!.copy(diff = SubscriptionDiff.between(ready.before, ready.next, ready.sub.id))
     }
     fun cancel(ticket: Long) { if (ui?.ticket == ticket) invalidate() }
     fun invalidate() { proposal = null; ui = null }

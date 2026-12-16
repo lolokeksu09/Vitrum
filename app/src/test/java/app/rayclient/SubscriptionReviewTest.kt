@@ -46,6 +46,7 @@ class SubscriptionReviewTest {
         slot.finishDownload(first)
         assertNull(slot.take(first, 14))
         assertTrue(slot.stage(second, proposal(), 15))
+        assertNull(slot.take(second, 15)) // Download lease not yet released.
         slot.finishDownload(second)
         assertNotNull(slot.take(second, 16))
         assertNull(slot.take(second, 17))
@@ -55,6 +56,7 @@ class SubscriptionReviewTest {
         val slot = SubscriptionReviewSlot()
         val id = slot.begin(sub, 100)!!
         assertTrue(slot.stage(id, proposal(), 101))
+        slot.finishDownload(id)
         assertNull(slot.take(id, 100 + SubscriptionReviewSlot.TTL_MS))
         val nextId = slot.begin(sub, 200)!!
         assertFalse(slot.stage(nextId, proposal(), 199))
@@ -79,6 +81,7 @@ class SubscriptionReviewTest {
         assertNull(slot.ui)
         val second = slot.begin(sub, 2)!!
         assertTrue(slot.stage(second, proposal(), 3))
+        slot.finishDownload(second)
         slot.invalidate()
         assertNull(slot.take(second, 4))
     }
