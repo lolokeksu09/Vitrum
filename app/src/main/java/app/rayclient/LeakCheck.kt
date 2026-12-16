@@ -95,7 +95,8 @@ object LeakCheck {
             requireDiagnosticActive(allowed)
             val vpn = if (r.ms >= 0) parseIp(r.body) ?: "не разобрал ответ" else "ошибка: ${r.note}"
             sb.appendLine("3. IP через VPN: $vpn")
-            if (parseIp(vpn) != null && vpn == real) sb.appendLine("   IP совпадают: трафик, возможно, идёт мимо VPN.")
+            if (ShieldIpComparison.compare(parseIp(real), parseIp(vpn)) == ShieldIpComparison.Result.SAME)
+                sb.appendLine("   IP совпадают: трафик, возможно, идёт мимо VPN.")
             if (r.ms < 0) {
                 sb.appendLine("   Подробности: ${r.detail.ifBlank { r.note }}")
                 val h = HeadProbe.head("http://cp.cloudflare.com/generate_204", Pinger.connector(path), 6000, false, allowed)
