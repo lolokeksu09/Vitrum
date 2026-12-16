@@ -497,8 +497,11 @@ class RayVpnService : VpnService() {
         val timing = ConnectionWatchTiming(android.os.SystemClock::elapsedRealtime)
         val wd = OwnedFailoverWatch()
         val advisory = SmartFailoverWatch()
+        val logProjection = VpnWatchLogProjection(::friendly)
         while (g == gen && pid > 0) {
-            val owner = synchronized(pidLock) { probeOwner(g)?.takeIf { AppState.autoSwitch && !selectedIsAuto() } }
+            val owner = synchronized(pidLock) {
+                if (AppState.autoSwitch) probeOwner(g)?.takeIf { !selectedIsAuto() } else null
+            }
             wd.sync(owner)
             if (!AppState.autoSwitch || selectedIsAuto()) {
                 advisory.reset()
@@ -566,10 +569,11 @@ class RayVpnService : VpnService() {
             if (processDecision == WatchProcessDecision.IGNORE) return
             if (processDecision == WatchProcessDecision.RUNNING) {
                 val raw = runCatching { runtimeConfig.readLog() }.getOrDefault("")
+                val log = logProjection.project(raw)
                 if (!FailoverEpoch.canModify(g, gen, pfd != null)) return
                 if (!sessions.commit(g) {
-                    logTail = raw.takeLast(1500)
-                    hint = if (listOf("i/o timeout", "connection refused", "REALITY", "no such host").any { it in raw.takeLast(800) }) friendly(raw.takeLast(800)) else ""
+                    logTail = log.tail
+                    hint = log.hint
                 }) return
                 val now = timing.now()
                 if (timing.stable(now)) restarts = 0

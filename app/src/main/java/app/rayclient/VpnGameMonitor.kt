@@ -9,7 +9,7 @@ internal fun runVpnGameMonitor(g: Int, name: String, sessions: VpnSessionGate,
     val buf = ArrayDeque<Int>()
     try {
     while (g == sessions.generation && tunnelOpen()) {   // не pid: при перезапуске Xray он на время равен 0, и мониторинг выходил насовсем
-        val captured = synchronized(sessions.lock) { currentProbeOwner()?.takeIf { AppState.gameMode } }
+        val captured = synchronized(sessions.lock) { if (AppState.gameMode) currentProbeOwner() else null }
         if (captured == null) {
             tun?.close(); tun = null; tgt = ""; owner = null; buf.clear()
             if (!sessions.commit(g) { if (AppState.gameLive != null) AppState.gameLive = null }) return
