@@ -1704,7 +1704,7 @@ S	В ответе /json нет поддерживаемых авто-серве�
 S	Прежние серверы сохранены	Previous servers preserved
 S	Распознано: {0}; отклонено: {1}	Recognized: {0}; rejected: {1}
 S	Дубликаты: {0}	Duplicates: {0}
-S	Сравнение IP не подтверждено: адреса разных семейств или некорректны. Это не доказательство утечки.	IP comparison is inconclusive: addresses belong to different families or are invalid. This is not proof of a leak.
+S	Сравнение IP не подтверждено: адреса разных семейств или некорректны. Это не доказательство утечки.{0}	IP comparison is inconclusive: addresses belong to different families or are invalid. This is not proof of a leak.{0}
 S	Kill switch включён: при сбое Xray удерживается уже созданный TUN. Это не проверка блокировки трафика; для защиты при остановке приложения нужен системный VPN с блокировкой.	Kill switch is enabled: an existing TUN is retained if Xray fails. This is not a traffic blocking test; protection when the app stops requires Android VPN lockdown.
 S	Kill switch выключен: при сбое Xray туннель может закрыться. Системная блокировка VPN действует отдельно.	Kill switch is off: the tunnel may close if Xray fails. Android VPN lockdown applies separately.
 S	Kill switch выключен: при сбое возможен прямой трафик	Kill switch is off: direct traffic is possible if Xray fails
