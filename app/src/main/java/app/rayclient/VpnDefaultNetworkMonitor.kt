@@ -52,10 +52,14 @@ internal class VpnDefaultNetworkMonitor(
         Unit
     }
 
-    /** Preserve the original advisory fallback if Android's query fails. */
-    fun hasNetwork(): Boolean = runCatching {
+    /** Unknown platform state must not be treated as a server failure.
+     * The watcher separately revalidates session, network epoch and child ownership.
+     */
+    fun hasNetwork(): Boolean = NetworkEvidencePolicy.networkAvailableForFailover {
         val c = manager ?: context.getSystemService(ConnectivityManager::class.java)
         val n = c.activeNetwork
-        n != null && c.getNetworkCapabilities(n)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }.getOrDefault(true)
+        n != null &&
+            c.getNetworkCapabilities(n)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            c.activeNetwork == n
+    }
 }

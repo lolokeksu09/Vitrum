@@ -52,6 +52,13 @@ internal object NetworkEvidencePolicy {
         return state.copy(reconnectPending = false) to true
     }
 
+    /** A platform query failure is unknown, not evidence that a failed probe
+     * belongs to the server. Do not count it toward automatic failover.
+     * INTERNET capability is only an advisory prerequisite, not reachability proof.
+     */
+    fun networkAvailableForFailover(query: () -> Boolean): Boolean =
+        try { query() } catch (_: Exception) { false }
+
     /** An optional timed restart must not disrupt an established tunnel during known loss. */
     fun <T> allowPeriodicRestart(state: NetworkEvidenceState<T>): Boolean = !state.lost && !state.reconnectPending
 
