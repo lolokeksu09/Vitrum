@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      QA_TAG: ${{ inputs.tag || 'v2.2.6' }}
-      QA_VERSION_CODE: ${{ inputs.version_code || '308' }}
+      QA_TAG: ${{ inputs.tag || 'v2.2.7' }}
+      QA_VERSION_CODE: ${{ inputs.version_code || '309' }}
       QA_EXPECTED_SHA256: ${{ inputs.apk_sha256 || '' }}
     steps:
       - uses: actions/checkout@v7
