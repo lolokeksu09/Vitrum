@@ -1,12 +1,22 @@
 # Vitrum Changelog
 
+## Vitrum 2.2.7 (309) — VPN stability testing candidate
+
+[Scope and release gates](docs/releases/v2.2.7.md).
+
+- V70 (#367): compare only valid same-family IP evidence; clarify Kill Switch limits and audit classification.
+- V71 (#368): do not attribute failures to a server when the Android network observation is unavailable or uncertain.
+- V72 (#369): reduce redundant idle monitor work and reuse unchanged diagnostic projections.
+- V73 (#370): integrated handover, restart admission and stale-evidence regression scenarios.
+- V73 PR checks: 1024 passed, 5 skipped, 0 failures/errors; release packaging and Android 13 startup passed. Full integration, version-candidate checks, signed build and physical acceptance pending.
+
 ## Vitrum 2.2.6 (308) — integrated VPN reliability testing candidate
 
 [Scope and release gates](docs/releases/v2.2.6.md).
 
 - V63–V68: VPN diagnostics, freshness-aware ratings, Smart Gaming quality, traffic-accounting efficiency, subscription resilience and VPN service ownership boundaries.
 - Final V68 PR 4/4 checks passed; merged into main as `e1b94d81461765b930cd09f09e6110a346745679`.
-- Version-preparation CI, signed APK and physical acceptance pending.
+- [Signed testing pre-release published](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.6); [release workflow](https://github.com/lolokeksu09/Vitrum/actions/runs/49596345380) passed. Physical acceptance pending.
 
 ## Vitrum 2.2.5 (307) — integrated refactoring and QA testing pre-release
 
