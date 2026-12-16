@@ -120,6 +120,32 @@ class NetworkEvidencePolicyTest {
         assertFalse(NetworkEvidencePolicy.claimReconnect(NetworkEvidenceState<String>(), true).second)
     }
 
+    @Test fun unavailableOrUnknownPlatformNetworkCannotCountServerFailure() {
+        val watch = Failover.Watch()
+        fun failed(query: () -> Boolean) = watch.onResult(
+            false, "timeout", NetworkEvidencePolicy.networkAvailableForFailover(query))
+        assertEquals(Failover.Verdict.FAIL_COUNTED, failed { true })
+        assertEquals(Failover.Verdict.IGNORED, failed { throw SecurityException("synthetic") })
+        assertEquals(0, watch.fails)
+        repeat(4) {
+            assertEquals(Failover.Verdict.IGNORED, failed { throw IllegalStateException("synthetic") })
+            assertEquals(Failover.Verdict.IGNORED, failed { false })
+        }
+        assertEquals(0, watch.fails)
+        assertEquals(Failover.Verdict.FAIL_COUNTED, failed { true })
+        assertEquals(Failover.Verdict.FAIL_COUNTED, failed { true })
+        assertEquals(Failover.Verdict.SWITCH, failed { true })
+    }
+
+    @Test fun unknownNetworkDoesNotDisableFailoverOnSocketFailure() {
+        val watch = Failover.Watch()
+        assertEquals(Failover.Verdict.IGNORED, watch.onResult(false, HeadProbe.PROXY_UNAVAILABLE,
+            NetworkEvidencePolicy.networkAvailableForFailover { throw IllegalStateException("synthetic") }))
+        assertFalse(watch.disabled)
+        assertEquals(Failover.Verdict.DISABLED, watch.onResult(false, HeadProbe.PROXY_UNAVAILABLE,
+            NetworkEvidencePolicy.networkAvailableForFailover { true }))
+    }
+
     @Test fun timedRestartWaitsThroughKnownLossAndPendingHandover() {
         val wifi = NetworkEvidenceState(last = "wifi")
         assertTrue(NetworkEvidencePolicy.allowPeriodicRestart(wifi))
