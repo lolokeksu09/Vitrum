@@ -72,7 +72,15 @@ jobs:
           sha256sum -c signed-qa/apk.sha256
           BT="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BT/apksigner" verify --print-certs signed-qa/Vitrum.apk | tee signed-qa/signature.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61' signed-qa/signature.txt
+          python3 - <<'PY'
+          import pathlib, re
+          expected = "8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61"
+          report = pathlib.Path("signed-qa/signature.txt").read_text()
+          digests = re.findall(r"(?im)^.*certificate SHA-256 digest:\s*([0-9a-f]{64})\s*$", report)
+          if not digests or {d.lower() for d in digests} != {expected}:
+              raise SystemExit("Author certificate mismatch or missing certificate")
+          print("PASS: author certificate")
+          PY
           "$BT/aapt" dump badging signed-qa/Vitrum.apk > signed-qa/package.txt
           grep -F "package: name='app.rayclient' versionCode='$QA_VERSION_CODE' versionName='$version'" signed-qa/package.txt
           grep -F "native-code: 'arm64-v8a'" signed-qa/package.txt
