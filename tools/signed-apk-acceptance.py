@@ -301,9 +301,14 @@ def subscription():
     wait("QA-Proxy",exact=False,timeout=35)
 step("https-subscription",subscription,"server-import")
 
-def backup_page():
+def open_backup_data():
     tap("Settings",bottom=True)
     scroll_tap("Protection")
+    scroll_tap("Open data management")
+    wait("Backup", exact=True)
+
+def backup_page():
+    open_backup_data()
     scroll_tap("Save backup")
 
 def backup_export():
@@ -344,8 +349,7 @@ def backup_export():
 step("backup-export",backup_export,"server-import")
 
 def restore_page():
-    tap("Settings",bottom=True)
-    scroll_tap("Protection")
+    open_backup_data()
     scroll_tap("Restore")
     if not find(tree(),"vitrum-backup.vitrumbak"):
         p=find(tree(),"Show roots")
