@@ -14,7 +14,7 @@ Baseline: [published 2.2.7](releases/v2.2.7.md) and [functional audit](FUNCTIONA
 
 | Stage | Scope | Acceptance |
 |---|---|---|
-| V74 | Manual subscription diff before apply | Added/removed/retained entries and metadata; cancel leaves catalog intact; stale proposal rejected; active-server and incomplete-response protections and automatic refresh unchanged. |
+| V74 (candidate) | Manual subscription diff before apply | Added/removed/retained entries and metadata; cancel leaves catalog intact; stale proposal rejected; active-server and incomplete-response protections and automatic refresh unchanged. |
 | V75 | Optional persistent bounded recovery history | Privacy-safe categories/time only; retention, clear, restart and malformed-record tests; no server IDs, addresses or credentials; no VPN policy change. |
 | V76 | Draft route preview | Compare saved and draft rules using RouteExplain; UNKNOWN preserved; cancel does not persist or restart; explicit apply checks stale profile/rule ownership. |
 | V77 | Performance profiling and targeted correction | Comparable repeated Android emulator baseline and physical ARM64 active-VPN measurements; identify bottleneck before editing; no inferred energy/FPS improvement. |

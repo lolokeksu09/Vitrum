@@ -68,10 +68,25 @@ private fun AppState.releaseRefresh(key: SubscriptionRefreshLeases.Key) = synchr
     }
 }
 
-internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) {
+internal fun AppState.refreshSub(s: Sub, onDone: () -> Unit = {}) =
+    enqueueRefresh(s, null, onDone)
+
+/** Review only the ordinary list and its metadata; JSON plans retain their existing update path. */
+internal fun AppState.reviewSub(s: Sub) = synchronized(AppState) {
+    if (frozen || Demo.active || subs.none { it == s }) return@synchronized
+    val ticket = SubscriptionReviewOwner.begin(s)
+    if (ticket == null) {
+        message = "Сначала завершите предпросмотр подписки."
+        return@synchronized
+    }
+    enqueueRefresh(s, ticket) { SubscriptionReviewOwner.finishDownload(ticket) }
+}
+
+private fun AppState.enqueueRefresh(s: Sub, review: Long?, onDone: () -> Unit) {
     val key = reserveRefresh(s) ?: run { onDone(); return }
     if (!SubscriptionRefreshOwner.queue.submit {
-        try { fetchSub(s, expectedEpoch = key.epoch) }
+        try { fetchSub(s, expectedEpoch = key.epoch,
+            allowed = { review == null || SubscriptionReviewOwner.active(review) }, review = review) }
         finally { releaseRefresh(key); onDone() }
     }) {
         synchronized(AppState) {
@@ -115,7 +130,7 @@ private fun readResponse(input: InputStream, limit: Int, allowed: () -> Boolean 
     }
 }
 
-internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }) {
+internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoch: Long = synchronized(AppState) { refreshEpoch.token(s.id) }, allowed: () -> Boolean = { true }, review: Long? = null) {
     synchronized(subLock) {
         val epoch = synchronized(AppState) {
             if (!allowed() || !current(s, expectedEpoch)) return
@@ -173,7 +188,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             }
             val selectedBefore = servers.firstOrNull { it.id == selectedId }
             val routeProtected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
-            if (selectedBefore?.subId == s.id && !selectedBefore.isAuto &&
+            if (review == null && selectedBefore?.subId == s.id && !selectedBefore.isAuto &&
                 !SubscriptionRefreshPolicy.mayApply(selectedBefore.subId, selectedBefore.link, s.id, incomingLinks, routeProtected)) {
                 status(SubscriptionRefreshPhase.PROTECTED, SubscriptionFailure.ACTIVE_SERVER, preserved = true)
                 message = "Обновление не применено: выбранный сервер исчез из подписки. Отключите VPN и повторите обновление."
@@ -187,16 +202,21 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
                 used = usage.used, total = usage.total, expire = usage.expire,
                 support = support, announce = announce, routing = routingHdr,
                 intervalH = meta.intervalH, refill = meta.refill, page = meta.page, fallback = meta.fallback ?: cur.fallback)
-            if (!commitCatalog(before.refreshOrdinary(s.id, fresh, updated))) {
+            val next = before.refreshOrdinary(s.id, fresh, updated)
+            if (review != null) {
+                val proposal = SubscriptionReviewProposal(cur, epoch, before, next, meta.newUrl,
+                    parsed.counts, urlOverride != null)
+                if (SubscriptionReviewOwner.stage(review, proposal))
+                    status(SubscriptionRefreshPhase.REVIEWED, ordinary = parsed.counts)
+                return
+            }
+            if (!commitCatalog(next)) {
                 SubscriptionRefreshUi.set(owner, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.STORAGE, fallback = urlOverride != null,
                     preserved = !frozen && previous.isNotEmpty())
                 catalogSaveError()
                 return
             }
-            pendingMove = SubscriptionMovePolicy.afterRefresh(pendingMove, s.id, meta.newUrl, updated.declinedUrl)
-            if (activeProfile == "sub") subProfile()?.let { loadProfile(it) }
-            message = "Подписка обновлена: ${fresh.size}"
-            HappRouting.parse(routingHdr)?.dropped?.size?.takeIf { it > 0 }?.let { n -> message = "Подписка обновлена: ${fresh.size}. Пропущено слишком широких правил «напрямую»: $n" }
+            finishOrdinaryRefresh(updated, meta.newUrl, fresh.size)
             fresh.size
             }
             if (s.json) {
@@ -232,7 +252,7 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             if (fb != null) {
                 connection?.disconnect()
                 connection = null
-                fetchSub(s, fb, epoch, allowed)
+                fetchSub(s, fb, epoch, allowed, review)
             }
         } finally {
             connection?.disconnect()
@@ -240,6 +260,46 @@ internal fun AppState.fetchSub(s: Sub, urlOverride: String? = null, expectedEpoc
             // Never clear a newer generation's state or already completed history here.
         }
     }
+}
+
+private fun AppState.finishOrdinaryRefresh(updated: Sub, proposedUrl: String?, count: Int) {
+    pendingMove = SubscriptionMovePolicy.afterRefresh(pendingMove, updated.id, proposedUrl, updated.declinedUrl)
+    if (activeProfile == "sub") subProfile()?.let { loadProfile(it) }
+    message = "Подписка обновлена: $count"
+    HappRouting.parse(updated.routing)?.dropped?.size?.takeIf { it > 0 }?.let { n ->
+        message = "Подписка обновлена: $count. Пропущено слишком широких правил «напрямую»: $n"
+    }
+}
+
+internal fun AppState.applySubscriptionReview(ticket: Long) = synchronized(AppState) {
+    val proposal = SubscriptionReviewOwner.take(ticket) ?: return@synchronized
+    val live = autoCatalogSnapshot()
+    if (!current(proposal.sub, proposal.epoch) || !proposal.matches(live)) {
+        message = "Предпросмотр устарел. Проверьте изменения заново."
+        return@synchronized
+    }
+    val protected = RayVpnService.connected || RayVpnService.busy || RayVpnService.blocked || RayVpnService.switching
+    if (!proposal.mayApply(live.servers.firstOrNull { it.id == live.selectedId }, protected)) {
+        message = SubscriptionErrorText.reasonText(SubscriptionFailure.ACTIVE_SERVER)
+        return@synchronized
+    }
+    // A concurrent periodic/manual refresh must not be overwritten by a reviewed snapshot.
+    val key = reserveRefresh(proposal.sub) ?: run {
+        message = "Предпросмотр устарел. Проверьте изменения заново."
+        return@synchronized
+    }
+    try {
+        if (!commitCatalog(proposal.next)) {
+            SubscriptionRefreshUi.set(key, SubscriptionRefreshPhase.FAILED, SubscriptionFailure.STORAGE,
+                fallback = proposal.fallback, ordinary = proposal.counts, preserved = !frozen)
+            catalogSaveError()
+            return@synchronized
+        }
+        finishOrdinaryRefresh(proposal.next.subs.first { it.id == proposal.sub.id },
+            proposal.proposedUrl, proposal.counts.accepted)
+        SubscriptionRefreshUi.set(key, SubscriptionRefreshPhase.DONE,
+            fallback = proposal.fallback, ordinary = proposal.counts)
+    } finally { releaseRefresh(key) }
 }
 
 /** Читает ответ не больше limit байт (чужой файл не должен забить память и диск). */

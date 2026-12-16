@@ -3,7 +3,7 @@ package app.rayclient
 import androidx.compose.runtime.mutableStateMapOf
 
 internal enum class SubscriptionRefreshPhase {
-    DOWNLOADING, JSON, DONE, PARTIAL, FAILED, PROTECTED, UNSUPPORTED, QUEUED, CANCELLED;
+    DOWNLOADING, JSON, DONE, PARTIAL, FAILED, PROTECTED, UNSUPPORTED, QUEUED, CANCELLED, REVIEWED;
     val inProgress: Boolean get() = this == QUEUED || this == DOWNLOADING || this == JSON
 }
 internal data class SubscriptionRefreshStatus(val phase: SubscriptionRefreshPhase, val at: Long,

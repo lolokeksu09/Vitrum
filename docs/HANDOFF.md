@@ -4,6 +4,10 @@ Last synchronized: 2026-12-16.
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). Physical upgrade and network acceptance remain open.
 
+## V74 — subscription review candidate
+
+Single-subscription manual review downloads and validates the ordinary list and metadata with the existing lease and HTTPS parser, then stages one private in-memory proposal for five minutes. The review dialog shows bounded added/removed names, retained/renamed counts, metadata changes and selected-server removal. Cancel/expiry/failure leaves catalog untouched; apply consumes the exact ticket, requires the unchanged catalog snapshot, current subscription epoch, valid lease and active-route guard, then uses the existing transactional commit. Any catalog publication or backup restore invalidates pending review. Raw links stay in the private payload, not the UI projection or journal. Ordinary single-subscription updates now offer review; bulk/automatic/initial refresh and full JSON update retain their established behavior. JSON review covers ordinary entries only and explicitly leaves auto plans unchanged. Six authored JVM regressions; exact-head CI and real UI/physical acceptance pending. No version bump, signing or published APK.
+
 ## Current checkpoint — published 2.2.7 (309)
 
 Signed testing release published from `27d282451c78e4218f0555ff91e4354873f3f78e`; [release workflow](https://github.com/lolokeksu09/Vitrum/actions/runs/49797463581) PASS. APK SHA-256 `e0b0d557782a38f52e365cb69ba606721eaceaaeed722e7bee0da06893f5bb78`. Main `a46f24693e8d3f783a7562c98c088784fbbf4784` includes disabling scheduled Dependabot version PRs (#372); no dependency upgrades. After branch retirement, main and QA #189 remained. The TV feature branch and routine Dependabot branches were retired without merging their unique changes; archives retained by maintainer. Stable remains 2.1.1.

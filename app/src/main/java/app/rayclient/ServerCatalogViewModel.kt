@@ -233,6 +233,10 @@ internal class ServerCatalogViewModel(
     fun sort(sort: CatalogSort) = repository.setSort(sort)
     fun refreshAll() = repository.refreshAll()
     fun refresh(id: String) = repository.refresh(id)
+    val subscriptionReview = repository.subscriptionReview
+    fun reviewSubscription(id: String) = repository.reviewSubscription(id)
+    fun applyReview(ticket: Long) = repository.applyReview(ticket)
+    fun cancelReview(ticket: Long) = repository.cancelReview(ticket)
     fun setJson(id: String, enabled: Boolean) = repository.setJson(id, enabled)
     fun deleteSubscription(id: String) = repository.deleteSubscription(id)
     fun deleteServer(id: String) = repository.deleteServer(id)

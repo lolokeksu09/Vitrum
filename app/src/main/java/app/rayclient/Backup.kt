@@ -225,6 +225,7 @@ object Backup {
             }
             return e.commit()
         }
+        SubscriptionReviewOwner.invalidate()
         BackupRestoreTransaction.replace(previous, prepared, { AppState.frozen = it }, ::write) ==
             BackupRestoreTransaction.Result.RESTORED
     }
