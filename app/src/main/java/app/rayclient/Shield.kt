@@ -98,8 +98,8 @@ object Shield {
 
     fun evaluate(i: ShieldInput): List<Check> {
         val l = mutableListOf<Check>()
-        l += if (i.killSwitch) Check("Kill switch", St.OK, "Если Xray упадёт, трафик блокируется, а не утекает мимо VPN.", 2, key = "kill")
-        else Check("Kill switch", St.WARN, "Выключен: при сбое Xray туннель закроется, и трафик пойдёт напрямую.", 2, Act.KILL, "Включить", "kill")
+        l += if (i.killSwitch) Check("Kill switch", St.OK, "Kill switch включён: при сбое Xray удерживается уже созданный TUN. Это не проверка блокировки трафика; для защиты при остановке приложения нужен системный VPN с блокировкой.", 2, key = "kill")
+        else Check("Kill switch", St.WARN, "Kill switch выключен: при сбое Xray туннель может закрыться. Системная блокировка VPN действует отдельно.", 2, Act.KILL, "Включить", "kill")
 
         val ao = i.alwaysOn; val lk = i.lockdown
         l += when {
@@ -173,15 +173,14 @@ object Shield {
             else -> Check("Открытые порты на телефоне", St.WARN, "Найдены локальные TCP-порты: ${net.ports.joinToString(", ")}. Владелец неизвестен: это не доказывает утечку или ошибку ${BRAND}.$age", 2, key = "ports")
         }
 
-        val fresh = net != null
         val note = "Проверяет, что выход VPN отличается от вашего реального IP. Утечки трафика других приложений отсюда не проверить: приложение исключено из туннеля."
         l += when {
             net == null -> Check("IP через VPN", St.UNKNOWN, "Не проверено. Нажмите «Запустить проверку сети».\n$note", 2, key = "ip")
             net.realIp == null -> Check("IP через VPN", St.UNKNOWN, "Прямой IP не сравнивался. Это отдельная проверка, отправляющая запрос вне VPN. Обычная диагностика его не запрашивает.$age", 2, key = "ip")
             !i.connected -> Check("IP через VPN", St.UNKNOWN, "Реальный IP ${net.realIp}. Подключитесь к серверу и проверьте снова, чтобы сравнить IP.$age", 2, key = "ip")
-            !fresh -> Check("IP через VPN", St.UNKNOWN, "Результат устарел: сервер или подключение изменились. Проверьте снова.$age", 2, key = "ip")
             net.vpnIp == null -> Check("IP через VPN", St.WARN, "Не удалось получить IP через VPN (${net.vpnNote}). Реальный IP: ${net.realIp}.$age", 2, key = "ip")
-            net.vpnIp == net.realIp -> Check("IP через VPN", St.WARN, "IP выхода совпал с прямым (${net.realIp}). Это повод проверить маршруты отдельно, но само по себе совпадение не доказывает утечку.$age", 2, key = "ip")
+            ShieldIpComparison.compare(net.realIp, net.vpnIp) == ShieldIpComparison.Result.UNKNOWN -> Check("IP через VPN", St.UNKNOWN, "Сравнение IP не подтверждено: адреса разных семейств или некорректны. Это не доказательство утечки.$age", 2, key = "ip")
+            ShieldIpComparison.compare(net.realIp, net.vpnIp) == ShieldIpComparison.Result.SAME -> Check("IP через VPN", St.WARN, "IP выхода совпал с прямым (${net.realIp}). Это повод проверить маршруты отдельно, но само по себе совпадение не доказывает утечку.$age", 2, key = "ip")
             else -> Check("IP через VPN", St.OK, "Реальный IP ${net.realIp}, через VPN ${net.vpnIp}.\n$note$age", 2, key = "ip")
         }
 
@@ -197,7 +196,7 @@ object Shield {
         var v = Math.round(10.0 * scored.sumOf { it.points } / total).toInt()
         var reason: String? = null
         list.firstOrNull { it.st == St.BAD }?.let { if (v > 3) { v = 3; reason = "Критичная проблема: «${it.title}»" } }
-        if (list.any { it.key == "kill" && it.st != St.OK } && v > 6) { v = 6; if (reason == null) reason = "Kill switch выключен: при сбое трафик пойдёт мимо VPN" }
+        if (list.any { it.key == "kill" && it.st != St.OK } && v > 6) { v = 6; if (reason == null) reason = "Kill switch выключен: при сбое возможен прямой трафик" }
         return ShieldScore(v, scored.size, scored.count { it.st != St.UNKNOWN }, scored.any { it.st == St.UNKNOWN }, reason)
     }
 

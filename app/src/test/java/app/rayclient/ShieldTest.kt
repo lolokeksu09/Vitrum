@@ -35,6 +35,43 @@ class ShieldTest {
         assertTrue("совпадение IP не доказывает утечку", s.value > 3); assertNull(s.capReason); assertEquals(St.WARN, check(input(net = good(ip = "9.9.9.9")), "ip").st)
     }
 
+    @Test fun ipComparisonRequiresComparableValidAddresses() {
+        for ((direct, exit) in listOf(
+            "192.0.2.1" to "2001:db8::1",
+            "2001:db8::1" to "192.0.2.1",
+            "invalid" to "192.0.2.1",
+            "192.0.2.1" to "999.0.0.1",
+            "192.0.2.1" to "::ffff:192.0.2.1"
+        )) {
+            val net = good(ip = exit, real = direct)
+            val checks = Shield.evaluate(input(net = net, ao = true, lk = true))
+            assertEquals(St.UNKNOWN, checks.single { it.key == "ip" }.st)
+            assertEquals(0, checks.single { it.key == "ip" }.points)
+            assertTrue(Shield.score(checks).preliminary)
+            assertEquals(AuditFinding.UNKNOWN, ShieldAuditPolicy.captureNetwork(net, true).finding)
+        }
+    }
+
+    @Test fun equivalentIpv6SpellingsAndIpv4OctetsAreNotDifferentExits() {
+        for ((direct, exit) in listOf(
+            "2001:DB8:0:0:0:0:0:1" to "2001:db8::1",
+            "::ffff:192.0.2.1" to "::FFFF:c000:201",
+            "192.000.2.1" to "192.0.2.1"
+        )) {
+            val net = good(ip = exit, real = direct)
+            assertEquals(St.WARN, check(input(net = net), "ip").st)
+            assertEquals(AuditFinding.SAME, ShieldAuditPolicy.captureNetwork(net, true).finding)
+        }
+    }
+
+    @Test fun comparableDifferentExitsRemainLimitedPositiveEvidence() {
+        val net = good(ip = "2001:db8::2", real = "2001:db8::1")
+        assertEquals(St.OK, check(input(net = net), "ip").st)
+        assertEquals(AuditFinding.DIFFERENT, ShieldAuditPolicy.captureNetwork(net, true).finding)
+        assertEquals(AuditFinding.UNKNOWN, ShieldAuditPolicy.captureNetwork(net, false).finding)
+        assertEquals(ShieldIpComparison.Result.UNKNOWN, ShieldIpComparison.compare(null, net.vpnIp))
+    }
+
     @Test fun foreignOpenPortDoesNotProveVitrumLeak() {
         val s = score(input(net = good(ports = listOf(10808)), ao = true, lk = true))
         assertTrue(s.value > 3); assertNull(s.capReason); assertEquals(St.WARN, check(input(net = good(ports = listOf(10808))), "ports").st)

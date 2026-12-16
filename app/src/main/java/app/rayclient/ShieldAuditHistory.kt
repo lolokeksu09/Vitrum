@@ -58,10 +58,10 @@ internal object ShieldAuditPolicy {
         net.at, if (net.ports.isEmpty()) PortObservation.NONE_FOUND else PortObservation.OPEN,
         ProbeObservation.UNKNOWN, ProbeObservation.UNKNOWN,
         if (compared) ShieldAuditKind.DIRECT else ShieldAuditKind.NETWORK,
-        when {
-            !compared || net.realIp == null || net.vpnIp == null -> AuditFinding.UNKNOWN
-            net.realIp == net.vpnIp -> AuditFinding.SAME
-            else -> AuditFinding.DIFFERENT
+        when (if (compared) ShieldIpComparison.compare(net.realIp, net.vpnIp) else ShieldIpComparison.Result.UNKNOWN) {
+            ShieldIpComparison.Result.UNKNOWN -> AuditFinding.UNKNOWN
+            ShieldIpComparison.Result.SAME -> AuditFinding.SAME
+            ShieldIpComparison.Result.DIFFERENT -> AuditFinding.DIFFERENT
         })
 
     fun dnsFinding(value: DnsInspection): AuditFinding {
