@@ -7,7 +7,15 @@ internal data class RoutingRuleDraft(
     val rules: List<Rule> = base.rules,
     val defaultAction: Int = base.defaultAction
 ) {
-    val changed: Boolean get() = rules != base.rules || defaultAction != base.defaultAction
+    // Dirty state compares ordered rule contents, not reference identity.
+    // Ownership and stale-target checks deliberately retain reference equality.
+    val changed: Boolean get() = defaultAction != base.defaultAction ||
+        rules.size != base.rules.size || rules.indices.any { index ->
+            val current = rules[index]
+            val saved = base.rules[index]
+            current.kind != saved.kind || current.value != saved.value ||
+                current.action != saved.action || current.enabled != saved.enabled
+        }
     fun matches(profile: Profile?, activeId: String, current: RoutingConfigSnapshot, frozen: Boolean): Boolean =
         !frozen && activeId != "sub" && activeId == owner.id && profile === owner && base == current
 
