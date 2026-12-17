@@ -201,6 +201,20 @@ object Demo {
                 HealthUi.version++
             }
         }
+        // Isolated proposal for the actual preview dialog. No network or storage writes.
+        if (screen == "servers" && intent.getBooleanExtra("vitrum_review_fixture", false)) {
+            val sub = AppState.subs.single { it.id == "demo" }
+            val servers = AppState.servers.filter { it.subId == sub.id && !it.isAuto }
+            val selected = servers.first { it.id == "demo-0" }
+            val before = AutoCatalogSnapshot(servers, listOf(sub), selected.id, NetworkServerPolicy())
+            val incoming = servers.filterNot { it.id == selected.id }
+            val next = before.refreshOrdinary(sub.id, incoming, sub)
+            SubscriptionReviewOwner.invalidate()
+            val ticket = checkNotNull(SubscriptionReviewOwner.begin(sub))
+            check(SubscriptionReviewOwner.stage(ticket, SubscriptionReviewProposal(
+                sub, 0L, before, next, null, SubscriptionImportCounts(incoming.size, 0), false)))
+            SubscriptionReviewOwner.finishDownload(ticket)
+        }
         // Explicit first-run fixture for onboarding UI captures; demo data stays synthetic and in-memory.
         if (intent.getBooleanExtra("vitrum_onboarding", false)) AppState.onboarded = false
     }

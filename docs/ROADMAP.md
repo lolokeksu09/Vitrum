@@ -32,6 +32,10 @@ Performance baseline is incomparable with previous environment: Android 13 debug
 | 5. Functional & Performance Upgrade | In progress | Bounded network input, diagnostics evidence, deduplicated probes, storage/log limits, actual CPU/RAM/battery profiling | Measured comparable scenarios, bounded operations, regression tests |
 | 6. Premium UI/UX & Release | In progress | Existing design system, accessibility, localization debt, real screen states and release preparation | Real screenshots and UI checks; physical device acceptance, author-signed APK and digest |
 
+## V86 — subscription preview acceptance (candidate)
+
+The manual subscription review warned about removal of the selected server but still enabled Apply during an active or transitioning VPN. Disable Apply before dispatch when the prepared diff removes the selected server and the catalog reports connected/route-busy; the existing authoritative owner still revalidates snapshot, route, refresh and storage at commit. A disconnected ready preview and active previews that retain the selected server remain applicable. Add JVM policy regression and real debug-only synthetic dialog checks (disabled/enabled, cancel, no network or disk mutation). Pending exact-head CI; actual provider flow and physical VPN remain NOT RUN. No version bump or signed build.
+
 ## Stage 1 known residual work
 - Repository settings: protect main and release tags, require checks, enable immutable releases where available; admin permissions may be needed. No destructive changes to existing releases.
 - Pin action revisions and Gradle wrapper checksum to verified upstream values; generate SBOM and audit dependency provenance, not guessed pins.

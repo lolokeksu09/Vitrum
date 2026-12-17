@@ -31,6 +31,17 @@ class SubscriptionReviewTest {
         assertEquals(listOf(old, keep, other), before.servers)
     }
 
+    @Test fun previewOnlyAllowsReadyNonConflictingApply() {
+        val diff = SubscriptionDiff.between(before, next, sub.id)
+        val ready = SubscriptionReviewUi(1L, "Test", false, diff)
+        val downloading = ready.copy(diff = null)
+        assertFalse(downloading.canApply(false))
+        assertFalse(downloading.canApply(true))
+        assertFalse(ready.canApply(true))
+        assertTrue(ready.canApply(false))
+        assertTrue(ready.copy(diff = diff.copy(selectedRemoved = false)).canApply(true))
+    }
+
     @Test fun timestampOnlyIsNotMetadataChange() {
         val same = before.refreshOrdinary(sub.id, listOf(old, keep), sub.copy(updated = 2))
         assertFalse(SubscriptionDiff.between(before, same, sub.id).metadataChanged)

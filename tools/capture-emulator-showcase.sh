@@ -340,6 +340,22 @@ assert_label catalog-busy "Updating subscriptions…"
 capture catalog-subscription-protected servers dark en --es vitrum_state catalog-subscription-protected
 assert_game_label catalog-subscription-preserved "Previous servers preserved"
 capture_frame catalog-subscription-preserved
+# Real preview dialog on a detached synthetic proposal. Never apply the demo proposal.
+capture catalog-review-protected servers dark en --es vitrum_state connected --ez vitrum_review_fixture true
+assert_label catalog-review-protected "Subscription changes"
+assert_game_label catalog-review-warning "The selected server will disappear. Updating is blocked while VPN is active." assert-contains
+dump_ui catalog-review-protected-action
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-review-protected-action.xml assert-disabled "Apply" | tee -a emulator-showcase/navigation.txt
+capture_frame catalog-review-protected
+tap_label catalog-review-cancel "Cancel"
+assert_label catalog-review-cancelled "Search by name"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-review-cancelled.xml absent "Subscription changes" | tee -a emulator-showcase/navigation.txt
+capture catalog-review-ready servers light en --ez vitrum_review_fixture true
+assert_label catalog-review-ready "Subscription changes"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-review-ready.xml assert-enabled "Apply" | tee -a emulator-showcase/navigation.txt
+capture_frame catalog-review-ready
+tap_label catalog-review-ready-cancel "Cancel"
+assert_label catalog-review-ready-return "Search by name"
 capture catalog-quality servers dark en --es vitrum_state catalog-quality
 assert_label catalog-quality "No response"
 assert_label catalog-quality "Measuring…"

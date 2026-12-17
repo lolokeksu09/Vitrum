@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun SubscriptionReviewDialog(value: SubscriptionReviewUi, onApply: () -> Unit, onDismiss: () -> Unit) {
+internal fun SubscriptionReviewDialog(value: SubscriptionReviewUi, routeProtected: Boolean, onApply: () -> Unit, onDismiss: () -> Unit) {
     val diff = value.diff
     RayDialogFrame(
         title = I18n.tr("Изменения подписки"),
@@ -35,7 +35,7 @@ internal fun SubscriptionReviewDialog(value: SubscriptionReviewUi, onApply: () -
             }
         },
         confirmButton = {
-            TextButton(onApply, enabled = diff != null, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onApply, enabled = value.canApply(routeProtected), modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(I18n.tr("Применить"))
             }
         },

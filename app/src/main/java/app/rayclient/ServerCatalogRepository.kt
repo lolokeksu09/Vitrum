@@ -109,7 +109,9 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
         if (!AppState.frozen && !Demo.active && internetNow())
             AppState.subs.firstOrNull { it.id == id }?.let { AppState.reviewSub(it) }
     }
-    override fun applyReview(ticket: Long) = CatalogActions.submit { AppState.applySubscriptionReview(ticket) }
+    override fun applyReview(ticket: Long) = CatalogActions.submit {
+        if (!Demo.active) AppState.applySubscriptionReview(ticket)
+    }
     override fun cancelReview(ticket: Long) = SubscriptionReviewOwner.cancel(ticket)
     override fun setJson(id: String, enabled: Boolean) = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active && (!enabled || internetNow())) AppState.subs.firstOrNull { it.id == id }?.let { AppState.setJson(it, enabled) }
