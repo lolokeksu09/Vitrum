@@ -1723,3 +1723,13 @@ S	Метаданные изменятся	Metadata will change
 S	Метаданные без изменений	Metadata unchanged
 S	Выбранный сервер исчезнет. При активном VPN обновление запрещено.	The selected server will disappear. Updating is blocked while VPN is active.
 S	Ещё	More
+S	Ниже — события текущего запуска. Сохранённые события предыдущих запусков показаны отдельно.	Below are events from this launch. Saved events from previous launches are shown separately.
+S	Сохранять историю восстановления	Keep recovery history
+S	Только категории событий и время. До 40 записей за 7 дней, на этом устройстве, без резервной копии. При выключении сохранённая история удаляется.	Event categories and time only. Up to 40 entries over 7 days, on this device only, not backed up. Turning this off deletes saved history.
+S	Сохранение истории…	Saving history…
+S	Не удалось записать или удалить историю. Повторите действие.	Could not save or delete history. Try the action again.
+S	Скопировать отчёт текущего запуска	Copy current launch report
+S	Сохранённые события предыдущих запусков	Saved events from previous launches
+S	События разных запусков не объединяются в один интервал восстановления.	Events from different launches are never joined into one recovery interval.
+S	Предыдущий запуск	Previous launch
+S	Будут удалены события VPN из памяти и сохранённой истории. Новые события могут появиться снова. Список нельзя восстановить.	VPN events in memory and saved history will be deleted. New events may appear again. This cannot be undone.

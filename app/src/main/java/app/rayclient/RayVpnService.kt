@@ -73,6 +73,7 @@ class RayVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AppState.init(this)
+        VpnRecoveryArchiveStore.refresh(applicationContext)
         synchronized(pidLock) { lastStartId = startId }
         when (intent?.action) {
             // «android.net.VpnService» приходит, когда систему просят поднять «Постоянный VPN» (Always-on)

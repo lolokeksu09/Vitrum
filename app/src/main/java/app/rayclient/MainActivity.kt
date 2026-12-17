@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
         // защита окна ставится до первого кадра, а не после первой композиции
         if (AppState.secureScreen || AppState.appLock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         Demo.apply(this, intent)   // только отладочная сборка и только по команде adb (скриншоты в CI)
+        if (!Demo.active) VpnRecoveryArchiveStore.refresh(applicationContext)
         if (!Demo.active && savedInstanceState != null) {
             restoredNavigation = RootNavigationState.restore(
                 savedInstanceState.getInt("vitrum.nav.tab", RootTabs.HOME),

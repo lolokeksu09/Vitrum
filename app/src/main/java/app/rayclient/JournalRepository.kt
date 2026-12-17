@@ -13,6 +13,9 @@ internal data class JournalSettings(
 internal interface JournalRepository {
     val traffic: StateFlow<List<ConnEntry>>
     val events: StateFlow<List<VpnEvent>>
+    val recoveryArchive: StateFlow<VpnRecoveryArchiveUi> get() = kotlinx.coroutines.flow.MutableStateFlow(VpnRecoveryArchiveUi())
+    fun refreshRecoveryArchive() {}
+    fun setRecoveryArchive(enabled: Boolean) {}
     val settings: Flow<JournalSettings>
     fun currentSettings(): JournalSettings
     fun setLogging(enabled: Boolean)
@@ -22,11 +25,14 @@ internal interface JournalRepository {
 }
 
 /** The sole adapter to legacy global settings and VPN reload for this feature.
- * Journal records remain process-local. No new disk storage or network calls.
+ * Traffic records remain process-local. VPN event persistence is separately opt-in.
  */
 internal object LegacyJournalRepository : JournalRepository {
     override val traffic = ConnLog.snapshots
     override val events = VpnEventHistory.snapshots
+    override val recoveryArchive = VpnRecoveryArchiveStore.snapshots
+    override fun refreshRecoveryArchive() { AppState.ctx?.let { VpnRecoveryArchiveStore.refresh(it) } }
+    override fun setRecoveryArchive(enabled: Boolean) { AppState.ctx?.let { VpnRecoveryArchiveStore.setEnabled(it, enabled) } }
     override val settings = snapshotFlow { currentSettings() }
 
     override fun currentSettings() = JournalSettings(
@@ -42,7 +48,10 @@ internal object LegacyJournalRepository : JournalRepository {
     }
 
     override fun clearTraffic() = ConnLog.clear()
-    override fun clearEvents() = VpnEventHistory.clear()
+    override fun clearEvents() {
+        refreshRecoveryArchive()
+        VpnEventHistory.clear()
+    }
 
     override fun addRule(entry: ConnEntry, wholeDomain: Boolean, action: Int) {
         require(action in 0..2)

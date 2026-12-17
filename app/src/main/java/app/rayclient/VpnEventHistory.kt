@@ -96,7 +96,7 @@ internal object VpnEventPolicy {
     }
 }
 
-/** Process-lifetime ring buffer. No permissions, files, telemetry or network calls. */
+/** Process-lifetime ring buffer; an independent opt-in archive receives safe events only. */
 internal object VpnEventHistory {
     private val published = MutableStateFlow<List<VpnEvent>>(emptyList())
     val snapshots = published.asStateFlow()
@@ -104,7 +104,9 @@ internal object VpnEventHistory {
 
     @Synchronized fun record(type: VpnEventType, atMs: Long = System.currentTimeMillis(),
                              reason: VpnRecoveryReason? = null) {
-        published.value = VpnEventPolicy.append(published.value, type, atMs, SystemClock.elapsedRealtime(), reason)
+        val elapsed = SystemClock.elapsedRealtime()
+        published.value = VpnEventPolicy.append(published.value, type, atMs, elapsed, reason)
+        VpnRecoveryArchiveStore.record(type, atMs, elapsed, reason)
     }
 
     // Explicit synthetic scene only, guarded by the existing debuggable Demo entry.
@@ -121,5 +123,8 @@ internal object VpnEventHistory {
         )
     }
 
-    @Synchronized fun clear() { published.value = emptyList() }
+    @Synchronized fun clear() {
+        published.value = emptyList()
+        VpnRecoveryArchiveStore.clear()
+    }
 }
