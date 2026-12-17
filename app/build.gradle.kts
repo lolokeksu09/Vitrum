@@ -27,8 +27,8 @@ android {
         applicationId = "app.rayclient"
         minSdk = 26
         targetSdk = 35
-        versionCode = 310
-        versionName = "2.2.8"
+        versionCode = 311
+        versionName = "2.2.9"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "RUST_PROCESS_RUNTIME", "false")
