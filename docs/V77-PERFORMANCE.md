@@ -30,7 +30,50 @@ Record at least three measurements in comparable operator-controlled phases, inc
 
 ## Acceptance
 
-- Paired capture: pending CI.
-- Native ARM64 active VPN: NOT RUN.
+- Paired capture: PASS, [run 50004976564](https://github.com/lolokeksu09/Vitrum/actions/runs/50004976564); no consistent threshold signal for startup/PSS/CPU; phase-frame evidence insufficient.
+- Native ARM64 active VPN: single maintainer-provided resource observation; repeated controlled samples pending.
 - Targeted production optimization: blocked on causal evidence; no code change or speed-up claim yet.
 - V78 acceptance and final signed APK remain separate stages.
+
+## V81 — physical signed-APK resource baseline (2026-12-17)
+
+Independently downloaded and checked the V77 paired report artifact 17094620496 (ZIP SHA-256 `01cd3f4cebcb8f6d9b99ce04106b0f1852dc1500ffec1580a79704863b154827`, CRC PASS). Median paired candidate-minus-base startup -204.5 ms, start/end PSS +376/+284.5 KiB; all four navigation CPU comparisons NO_CONSISTENT_THRESHOLD_SIGNAL, all phase-frame comparisons INSUFFICIENT_EVIDENCE. No causal production hot path established.
+
+The final V81 patch retains the existing explicit ADB transport and single-snapshot JSON output, and adds bounded 1–10 repeated snapshots (0–120 seconds pause). Each capture verifies the installed APK twice; reject a failed capture or changed SDK/page-size/architecture within a series. Missing PSS/RSS/FD/CPU stays null. No device serial or installed path in the report. The attempted automated Python/rish transport repeatedly failed on the maintainer's physical phone and has been removed from the candidate rather than merged as a working feature. Its root cause is not confirmed. Historical regression results below apply to earlier revisions only.
+
+Local final-script verification: 10 unit tests PASS; explicit ADB transport, sample count/interval, identity and failure paths tested. Real ADB series NOT RUN. For repeated ADB measurements on a trusted host use:
+
+```sh
+python3 tools/rust-device-evidence.py --serial "$SERIAL" --package app.rayclient --sha256 "$APK_SHA256" --phase connected --samples 3 --interval 10
+```
+
+For Termux on the maintainer's authorized Shizuku phone, the following direct read-only commands produced resource excerpts without the failed Python transport. Verify the SHA-256 against the intended APK and do not send installed paths, credentials or other private data to GitHub. Repeat comparable phases manually; absence of a digest line means the capture is not independently APK-bound.
+
+```sh
+rish -c 'p=$(pm path app.rayclient | sed -n "s/^package://p"); sha256sum "$p"; echo "=== PROCESSES ==="; ps -A -o PID,PPID,NAME | grep -E "app.rayclient$|libxray.so$"; echo "=== MEMORY ==="; dumpsys meminfo app.rayclient | grep -E "TOTAL PSS:|TOTAL RSS:"; echo "=== CPU ==="; dumpsys cpuinfo | grep -E "app.rayclient|libxray.so"'
+rish -c 'for p in $(pidof libxray.so); do dumpsys meminfo "$p" | grep -E "TOTAL PSS:|TOTAL RSS:"; done'
+```
+
+Record date, comparable workload, network and actual VPN observation separately. Recent-window CPU and memory are snapshots, not interval energy/FPS or proof of leak-free traffic; process counts only include observed direct Xray children. Compare phase medians after physical results exist; identify a reproducible hot path with profiling before changing runtime behavior. Startup, battery, long-session growth and real 16 KiB acceptance remain unmeasured. No new APK or stable promotion.
+
+### V81 follow-up — historical rish output framing attempt (superseded)
+
+Maintainer reported `Expected one installed base APK for the selected package`; the previously supplied plain Android base path matches the existing regex. The diagnostic stdout excerpt was incomplete, so the exact real-device transport failure remains unconfirmed. Reproduced the same error with synthetic rish startup/exit noise. Isolate command stdout with explicit shell delimiters, reject incomplete/duplicated frames and unsuccessful commands; distinguish transport failure from invalid/split package paths. Exact APK hash checks and ADB transport unchanged. RED on synthetic noisy output before the fix; 13 local unit tests PASS after it. Local shell-wrapper integration also passes successful output, unsuccessful exit and quoted arguments (3 assertions). Subsequent real-device reruns failed; see below. This transport was removed from the final candidate.
+
+### V81 — first physical resource observation (2026-12-17)
+
+The follow-up Python/rish collectors still failed on the maintainer's device: `Expected one installed base APK for the selected package`, followed by `APK identity response invalid: 0 lines, lengths []` on the shell-side identity variant. Real-device transport remains unqualified; the synthetic tests do not establish its root cause. A direct, read-only rish shell command produced the following maintainer-provided resource excerpt for the connected phase on the previously identified ARM64/API 37/4096-byte device:
+
+| Metric | Observed value |
+|---|---:|
+| Main application TOTAL PSS | 48313 KiB |
+| Main application TOTAL RSS | 177676 KiB |
+| Main application TOTAL SWAP PSS | 7043 KiB |
+| Main application recent-window CPU | 0.2% |
+| One observed Xray process recent-window CPU | 0.5% |
+| Xray TOTAL PSS (follow-up command) | 129498 KiB |
+| Xray TOTAL RSS (follow-up command) | 132392 KiB |
+| Xray TOTAL SWAP (follow-up command) | 0 KiB |
+| Approximate combined PSS (sequential observations) | 177811 KiB (173.6 MiB) |
+
+The two displayed CPU values sum to 0.7% in that dumpsys window. One Xray process was shown with parent matching the main application's CPU entry; the process listing excerpt was incomplete. A subsequent `pidof libxray.so` / `dumpsys meminfo` command returned one memory row. Its PID was not recorded, so the sum of main and Xray PSS is an approximate sequential observation, not an atomic measurement. FD counts remain unknown. The digest line was not included in this resource excerpt; the earlier installed APK digest matched signed 2.2.8, but identity was not re-established for this capture. Workload and sample duration are unrecorded. This is a single reported physical observation, not a paired benchmark, full process-cleanup proof, battery result or evidence of improved performance. Obtain repeat comparable samples, after-stop process observations and a controlled workload before diagnosing a hot path. Do not claim V81 complete or change production runtime from this result alone.
