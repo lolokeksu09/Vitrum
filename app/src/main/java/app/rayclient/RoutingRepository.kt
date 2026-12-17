@@ -63,6 +63,9 @@ internal interface RoutingRepository {
     fun applyBank(confirmation: BankConfirmation)
     fun explain(pkg: String, target: String, port: Int?, protocol: String): RouteExplanation
     fun saveApps(draft: RoutingAppsDraft): AppsCommit
+    fun openRuleDraft(): RoutingRuleDraft? = null
+    suspend fun compareRuleDraft(draft: RoutingRuleDraft, target: String, port: Int?, protocol: String): RoutingDraftComparison? = null
+    suspend fun commitRuleDraft(draft: RoutingRuleDraft): RoutingDraftCommit = RoutingDraftCommit.STALE
 }
 
 internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
@@ -205,6 +208,54 @@ internal class LegacyRoutingRepository(context: Context) : RoutingRepository {
             }
         }
     }
+    override fun openRuleDraft(): RoutingRuleDraft? = synchronized(AppState) {
+        if (AppState.frozen || Demo.active || AppState.activeProfile == "sub") return@synchronized null
+        val owner = AppState.profiles.firstOrNull { it.id == AppState.activeProfile } ?: return@synchronized null
+        RoutingRuleDraft(owner, RoutingConfigSnapshot.capture())
+    }
+
+    private fun draftCurrent(draft: RoutingRuleDraft): Boolean =
+        !Demo.active && draft.matches(AppState.profiles.firstOrNull { it.id == AppState.activeProfile },
+            AppState.activeProfile, RoutingConfigSnapshot.capture(), AppState.frozen)
+
+    override suspend fun compareRuleDraft(draft: RoutingRuleDraft, target: String, port: Int?,
+                                         protocol: String): RoutingDraftComparison? {
+        if (!synchronized(AppState) { draftCurrent(draft) } || !draft.validChanges()) return null
+        val comparison = withContext(Dispatchers.IO) {
+            val input = draft.base
+            val whitelist = if (input.useWhitelist) runCatching {
+                java.io.File(app.filesDir, "whitelist.txt").readLines()
+                    .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+            }.getOrDefault(emptyList()) else emptyList()
+            RoutingDraftPreview.compare(draft, GeoTags.load(GeoData.assetDir(app)), whitelist,
+                AsnPrefixes.prefixes(app, input.presets), input.ruGeo && GeoData.ready(app), target, port, protocol)
+        }
+        return comparison.takeIf { synchronized(AppState) { draftCurrent(draft) } }
+    }
+
+    override suspend fun commitRuleDraft(draft: RoutingRuleDraft): RoutingDraftCommit {
+        if (!synchronized(AppState) { draftCurrent(draft) }) return RoutingDraftCommit.STALE
+        if (!draft.validChanges()) return RoutingDraftCommit.INVALID
+        val validGeo = withContext(Dispatchers.IO) {
+            val known = GeoTags.load(GeoData.assetDir(app))
+            draft.changedRules().all { rule -> GeoTags.sanitize(rule, known).dropped.isEmpty() }
+        }
+        if (!validGeo) return RoutingDraftCommit.INVALID
+        return synchronized(AppState) {
+            if (Demo.active) return@synchronized RoutingDraftCommit.STALE
+            RoutingDraftCommitPolicy.apply(draft,
+                AppState.profiles.firstOrNull { it.id == AppState.activeProfile },
+                AppState.activeProfile, RoutingConfigSnapshot.capture(), AppState.frozen) { rows, action ->
+                try {
+                    SettingsMutation.apply(AppState.frozen, false, {
+                        set({ AppState.rules.toList() }, { AppState.rules.clear(); AppState.rules.addAll(it) }, rows)
+                        set(AppState::defaultAction, action)
+                    }) { AppState.trySave() }
+                } catch (_: Exception) { false }
+            }
+        }
+    }
+
     override fun explain(pkg: String, target: String, port: Int?, protocol: String): RouteExplanation {
         val input = RoutingConfigSnapshot.capture()
         return RouteExplain.evaluate(AppState.routingOptions(input), input.appMode, input.apps,
