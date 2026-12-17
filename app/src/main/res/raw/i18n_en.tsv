@@ -1733,3 +1733,19 @@ S	Сохранённые события предыдущих запусков	Sa
 S	События разных запусков не объединяются в один интервал восстановления.	Events from different launches are never joined into one recovery interval.
 S	Предыдущий запуск	Previous launch
 S	Будут удалены события VPN из памяти и сохранённой истории. Новые события могут появиться снова. Список нельзя восстановить.	VPN events in memory and saved history will be deleted. New events may appear again. This cannot be undone.
+S	Черновик маршрутизации	Routing draft
+S	Профиль или правила изменились. Откройте черновик заново.	The profile or rules have changed. Reopen the draft.
+S	Проверьте формат правил и метки геобаз.	Check rule syntax and geodata tags.
+S	Изменения остаются в черновике до применения. Отмена не меняет профиль и не перезапускает VPN.	Changes stay in the draft until applied. Cancel leaves the profile unchanged and does not restart VPN.
+S	В черновик	Add to draft
+S	Выше	Up
+S	Ниже	Down
+S	Изменить	Edit
+S	Без совпавшего правила трафик пойдёт напрямую, с вашим обычным IP.	Unmatched traffic goes directly, using your real IP.
+S	Без совпавшего правила трафик будет заблокирован.	Unmatched traffic will be blocked.
+S	Сравнение маршрутов	Route comparison
+S	Прогноз только для трафика внутри VPN TUN. Исключения приложений и реальный трафик не проверяются.	Prediction for traffic inside the VPN TUN only. App exclusions and actual traffic are not checked.
+S	Не удалось сравнить маршруты.	Could not compare routes.
+S	Сравнить маршруты	Compare routes
+S	Сохранённые правила	Saved rules
+S	Правила черновика	Draft rules

@@ -78,5 +78,9 @@ internal class RoutingViewModel(private val repository: RoutingRepository) : Vie
     fun delete(target: RuleTarget) = repository.deleteRule(target)
     fun bankPlan(installed: Set<String>) = repository.bankPlan(installed)
     fun applyBank(confirmation: BankConfirmation) = repository.applyBank(confirmation)
+    fun openRuleDraft() = repository.openRuleDraft()
+    suspend fun compareRuleDraft(draft: RoutingRuleDraft, target: String, port: Int?, protocol: String) =
+        repository.compareRuleDraft(draft, target, port, protocol)
+    suspend fun commitRuleDraft(draft: RoutingRuleDraft) = repository.commitRuleDraft(draft)
     fun explain(pkg: String, target: String, port: Int?, protocol: String) = repository.explain(pkg, target, port, protocol)
 }

@@ -57,6 +57,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
     val scrollScope = rememberCoroutineScope()
     val appsEditing by model.appsEditing.collectAsStateWithLifecycle()
     var routePreview by remember { mutableStateOf(false) }
+    var ruleDraft by remember { mutableStateOf<RoutingRuleDraft?>(null) }
     val openRoutePreview: () -> Unit = { routePreview = true }
     var askDefault by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var profDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -164,6 +165,12 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         item(key = "routing-rule-add", contentType = "rule-add") {
             RoutingRuleSegment(first = true, last = ui.rules.isEmpty()) {
                 TextButton({ model.openRule(RuleTarget(ui.profile, -1, null)) }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Icon(RayIcons.Plus, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(I18n.tr("Новое правило")) }
+                TextButton({
+                    ruleDraft = model.openRuleDraft()
+                    if (ruleDraft == null) AppState.message = I18n.tr("Профиль недоступен")
+                }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp), enabled = !Demo.active) {
+                    Text(I18n.tr("Черновик маршрутизации"))
+                }
                 if (ui.rules.isEmpty()) Text(I18n.tr("Правил нет"), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -428,6 +435,7 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
         )
     }
     if (routePreview) RoutingPreviewDialog(packageManager, ui, model::explain) { routePreview = false }
+    ruleDraft?.let { initial -> RoutingRuleDraftDialog(initial, model) { ruleDraft = null } }
     appsEditing?.takeIf { it.entry == AppsPickerEntry.ROUTING }?.let { AppPicker(it, model::toggleApp, model::saveApps, model::closeApps) }
     bankPlan?.let { confirmation ->
         val plan = confirmation.plan
