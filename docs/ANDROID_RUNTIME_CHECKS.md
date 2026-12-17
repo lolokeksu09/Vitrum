@@ -68,3 +68,54 @@ Record APK SHA, Android version, scenario, observation, and PASS/FAIL/UNKNOWN. D
 - If A and all candidates are unavailable, TUN remains and traffic is blocked. Repeat with the app kill switch enabled and disabled. Observe external IPv4/IPv6/DNS, not only UI state.
 - STOP and STOP→START during candidate preparation, HTTP check, and rollback must prevent old watchers from changing selection or stopping a new Xray process. Manual switching during auto-failover is rejected.
 - Repeat with Wi-Fi↔LTE, brief network loss, and Always-on/lockdown. After successful rollback, test a subsequent auto-failover and manual server switch.
+
+## V79 — physical functional acceptance of signed 2.2.8 (310)
+
+Scope: installed main application, package `app.rayclient`, exact source `feaf5370cd25c511731e8b9ef179cd81a770d063`, [signed build 50069749066](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066). Use the official APK, not Clone, for this acceptance. This section supplements the existing scenarios above; it is not a new test runner or claim of physical verification.
+
+### Verified baseline, 2026-12-17
+
+| Evidence | Status | Observation |
+|---|---|---|
+| Signed APK provenance | PASS | [Artifact 17125570286](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17125570286); extracted APK SHA-256 `79e828bfe6170211c2e153f61e0e174dee8b60c5a886cda84bc5ac245c27d471` independently recomputed and matches provenance source and release digest. |
+| ZIP integrity | PASS | SHA-256 `396f1d71dc4e98ca697aba81c7011e801693be2d8d9cd94b8205e884d55e23bb`, matches GitHub artifact metadata; APK ZIP CRC check passes. |
+| Certificate | PASS in signing workflow | Original certificate SHA-256 `8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61` verified by apksigner in build logs; not independently reverified with apksigner outside CI. |
+| Release JVM tests | PASS with 5 skipped | [XML artifact 17124159952](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17124159952), 190 reports, 1051 cases: 1046 PASS, 5 SKIP, 0 FAIL/ERROR; XML counts independently parsed. |
+| Installed on maintainer phone | Reported | Maintainer confirms installation; installed-file identity and actual VPN operation not yet observed in this session. |
+| Previous signed 2.2.7 translated emulator data-plane gate | FAIL (historical) | [49810359513](https://github.com/lolokeksu09/Vitrum/actions/runs/49810359513), native execution exit 139; root cause unresolved. Not evidence of a physical 2.2.8 failure or pass. |
+
+### Device identity
+
+Use the existing read-only `tools/rust-device-evidence.py` from the repository with an explicitly selected connected ADB serial. Run from the repository root with Python 3 and ADB:
+
+```sh
+adb devices -l
+python3 tools/rust-device-evidence.py --serial "$SERIAL" --package app.rayclient --sha256 79e828bfe6170211c2e153f61e0e174dee8b60c5a886cda84bc5ac245c27d471 --phase idle
+```
+
+Set SERIAL to the actual selected device; record SDK, kernel architecture and page size. Repeat for connected and after-stop where practical. The snapshot binds the observed installed APK to the expected hash; it does not verify traffic. On a phone using Shizuku/rish, the same read-only identity check can be performed locally:
+
+```sh
+rish -c 'p=$(pm path app.rayclient | sed -n "s/^package://p"); test -n "$p" && sha256sum "$p"; uname -m; getprop ro.build.version.sdk; getconf PAGESIZE'
+```
+
+A missing digest, ambiguous/split APK path or mismatch is a blocker for exact-APK acceptance, not permission to reinstall, clear data or replace the signing key.
+
+### Required observations
+
+Use two existing maintainer-controlled test servers, an independent browser included in the VPN, a known HTTPS endpoint, and the existing DNS/IP test method above. Preserve the current app configuration and back up before changes. Avoid collecting raw IPs, credentials, subscription URLs, DNS queries or logcat containing personal data. Do not disconnect a production-critical VPN or change Android lockdown without the maintainer's explicit action. Record results for each case separately; if an address family or server is unavailable, report UNKNOWN/NOT RUN rather than PASS.
+
+| ID | Scenario and observable outcome | Result |
+|---|---|---|
+| V79-01 | Launch, connect on Wi-Fi; included browser actually loads HTTPS and expected exit route is observed. | NOT RUN |
+| V79-02 | Repeat on mobile; separate observed IPv4 and IPv6 results, including configured IPv6-disabled mode. | NOT RUN |
+| V79-03 | DNS/DoH: compare external included-browser observations to intended resolver/policy; distinguish Shield socket response from TUN evidence. | NOT RUN |
+| V79-04 | With continuous included-browser requests, switch Wi-Fi to mobile and back; record recovery and any observed direct access, not merely Connected UI. | NOT RUN |
+| V79-05 | Temporarily lose connectivity; recover to working network; stale Shield evidence invalidated and no obsolete session restart after STOP. | NOT RUN |
+| V79-06 | Working server A → working B → A; confirm route and selected server after successful validation. | NOT RUN |
+| V79-07 | Known unresponsive B while A works; verify rollback and actual included-browser access; test automatic failover only if controlled fixtures exist. | NOT RUN |
+| V79-08 | App Kill Switch on during controlled outage/failure; separately test Android Always-on/lockdown with included browser. Record each mode, do not claim universal leak resistance. | NOT RUN |
+| V79-09 | STOP and reconnect, including rapid STOP→START; no stale selection, unexpected restart or inconsistent VPN notification. | NOT RUN |
+| V79-10 | Excluded browser/direct-rule negative control; verify expected bypass under its configured policy, not classify it as a leak. | NOT RUN |
+
+Record each case as PASS/FAIL/UNKNOWN/NOT RUN with date, exact APK hash, Android SDK/page size, network, relevant policy, expected/observed behavior and redacted evidence. Restore the original network, routing, server and Android VPN settings when finished. Do not infer native 4/16 KiB acceptance, full provider coverage, performance, cross-device backup or TalkBack from these cases. No stable promotion or publication is authorized by V79.
