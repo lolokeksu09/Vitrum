@@ -8,17 +8,17 @@ Approved 2026-11-29. Scope: main Android app `:app` (app.rayclient) and shared r
 - CI is not physical VPN acceptance. No security/leak claims without runtime evidence. Keep existing focused/full JVM checks, R8 and emulator checks; no cosmetic-only patch before functional work.
 - No publish/overwrite of previous APKs or tags. New signed candidates require the established release path. Promotion must not rebuild APKs.
 
-## Post-V73 functional audit — proposed next work (2026-12-16)
+## Post-V73 functional audit — V74–V78 integration and remaining acceptance
 
-Baseline: [published 2.2.7](releases/v2.2.7.md) and [functional audit](FUNCTIONAL_AUDIT_2.2.7.md). This is a proposed sequence, not implemented or independently approved feature work. Reuse existing modules; no Lite/TV, root, package/signing or routing-semantic changes without a confirmed defect.
+Baseline: [published 2.2.7](releases/v2.2.7.md) and [functional audit](FUNCTIONAL_AUDIT_2.2.7.md). V74–V78 are integrated in the signed 2.2.8 candidate; see [current evidence](releases/v2.2.8.md). The table records the original scope and remaining acceptance criteria, not unimplemented feature work. Reuse existing modules; no Lite/TV, root, package/signing or routing-semantic changes without a confirmed defect.
 
 | Stage | Scope | Acceptance |
 |---|---|---|
-| V74 (candidate) | Manual subscription diff before apply | Added/removed/retained entries and metadata; cancel leaves catalog intact; stale proposal rejected; active-server and incomplete-response protections and automatic refresh unchanged. |
-| V75 (candidate) | Optional persistent bounded recovery history | Privacy-safe categories/time only; retention, clear, restart and malformed-record tests; no server IDs, addresses or credentials; no VPN policy change. |
-| V76 (candidate) | Draft route preview | Compare saved and draft rules using RouteExplain; UNKNOWN preserved; cancel does not persist or restart; explicit apply checks stale profile/rule ownership. |
-| V77 (measurement candidate; correction pending evidence) | Performance profiling and targeted correction | Comparable repeated Android emulator baseline and physical ARM64 active-VPN measurements; identify bottleneck before editing; no inferred energy/FPS improvement. |
-| V78 (partial candidate; physical gates open) | Remaining acceptance | Native ARM64 Xray/TUN and provider fixtures, cross-device backup, accessibility/TalkBack, and clear Gaming HTTP-vs-UDP labels; retain failed/NOT RUN gates. |
+| V74 (integrated) | Manual subscription diff before apply | Added/removed/retained entries and metadata; cancel leaves catalog intact; stale proposal rejected; active-server and incomplete-response protections and automatic refresh unchanged. |
+| V75 (integrated) | Optional persistent bounded recovery history | Privacy-safe categories/time only; retention, clear, restart and malformed-record tests; no server IDs, addresses or credentials; no VPN policy change. |
+| V76 (integrated) | Draft route preview | Compare saved and draft rules using RouteExplain; UNKNOWN preserved; cancel does not persist or restart; explicit apply checks stale profile/rule ownership. |
+| V77 (measurement completed; no proven bottleneck) | Performance profiling and targeted correction | Comparable repeated Android emulator baseline and physical ARM64 active-VPN measurements; identify bottleneck before editing; no inferred energy/FPS improvement. |
+| V78 (integrated; physical gates open) | Remaining acceptance | Native ARM64 Xray/TUN and provider fixtures, cross-device backup, accessibility/TalkBack, and clear Gaming HTTP-vs-UDP labels; retain failed/NOT RUN gates. |
 
 Performance baseline is incomparable with previous environment: Android 13 debug median per-run P95 frame duration 166.940 ms (three samples), not physical FPS. VPN data-plane acceptance for signed 2.2.7 still fails on translated Android 15; shell-only Xray execution exits 139. Diagnose before changing runtime or weakening tests. Release/stable promotion remains a separate maintainer gate.
 

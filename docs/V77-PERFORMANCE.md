@@ -31,7 +31,7 @@ Record at least three measurements in comparable operator-controlled phases, inc
 ## Acceptance
 
 - Paired capture: PASS, [run 50004976564](https://github.com/lolokeksu09/Vitrum/actions/runs/50004976564); no consistent threshold signal for startup/PSS/CPU; phase-frame evidence insufficient.
-- Native ARM64 active VPN: NOT RUN.
+- Native ARM64 active VPN: single maintainer-provided resource observation; repeated controlled samples pending.
 - Targeted production optimization: blocked on causal evidence; no code change or speed-up claim yet.
 - V78 acceptance and final signed APK remain separate stages.
 
@@ -39,23 +39,26 @@ Record at least three measurements in comparable operator-controlled phases, inc
 
 Independently downloaded and checked the V77 paired report artifact 17094620496 (ZIP SHA-256 `01cd3f4cebcb8f6d9b99ce04106b0f1852dc1500ffec1580a79704863b154827`, CRC PASS). Median paired candidate-minus-base startup -204.5 ms, start/end PSS +376/+284.5 KiB; all four navigation CPU comparisons NO_CONSISTENT_THRESHOLD_SIGNAL, all phase-frame comparisons INSUFFICIENT_EVIDENCE. No causal production hot path established.
 
-The existing read-only `tools/rust-device-evidence.py` now supports explicit local Shizuku/rish transport and bounded 1–10 repeated snapshots (0–120 seconds pause). Existing explicit ADB mode and default single JSON output are unchanged. Each snapshot verifies the installed APK twice; reject a failed capture or changed SDK/page-size/architecture within a series, no partial success output. Missing PSS/RSS/FD/CPU stays null. No device serial or installed path in the report. No install, force-stop, permission change, network request, background job or production runtime change.
+The final V81 patch retains the existing explicit ADB transport and single-snapshot JSON output, and adds bounded 1–10 repeated snapshots (0–120 seconds pause). Each capture verifies the installed APK twice; reject a failed capture or changed SDK/page-size/architecture within a series. Missing PSS/RSS/FD/CPU stays null. No device serial or installed path in the report. The attempted automated Python/rish transport repeatedly failed on the maintainer's physical phone and has been removed from the candidate rather than merged as a working feature. Its root cause is not confirmed. Historical regression results below apply to earlier revisions only.
 
-Local verification on the exact script: 11 unit tests PASS (7 existing + 4 new); the added transport assertion detects the missing rish mode on the old implementation. Synthetic shell CLI fixture: three snapshots, separate main/direct-child metrics, unknown FD preserved, mismatched digest exits nonzero with empty stdout. Mutually exclusive transport flags rejected. Real Shizuku/ARM64 measurement NOT RUN in this session.
-
-On the maintainer's Termux phone with the already-authorized `rish` command and Python installed, run the exact script from this branch. Start with the app open and VPN disconnected, then manually connect using the same profile and network. Keep comparable screen state/workload; collect three observations per phase (10-second pause after each capture):
+Local final-script verification: 10 unit tests PASS; explicit ADB transport, sample count/interval, identity and failure paths tested. Real ADB series NOT RUN. For repeated ADB measurements on a trusted host use:
 
 ```sh
-python3 tools/rust-device-evidence.py --rish --package app.rayclient --sha256 79e828bfe6170211c2e153f61e0e174dee8b60c5a886cda84bc5ac245c27d471 --phase idle --samples 3 --interval 10
-python3 tools/rust-device-evidence.py --rish --package app.rayclient --sha256 79e828bfe6170211c2e153f61e0e174dee8b60c5a886cda84bc5ac245c27d471 --phase connected --samples 3 --interval 10
-python3 tools/rust-device-evidence.py --rish --package app.rayclient --sha256 79e828bfe6170211c2e153f61e0e174dee8b60c5a886cda84bc5ac245c27d471 --phase after-stop --samples 3 --interval 10
+python3 tools/rust-device-evidence.py --serial "$SERIAL" --package app.rayclient --sha256 "$APK_SHA256" --phase connected --samples 3 --interval 10
+```
+
+For Termux on the maintainer's authorized Shizuku phone, the following direct read-only commands produced resource excerpts without the failed Python transport. Verify the SHA-256 against the intended APK and do not send installed paths, credentials or other private data to GitHub. Repeat comparable phases manually; absence of a digest line means the capture is not independently APK-bound.
+
+```sh
+rish -c 'p=$(pm path app.rayclient | sed -n "s/^package://p"); sha256sum "$p"; echo "=== PROCESSES ==="; ps -A -o PID,PPID,NAME | grep -E "app.rayclient$|libxray.so$"; echo "=== MEMORY ==="; dumpsys meminfo app.rayclient | grep -E "TOTAL PSS:|TOTAL RSS:"; echo "=== CPU ==="; dumpsys cpuinfo | grep -E "app.rayclient|libxray.so"'
+rish -c 'for p in $(pidof libxray.so); do dumpsys meminfo "$p" | grep -E "TOTAL PSS:|TOTAL RSS:"; done'
 ```
 
 Record date, comparable workload, network and actual VPN observation separately. Recent-window CPU and memory are snapshots, not interval energy/FPS or proof of leak-free traffic; process counts only include observed direct Xray children. Compare phase medians after physical results exist; identify a reproducible hot path with profiling before changing runtime behavior. Startup, battery, long-session growth and real 16 KiB acceptance remain unmeasured. No new APK or stable promotion.
 
-### V81 follow-up — rish output framing
+### V81 follow-up — historical rish output framing attempt (superseded)
 
-Maintainer reported `Expected one installed base APK for the selected package`; the previously supplied plain Android base path matches the existing regex. The diagnostic stdout excerpt was incomplete, so the exact real-device transport failure remains unconfirmed. Reproduced the same error with synthetic rish startup/exit noise. Isolate command stdout with explicit shell delimiters, reject incomplete/duplicated frames and unsuccessful commands; distinguish transport failure from invalid/split package paths. Exact APK hash checks and ADB transport unchanged. RED on synthetic noisy output before the fix; 13 local unit tests PASS after it. Local shell-wrapper integration also passes successful output, unsuccessful exit and quoted arguments (3 assertions). Real-device rerun pending; no resource or speed-up claim.
+Maintainer reported `Expected one installed base APK for the selected package`; the previously supplied plain Android base path matches the existing regex. The diagnostic stdout excerpt was incomplete, so the exact real-device transport failure remains unconfirmed. Reproduced the same error with synthetic rish startup/exit noise. Isolate command stdout with explicit shell delimiters, reject incomplete/duplicated frames and unsuccessful commands; distinguish transport failure from invalid/split package paths. Exact APK hash checks and ADB transport unchanged. RED on synthetic noisy output before the fix; 13 local unit tests PASS after it. Local shell-wrapper integration also passes successful output, unsuccessful exit and quoted arguments (3 assertions). Subsequent real-device reruns failed; see below. This transport was removed from the final candidate.
 
 ### V81 — first physical resource observation (2026-12-17)
 

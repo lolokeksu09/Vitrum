@@ -55,7 +55,7 @@ Read [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) before impleme
 2. Add new Russian strings to `app/src/main/res/raw/i18n_en.tsv`; run `python3 tools/i18n/dict_cov.py`.
 3. Run tests and builds relevant to the changes.
 4. Verify the APK signature with `apksigner verify --print-certs`. Current certificate SHA-256: `8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61`.
-5. Update `CHANGELOG.md`, `README.md`, `docs/HANDOFF.md`, and the new release notes with SHA-256.
+5. After every successful author-signed candidate build or publication, synchronize `CHANGELOG.md`, `README.md`, `README.ru.md`, `docs/HANDOFF.md`, `docs/releases/README.md`, version notes and stale current-state pointers per `docs/RELEASING.md`. Record verified digests (distinguish APK and ZIP), exact source and links; retain historical releases and distinguish artifact-only, published testing and stable.
 6. Never publish a debug APK as official or put the key/password in an APK or repository.
 
 ## Code map

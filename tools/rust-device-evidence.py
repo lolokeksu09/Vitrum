@@ -4,7 +4,6 @@ import argparse
 import datetime
 import json
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -56,54 +55,11 @@ def sum_known(values):
 
 def adb_read(serial, *args):
     try:
-        # Explicit framing isolates the command's stdout from rish startup/exit noise.
-        if serial is None:
-            begin, end = "__VITRUM_READ_BEGIN__", "__VITRUM_READ_END__"
-            script = (f"printf '\\n{begin}\\n'; {shlex.join(args)}; "
-                      f"rc=$?; printf '\\n{end}\\n'; exit \"$rc\"")
-            command = ["rish", "-c", script]
-        else:
-            command = ["adb", "-s", serial, "shell", *args]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=20)
-        if result.returncode != 0:
-            return None
-        if serial is not None:
-            return result.stdout.strip()
-        lines = result.stdout.splitlines()
-        starts = [i for i, line in enumerate(lines) if line.strip() == begin]
-        ends = [i for i, line in enumerate(lines) if line.strip() == end]
-        if len(starts) != 1 or len(ends) != 1 or starts[0] >= ends[0]:
-            return None
-        return "\n".join(lines[starts[0] + 1:ends[0]]).strip()
+        result = subprocess.run(["adb", "-s", serial, "shell", *args],
+                                capture_output=True, text=True, timeout=20)
+        return result.stdout.strip() if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
         return None
-
-
-# Resolve and hash the path inside Android, avoiding long terminal records.
-RISH_APK_IDENTITY = r"""
-raw=$(pm path "$1") || { echo ERROR:pm-path; exit 0; }
-case "$raw" in package:/*/base.apk) ;; *) echo ERROR:base-path; exit 0;; esac
-apk=${raw#package:}
-case "$apk" in *[!A-Za-z0-9_./~+=-]*) echo ERROR:invalid-or-split-path; exit 0;; esac
-hash=$(sha256sum "$apk") || { echo ERROR:apk-hash; exit 0; }
-identity=$(printf '%s' "$apk" | sha256sum) || { echo ERROR:path-hash; exit 0; }
-printf '%s\n' "${hash%% *}" "${identity%% *}"
-"""
-
-
-def rish_apk_identity(package, expected_sha):
-    output = adb_read(None, "sh", "-c", RISH_APK_IDENTITY, "vitrum-identity", package)
-    if output is None:
-        raise ValueError("rish APK identity command failed or output frame missing")
-    if output in ("ERROR:pm-path", "ERROR:base-path", "ERROR:invalid-or-split-path",
-                  "ERROR:apk-hash", "ERROR:path-hash"):
-        raise ValueError("Android APK identity check: " + output)
-    rows = output.splitlines()
-    if len(rows) != 2 or not all(SHA.fullmatch(row) for row in rows):
-        raise ValueError(f"rish APK identity response invalid: {len(rows)} lines, lengths {[len(row) for row in rows]}")
-    if rows[0].lower() != expected_sha.lower():
-        raise ValueError("Installed APK digest missing or different from the expected APK")
-    return rows[1].lower()
 
 
 def snapshot(serial, package, expected_sha, phase):
@@ -111,12 +67,7 @@ def snapshot(serial, package, expected_sha, phase):
         return adb_read(serial, *args)
 
     def verified_apk_path():
-        if serial is None:
-            return rish_apk_identity(package, expected_sha)
-        output = read("pm", "path", package)
-        if output is None:
-            raise ValueError("Could not read package path: shell command failed or rish output frame missing")
-        paths = output.splitlines()
+        paths = (read("pm", "path", package) or "").splitlines()
         if len(paths) != 1 or not re.fullmatch(r"package:/[A-Za-z0-9_./~+=-]+/base\.apk", paths[0]):
             raise ValueError("Expected one installed base APK for the selected package")
         apk = paths[0][len("package:"):]
@@ -260,85 +211,25 @@ class ParserTests(unittest.TestCase):
             self.assertIsNone(result["app"]["fd_count"])
             self.assertEqual(result["observed_direct_xray_children"]["count"], 0)
 
-    def test_explicit_rish_transport_quotes_shell_args(self):
-        output = "Shizuku startup banner\n\n__VITRUM_READ_BEGIN__\nok\n\n__VITRUM_READ_END__\ntransport exit banner\n"
-        with patch(__name__ + ".subprocess.run", return_value=subprocess.CompletedProcess([], 0, output, "")) as run:
-            self.assertEqual(adb_read(None, "sha256sum", "/data/app/a b/base.apk"), "ok")
-            args = run.call_args.args[0]
-            self.assertEqual(args[:2], ["rish", "-c"])
-            self.assertIn("sha256sum '/data/app/a b/base.apk'", args[2])
-            self.assertEqual(run.call_args.kwargs, dict(capture_output=True, text=True, timeout=20))
-
-    def test_rish_requires_one_complete_successful_frame(self):
-        begin, end = "__VITRUM_READ_BEGIN__", "__VITRUM_READ_END__"
-        for status, output in ((0, "banner only"), (0, begin + "\nvalue"),
-                               (0, begin + "\n" + begin + "\n" + end),
-                               (0, end + "\n" + begin),
-                               (1, begin + "\nvalue\n" + end)):
-            with patch(__name__ + ".subprocess.run", return_value=subprocess.CompletedProcess([], status, output, "")):
-                self.assertIsNone(adb_read(None, "pm", "path", "app.rayclient"))
-
-    def test_installed_path_with_android_token_and_rish_noise(self):
-        digest = "a" * 64
-        inventory = "PID PPID NAME\n10 1 app.rayclient"
-        def reply(args, **kwargs):
-            script = args[2]
-            if "vitrum-identity" in script:
-                self.assertIn("pm path", script)
-                self.assertIn("sha256sum", script)
-                value = digest + "\n" + "b" * 64
-            elif "uname -m" in script:
-                value = "aarch64"
-            elif "getprop ro.build.version.sdk" in script:
-                value = "37"
-            elif "getconf PAGESIZE" in script:
-                value = "4096"
-            elif "ps -A -o PID,PPID,NAME" in script:
-                value = inventory
-            elif "dumpsys meminfo -s 10" in script:
-                value = "TOTAL PSS: 100 TOTAL RSS: 200"
-            else:
-                value = ""
-            return subprocess.CompletedProcess(args, 0, "banner\n__VITRUM_READ_BEGIN__\n" + value + "\n__VITRUM_READ_END__\nbye\n", "")
-        with patch(__name__ + ".subprocess.run", side_effect=reply):
-            result = snapshot(None, "app.rayclient", digest, "connected")
-            self.assertEqual(result["apk_sha256"], digest)
-            self.assertEqual(result["android_sdk"], 37)
-            self.assertEqual(result["app"]["pss_kib"], 100)
-
-    def test_rish_identity_rejects_bad_hash_and_incomplete_output(self):
-        for output in (None, "ERROR:invalid-or-split-path", "a" * 64,
-                       "b" * 64 + "\n" + "c" * 64):
-            with patch(__name__ + ".adb_read", return_value=output):
-                with self.assertRaises(ValueError):
-                    rish_apk_identity("app.rayclient", "a" * 64)
-
-    def test_rish_identity_detects_replaced_path(self):
-        with patch(__name__ + ".adb_read", side_effect=["a" * 64 + "\n" + "b" * 64,
-                    "aarch64", "37", "4096", "PID PPID NAME", None,
-                    "PID PPID NAME", "a" * 64 + "\n" + "c" * 64]):
-            with self.assertRaisesRegex(ValueError, "Installed APK path changed"):
-                snapshot(None, "app.rayclient", "a" * 64, "idle")
-
     def test_adb_transport_unchanged_and_failure_not_retried(self):
         with patch(__name__ + ".subprocess.run", return_value=subprocess.CompletedProcess([], 1, "bad", "")) as run:
             self.assertIsNone(adb_read("device", "uname", "-m"))
             run.assert_called_once_with(["adb", "-s", "device", "shell", "uname", "-m"],
                                         capture_output=True, text=True, timeout=20)
         with patch(__name__ + ".subprocess.run", side_effect=OSError) as run:
-            self.assertIsNone(adb_read(None, "uname", "-m"))
+            self.assertIsNone(adb_read("device", "uname", "-m"))
             self.assertEqual(run.call_count, 1)
 
     def test_collect_samples_preserves_identity_and_intervals(self):
         sample = {"kernel_arch": "aarch64", "android_sdk": 37, "page_size_bytes": 4096}
         with patch(__name__ + ".snapshot", return_value=sample) as capture, patch(__name__ + ".time.sleep") as sleep:
-            self.assertEqual(collect_snapshots(None, "app.rayclient", "a" * 64, "connected", 3, 10), [sample] * 3)
+            self.assertEqual(collect_snapshots("device", "app.rayclient", "a" * 64, "connected", 3, 10), [sample] * 3)
             self.assertEqual(capture.call_count, 3)
             self.assertEqual(sleep.call_count, 2)
             sleep.assert_called_with(10)
         for count, interval in ((0, 10), (11, 10), (3, -1), (3, 121)):
             with self.assertRaises(ValueError):
-                collect_snapshots(None, "app.rayclient", "a" * 64, "connected", count, interval)
+                collect_snapshots("device", "app.rayclient", "a" * 64, "connected", count, interval)
 
     def test_collect_samples_rejects_environment_change_or_failed_capture(self):
         first = {"kernel_arch": "aarch64", "android_sdk": 37, "page_size_bytes": 4096}
@@ -346,7 +237,7 @@ class ParserTests(unittest.TestCase):
         for series in ([first, second], [first, ValueError("bad APK")]):
             with patch(__name__ + ".snapshot", side_effect=series), patch(__name__ + ".time.sleep"):
                 with self.assertRaises(ValueError):
-                    collect_snapshots(None, "app.rayclient", "a" * 64, "idle", 2, 0)
+                    collect_snapshots("device", "app.rayclient", "a" * 64, "idle", 2, 0)
 
     def test_cpu_uses_pid(self):
         raw = "  2.3% 12/app.rayclient: 2% user\n  0% 13/libxray.so: 0% user\n"
@@ -359,9 +250,7 @@ def main():
         unittest.main(argv=[sys.argv[0]])
         return
     parser = argparse.ArgumentParser(description=__doc__)
-    transport = parser.add_mutually_exclusive_group(required=True)
-    transport.add_argument("--serial", help="Explicit ADB target")
-    transport.add_argument("--rish", action="store_true", help="Read-only local Shizuku/rish transport")
+    parser.add_argument("--serial", required=True, help="Explicit ADB target")
     parser.add_argument("--package", required=True, choices=PACKAGES)
     parser.add_argument("--sha256", required=True, help="Expected installed APK SHA-256")
     parser.add_argument("--phase", required=True, choices=PHASES)
@@ -375,7 +264,7 @@ def main():
                                  args.samples, args.interval)
         # Preserve the existing single-snapshot JSON contract.
         output = rows[0] if args.samples == 1 else {
-            "transport": "rish" if args.rish else "adb",
+            "transport": "adb",
             "interval_seconds": args.interval,
             "samples": rows,
         }
