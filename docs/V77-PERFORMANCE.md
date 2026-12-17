@@ -56,3 +56,17 @@ Record date, comparable workload, network and actual VPN observation separately.
 ### V81 follow-up — rish output framing
 
 Maintainer reported `Expected one installed base APK for the selected package`; the previously supplied plain Android base path matches the existing regex. The diagnostic stdout excerpt was incomplete, so the exact real-device transport failure remains unconfirmed. Reproduced the same error with synthetic rish startup/exit noise. Isolate command stdout with explicit shell delimiters, reject incomplete/duplicated frames and unsuccessful commands; distinguish transport failure from invalid/split package paths. Exact APK hash checks and ADB transport unchanged. RED on synthetic noisy output before the fix; 13 local unit tests PASS after it. Local shell-wrapper integration also passes successful output, unsuccessful exit and quoted arguments (3 assertions). Real-device rerun pending; no resource or speed-up claim.
+
+### V81 — first physical resource observation (2026-12-17)
+
+The follow-up Python/rish collectors still failed on the maintainer's device: `Expected one installed base APK for the selected package`, followed by `APK identity response invalid: 0 lines, lengths []` on the shell-side identity variant. Real-device transport remains unqualified; the synthetic tests do not establish its root cause. A direct, read-only rish shell command produced the following maintainer-provided resource excerpt for the connected phase on the previously identified ARM64/API 37/4096-byte device:
+
+| Metric | Observed value |
+|---|---:|
+| Main application TOTAL PSS | 48313 KiB |
+| Main application TOTAL RSS | 177676 KiB |
+| Main application TOTAL SWAP PSS | 7043 KiB |
+| Main application recent-window CPU | 0.2% |
+| One observed Xray process recent-window CPU | 0.5% |
+
+The two displayed CPU values sum to 0.7% in that dumpsys window. One Xray process was shown with parent matching the main application's CPU entry; the process listing excerpt was incomplete. Xray memory and FD counts are unknown. The digest line was not included in this resource excerpt; the earlier installed APK digest matched signed 2.2.8, but identity was not re-established for this capture. Workload and sample duration are unrecorded. This is a single reported physical observation, not a paired benchmark, full process-cleanup proof, battery result or evidence of improved performance. Obtain repeat comparable samples and separate Xray memory before diagnosing a hot path. Do not claim V81 complete or change production runtime from this result alone.
