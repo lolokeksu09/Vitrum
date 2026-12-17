@@ -43,11 +43,11 @@ class SubscriptionReviewTest {
         slot.cancel(first)
         val second = slot.begin(sub, 12)!!
         assertFalse(slot.stage(first, proposal(), 13))
-        slot.finishDownload(first)
+        slot.finishDownload(first, 13)
         assertNull(slot.take(first, 14))
         assertTrue(slot.stage(second, proposal(), 15))
         assertNull(slot.take(second, 15)) // Download lease not yet released.
-        slot.finishDownload(second)
+        slot.finishDownload(second, 15)
         assertNotNull(slot.take(second, 16))
         assertNull(slot.take(second, 17))
     }
@@ -56,10 +56,35 @@ class SubscriptionReviewTest {
         val slot = SubscriptionReviewSlot()
         val id = slot.begin(sub, 100)!!
         assertTrue(slot.stage(id, proposal(), 101))
-        slot.finishDownload(id)
+        slot.finishDownload(id, 101)
         assertNull(slot.take(id, 100 + SubscriptionReviewSlot.TTL_MS))
         val nextId = slot.begin(sub, 200)!!
         assertFalse(slot.stage(nextId, proposal(), 199))
+    }
+
+    @Test fun delayedDownloadCompletionCannotPublishExpiredPreview() {
+        val slot = SubscriptionReviewSlot()
+        val id = slot.begin(sub, 100)!!
+        assertTrue(slot.stage(id, proposal(), 101))
+        // Simulate delayed timer delivery: no explicit expire() before completion.
+        slot.finishDownload(id, 100 + SubscriptionReviewSlot.TTL_MS)
+        assertNull(slot.ui)
+        assertNull(slot.take(id, 100 + SubscriptionReviewSlot.TTL_MS))
+        val nextId = slot.begin(sub, 100 + SubscriptionReviewSlot.TTL_MS + 1)!!
+        assertTrue(slot.stage(nextId, proposal(), 100 + SubscriptionReviewSlot.TTL_MS + 2))
+        slot.finishDownload(id, 100 + SubscriptionReviewSlot.TTL_MS + 3)
+        assertEquals(nextId, slot.ui?.ticket)
+        assertNull(slot.ui?.diff)
+        slot.finishDownload(nextId, 100 + SubscriptionReviewSlot.TTL_MS + 4)
+        assertNotNull(slot.ui?.diff)
+    }
+
+    @Test fun completionWithClockRollbackDoesNotPublishPreview() {
+        val slot = SubscriptionReviewSlot()
+        val id = slot.begin(sub, 100)!!
+        assertTrue(slot.stage(id, proposal(), 101))
+        slot.finishDownload(id, 99)
+        assertNull(slot.ui)
     }
 
     @Test fun currentCatalogAndActiveRouteMustStillMatch() {
@@ -77,11 +102,11 @@ class SubscriptionReviewTest {
         val slot = SubscriptionReviewSlot()
         val id = slot.begin(sub, 0)!!
         assertNull(slot.take(id, 1))
-        slot.finishDownload(id)
+        slot.finishDownload(id, 1)
         assertNull(slot.ui)
         val second = slot.begin(sub, 2)!!
         assertTrue(slot.stage(second, proposal(), 3))
-        slot.finishDownload(second)
+        slot.finishDownload(second, 3)
         slot.invalidate()
         assertNull(slot.take(second, 4))
     }

@@ -76,8 +76,9 @@ internal class SubscriptionReviewSlot {
         invalidate()
         return result
     }
-    fun finishDownload(ticket: Long) {
-        if (ui?.ticket != ticket) return
+    fun finishDownload(ticket: Long, now: Long) {
+        // A delayed completion must not publish an expired proposal even if the UI timer has not run.
+        if (!active(ticket, now)) return
         val ready = proposal ?: run { invalidate(); return }
         ui = ui!!.copy(diff = SubscriptionDiff.between(ready.before, ready.next, ready.sub.id))
     }

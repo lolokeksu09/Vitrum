@@ -28,7 +28,7 @@ internal object SubscriptionReviewOwner {
         slot.stage(ticket, value, now()).also { publish() }
     }
     fun take(ticket: Long) = synchronized(AppState) { slot.take(ticket, now()).also { publish() } }
-    fun finishDownload(ticket: Long) = synchronized(AppState) { slot.finishDownload(ticket); publish() }
+    fun finishDownload(ticket: Long) = synchronized(AppState) { slot.finishDownload(ticket, now()); publish() }
     fun cancel(ticket: Long) = synchronized(AppState) { slot.cancel(ticket); publish() }
     fun invalidate() = synchronized(AppState) { slot.invalidate(); publish() }
 }
