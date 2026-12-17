@@ -1749,3 +1749,11 @@ S	Не удалось сравнить маршруты.	Could not compare route
 S	Сравнить маршруты	Compare routes
 S	Сохранённые правила	Saved rules
 S	Правила черновика	Draft rules
+S	До 10 серверов (сначала избранные), по 12 HTTP-замеров: время ответа, разброс времени и доля запросов без ответа. Это не задержка и не потери UDP-пакетов игры. Подключаться к VPN не нужно.	Up to 10 servers (favorites first), 12 HTTP measurements each: response time, timing variation and unanswered requests. This is not game UDP latency or packet loss. No VPN connection required.
+S	HTTP-замеры через рабочий Xray: время ответа, разброс и запросы без ответа (также в уведомлении). UDP-пинг и потери игровых пакетов не измеряются. UDP разрешён даже при «Только TCP»; включён TCP NoDelay.	HTTP measurements through active Xray: response time, variation and unanswered requests (also in the notification). Game UDP latency and packet loss are not measured. UDP is allowed even in TCP-only mode; TCP NoDelay is enabled.
+S	Подключитесь к серверу: HTTP-замеры выполняются через рабочий Xray.	Connect to a server: HTTP measurements use active Xray.
+S	Разброс HTTP	HTTP variation
+S	HTTP {0} мс	HTTP {0} ms
+S	Разброс HTTP: {0} мс	HTTP variation: {0} ms
+S	Без HTTP-ответа: {0}%	No HTTP response: {0}%
+S	Нет HTTP-ответа	No HTTP response

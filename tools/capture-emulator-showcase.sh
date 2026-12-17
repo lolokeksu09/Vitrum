@@ -235,6 +235,8 @@ capture game-empty game light en --es vitrum_state empty
 assert_label game-empty "Add a server to run a test."
 capture game-live game-live dark en --es vitrum_state connected
 assert_game_label game-live "HTTP through Xray"
+assert_game_label game-live-http-variation "HTTP variation" assert-contains
+assert_game_label game-live-http-no-response "No HTTP response" assert-contains
 set_capture_font 2.0
 capture game-200 game-results light ru
 assert_game_label game-200 "Результаты теста"

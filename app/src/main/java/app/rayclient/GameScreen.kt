@@ -200,7 +200,7 @@ private fun GameTargetEditor(draft: String, valid: Boolean, changed: Boolean, bu
         second = { TextButton(onDiscard, it.heightIn(min = 48.dp), enabled = changed && !busy) {
             Text(I18n.tr("Отменить изменения"))
         } })
-    Text(I18n.tr("Для каждого из 10 лучших серверов (сначала избранные) делает 12 замеров по уже открытому туннелю: задержка, джиттер, потери. Подключаться к VPN не нужно."),
+    Text(I18n.tr("До 10 серверов (сначала избранные), по 12 HTTP-замеров: время ответа, разброс времени и доля запросов без ответа. Это не задержка и не потери UDP-пакетов игры. Подключаться к VPN не нужно."),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -208,7 +208,7 @@ private fun GameTargetEditor(draft: String, valid: Boolean, changed: Boolean, bu
 private fun GameResultMetricsText(row: GameRow, color: Color) {
     val metric = GameDashboardPolicy.metrics(row)
     fun duration(value: Int?): String = value?.let { I18n.tr("$it мс") } ?: "—"
-    Text(I18n.tr("Джиттер") + ": " + duration(metric.jitter) + " · " +
+    Text(I18n.tr("Разброс HTTP") + ": " + duration(metric.jitter) + " · " +
         I18n.tr("Без HTTP-ответа") + ": " + (metric.noResponse?.let { "$it%" } ?: "—"),
         style = MaterialTheme.typography.bodySmall, color = color)
     if (metric.minimum != null && metric.maximum != null) {
@@ -292,13 +292,13 @@ private fun GameLivePanel(ui: GameUiState, onMode: (Boolean) -> Unit) {
     val live = ui.live
     Panel {
         SwitchRow(I18n.tr("Включить"),
-            I18n.tr("Живой пинг, джиттер и потери через туннель (идут и в уведомление). UDP разрешён даже при «Только TCP», на соединении с сервером включён TCP NoDelay (небольшой выигрыш)."),
+            I18n.tr("HTTP-замеры через рабочий Xray: время ответа, разброс и запросы без ответа (также в уведомлении). UDP-пинг и потери игровых пакетов не измеряются. UDP разрешён даже при «Только TCP»; включён TCP NoDelay."),
             ui.mode, onMode)
         if (ui.mode) {
             HorizontalDivider(color = scheme.outlineVariant)
             Column(Modifier.padding(VitrumVisualTokens.CONTENT_PADDING.dp),
                 verticalArrangement = Arrangement.spacedBy(VitrumVisualTokens.INLINE_GAP.dp)) {
-                if (!ui.connected) Text(I18n.tr("Подключитесь к серверу: пинг считается по рабочему туннелю."),
+                if (!ui.connected) Text(I18n.tr("Подключитесь к серверу: HTTP-замеры выполняются через рабочий Xray."),
                     style = MaterialTheme.typography.bodySmall, color = Pal.Amber)
                 else if (live == null) Text(I18n.tr("Замеряю…"), style = MaterialTheme.typography.bodySmall)
                 else {
@@ -310,7 +310,7 @@ private fun GameLivePanel(ui: GameUiState, onMode: (Boolean) -> Unit) {
                             if (live.last >= 0) gameLatencyColor(live.last) else scheme.onSurfaceVariant)
                     }
                     val jitterMetric: @Composable (Modifier) -> Unit = { modifier ->
-                        GameMetric(modifier, "Джиттер", if (jitter) "${live.jitter} мс" else "—", scheme.onSurface)
+                        GameMetric(modifier, "Разброс HTTP", if (jitter) "${live.jitter} мс" else "—", scheme.onSurface)
                     }
                     val lossMetric: @Composable (Modifier) -> Unit = { modifier ->
                         GameMetric(modifier, "Без HTTP-ответа", if (live.samples.isNotEmpty()) "${live.loss}%" else "—",

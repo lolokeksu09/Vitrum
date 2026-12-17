@@ -91,6 +91,13 @@ jobs:
           name: vitrum-backup-reliability-qa
           path: emulator-report/backup-reliability/
           if-no-files-found: error
+      - name: Upload recovery and routing draft acceptance evidence
+        if: always() && hashFiles('emulator-report/recovery-draft-acceptance/identity.txt') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-recovery-draft-acceptance
+          path: emulator-report/recovery-draft-acceptance/
+          if-no-files-found: error
       - name: Upload reliability evidence
         if: always() && hashFiles('emulator-report/reliability/report.json') != ''
         uses: actions/upload-artifact@v7

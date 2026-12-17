@@ -1,6 +1,6 @@
 package app.rayclient
 
-/** Игровой режим: постоянный туннель через служебный сокет, замер раз в 2 с; пинг, джиттер и потери в приложении и в уведомлении. */
+/** Игровой режим: постоянный туннель через служебный сокет, замер раз в 2 с; HTTP-время ответа, разброс и запросы без ответа в приложении и уведомлении. */
 internal fun runVpnGameMonitor(g: Int, name: String, sessions: VpnSessionGate,
                                tunnelOpen: () -> Boolean, currentProbeOwner: () -> VpnProbeOwner?,
                                updateNotification: (String) -> Unit) {
@@ -31,7 +31,7 @@ internal fun runVpnGameMonitor(g: Int, name: String, sessions: VpnSessionGate,
                 val live = GameStats.live(buf.toList())
                 AppState.gameLive = live
                 val now = System.currentTimeMillis()
-                if (now - lastNote > 6000) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "пинг ${live.avg} мс · джиттер ${live.jitter} мс · потери ${live.loss}%" else "нет ответа") }
+                if (now - lastNote > 6000) { lastNote = now; val activeName = AppState.servers.firstOrNull { it.id == AppState.selectedId }?.name ?: name; updateNotification("Подключено: $activeName · " + if (live.avg >= 0) "HTTP ${live.avg} мс · Разброс HTTP: ${live.jitter} мс · Без HTTP-ответа: ${live.loss}%" else "Нет HTTP-ответа") }
             } else {
                 buf.clear()
                 owner = null

@@ -40,3 +40,23 @@ for phase in saveSettingsAndCatalog exportRejectAndRestore verifyRestoredAfterRe
   fi
 done
 echo "PASS: three separate instrumentation processes; encrypted backup, rejected invalid input, restore and restart verified" | tee "$out/result.txt"
+
+# Reuse this synthetic Clone only after the existing backup acceptance has passed.
+# Each invocation starts a different process; never run against the main package.
+out=emulator-report/recovery-draft-acceptance
+mkdir -p "$out"
+cp emulator-report/backup-reliability/identity.txt "$out/identity.txt"
+for phase in saveOptInHistory restoreAndClearHistory verifyClearAndDisable verifyDisableAndRoutingDraft verifyDraftAfterRestart; do
+  adb shell am force-stop app.rayclient.clone
+  adb shell am instrument -w -r -e recoveryDraftAcceptance true \
+    -e class "app.rayclient.RecoveryDraftDeviceTest#$phase" \
+    app.rayclient.clone.test/androidx.test.runner.AndroidJUnitRunner \
+    | tee "$out/$phase.txt"
+  grep -Eq '^OK \(1 test\)' "$out/$phase.txt"
+  grep -Eq '^INSTRUMENTATION_CODE: -1[[:space:]]*$' "$out/$phase.txt"
+  if grep -Eq 'INSTRUMENTATION_STATUS_CODE: -[234]|FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$out/$phase.txt"; then
+    echo "::error::Recovery/draft acceptance failed or skipped: $phase"
+    exit 1
+  fi
+done
+echo "PASS: archive opt-in, restart, clear, disable, backup exclusion, detached routing preview, explicit apply and stale rejection" | tee "$out/result.txt"
