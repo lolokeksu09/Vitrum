@@ -165,8 +165,10 @@ object Backup {
         val legacy = AutoStore.PREF_KEY !in out
         val servers = JSONArray(out["servers"] as? String ?: "[]")
         val subs = JSONArray(out["subs"] as? String ?: "[]")
-        val subIds = (0 until subs.length()).map { subs.getJSONObject(it).getString("id") }.toSet()
-        require(subIds.size == subs.length())
+        // A restored catalog must also be readable by the next AppState.init.
+        // Validate the same required subscription fields before any preference edit.
+        val subIds = AppStatePersistence.subscriptions(subs.toString()).map { it.id }.toSet()
+        require(subIds.size == subs.length() && subIds.none { it.isBlank() })
         val auto = out[AutoStore.PREF_KEY] as? String ?: "{}"
         val (plans, owners) = AutoStore.decode(auto)
         val retained = JSONArray()
