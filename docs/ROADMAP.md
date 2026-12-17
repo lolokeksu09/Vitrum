@@ -18,7 +18,7 @@ Baseline: [published 2.2.7](releases/v2.2.7.md) and [functional audit](FUNCTIONA
 | V75 (candidate) | Optional persistent bounded recovery history | Privacy-safe categories/time only; retention, clear, restart and malformed-record tests; no server IDs, addresses or credentials; no VPN policy change. |
 | V76 (candidate) | Draft route preview | Compare saved and draft rules using RouteExplain; UNKNOWN preserved; cancel does not persist or restart; explicit apply checks stale profile/rule ownership. |
 | V77 (measurement candidate; correction pending evidence) | Performance profiling and targeted correction | Comparable repeated Android emulator baseline and physical ARM64 active-VPN measurements; identify bottleneck before editing; no inferred energy/FPS improvement. |
-| V78 | Remaining acceptance | Native ARM64 Xray/TUN and provider fixtures, cross-device backup, accessibility/TalkBack, and clear Gaming HTTP-vs-UDP labels; retain failed/NOT RUN gates. |
+| V78 (partial candidate; physical gates open) | Remaining acceptance | Native ARM64 Xray/TUN and provider fixtures, cross-device backup, accessibility/TalkBack, and clear Gaming HTTP-vs-UDP labels; retain failed/NOT RUN gates. |
 
 Performance baseline is incomparable with previous environment: Android 13 debug median per-run P95 frame duration 166.940 ms (three samples), not physical FPS. VPN data-plane acceptance for signed 2.2.7 still fails on translated Android 15; shell-only Xray execution exits 139. Diagnose before changing runtime or weakening tests. Release/stable promotion remains a separate maintainer gate.
 

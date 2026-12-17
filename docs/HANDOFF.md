@@ -4,6 +4,14 @@ Last synchronized: 2026-12-16.
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). Physical upgrade and network acceptance remain open.
 
+## V78 — remaining acceptance (partial candidate)
+
+Corrected Gaming RU/EN descriptions, variation metrics and ongoing VPN notification to explicitly identify HTTP response timing and unanswered HTTP requests, not game UDP latency/packet loss. No measurement, scoring or VPN semantics change. Existing debug showcase now asserts the new live HTTP labels. Five new isolated Clone instrumentation phases reuse the guarded backup emulator harness: default-off archive, opt-in and actual disk commit, separate process restore, clear, disable, backup exclusion, detached routing preview, explicit application, stale rejection and persisted rule after a further process restart. These exercise repositories/storage, not live TUN or full interactive UI. Authored, execution pending exact-head CI.
+
+V77 paired run [50004976564](https://github.com/lolokeksu09/Vitrum/actions/runs/50004976564) PASS: four pairs on one x86_64 emulator; median paired startup difference -204.5 ms, initial/end PSS +376/+284.5 KiB; all four CPU phase comparisons NO_CONSISTENT_THRESHOLD_SIGNAL; per-phase frame metrics INSUFFICIENT_EVIDENCE. No causal production bottleneck or speed-up established. V77 PR checks PASS. V76 verified JVM 1046 PASS / 5 SKIP / 0 FAIL or ERROR, all three CI workflows PASS. Neither paired run nor instrumentation verifies native ARM64 data plane.
+
+V78 still open: author-signed physical ARM64 Xray/TUN and provider/network fixtures NOT RUN; earlier 2.2.7 translated x86_64 native execution exit 139 remains failed, no confirmed root cause. Cross-device backup and TalkBack NOT RUN; prior separate-process same-install backup evidence is not cross-device. V74 actual user-flow review/cancel/apply and V75/V76 interactive UI acceptance not certified by generic screenshots or repository tests. No merge, release/version/signing change or APK publication.
+
 ## V77 — paired performance profiling (measurement candidate)
 
 V75 head a2639149f6c796fe3828a5d5f0742406d5de8bc3: all three CI gates PASS after packaging heap correction. V76 head 7fee24bc9749360483e724b9559d7b62002c805f: PR checks and startup PASS; visual QA was running at collection.
