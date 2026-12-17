@@ -14,7 +14,7 @@ Post-build UI review completed for the available debug showcase: 160 screenshots
 
 ## V85 — Privacy Shield wording follow-up (candidate)
 
-Correct the confirmed pre-existing settings subtitle and help definition in RU/EN to describe observations and recommendations, not overall protection score. No change to diagnostics, scoring implementation, networking, package or release version. HelpCatalog regression and bilingual emulator assertions added; exact-head CI pending. Signed 2.2.9 remains unchanged; physical acceptance open.
+Correct the confirmed pre-existing settings subtitle and help definition in RU/EN to describe observations and recommendations, not overall protection score. No change to diagnostics, scoring implementation, networking, package or release version. HelpCatalog regression and bilingual emulator assertions added. Initial JVM suite passed; translation gate detected a remaining old string in Onboarding.kt. Updated the onboarding copy to use the same translated definition; exact corrected-head CI pending. Signed 2.2.9 remains unchanged; physical acceptance open.
 
 ## 2.2.8 — integrated V74–V78 signed testing candidate
 
