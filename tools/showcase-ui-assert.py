@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("xml")
-parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down"])
+parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down", "assert-selected", "assert-unselected"])
 parser.add_argument("label")
 args = parser.parse_args()
 root = ET.parse(args.xml).getroot()
@@ -32,6 +32,7 @@ if args.mode in ("swipe-up", "swipe-down"):
         print(x, upper, x, lower)
     raise SystemExit(0)
 
+parents = {child: parent for parent in root.iter() for child in parent}
 matches = []
 for node in root.iter("node"):
     values = (node.get("text", ""), node.get("content-desc", ""))
@@ -40,6 +41,19 @@ for node in root.iter("node"):
             continue
     elif args.label not in values:
         continue
+    if args.mode in ("assert-selected", "assert-unselected"):
+        # Compose maps non-tab Selected semantics to Android checkable/checked.
+        # The visible text may be a descendant of the actual action node.
+        expected = args.mode == "assert-selected"
+        action = node
+        while action is not None and action.get("clickable") != "true":
+            action = parents.get(action)
+        if (action is None or node.get("package") != "app.rayclient"
+                or action.get("package") != "app.rayclient"
+                or action.get("enabled") != "true"
+                or action.get("checkable") != "true"
+                or action.get("checked") != str(expected).lower()):
+            continue
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if bounds is None:
         continue
@@ -58,4 +72,4 @@ if args.mode in ("tap", "tap-contains"):
     x1, y1, x2, y2 = max(matches, key=lambda b: b[1])
     print((x1+x2)//2, (y1+y2)//2)
 else:
-    print(f"PASS: visible {args.label}")
+    print(f"PASS: {args.mode} {args.label}")
