@@ -32,6 +32,7 @@ if args.mode in ("swipe-up", "swipe-down"):
         print(x, upper, x, lower)
     raise SystemExit(0)
 
+parents = {child: parent for parent in root.iter() for child in parent}
 matches = []
 for node in root.iter("node"):
     values = (node.get("text", ""), node.get("content-desc", ""))
@@ -41,9 +42,17 @@ for node in root.iter("node"):
     elif args.label not in values:
         continue
     if args.mode in ("assert-selected", "assert-unselected"):
-        expected = "true" if args.mode == "assert-selected" else "false"
-        if (node.get("package") != "app.rayclient" or node.get("selected") != expected
-                or node.get("clickable") != "true" or node.get("enabled") != "true"):
+        # Compose maps non-tab Selected semantics to Android checkable/checked.
+        # The visible text may be a descendant of the actual action node.
+        expected = args.mode == "assert-selected"
+        action = node
+        while action is not None and action.get("clickable") != "true":
+            action = parents.get(action)
+        if (action is None or node.get("package") != "app.rayclient"
+                or action.get("package") != "app.rayclient"
+                or action.get("enabled") != "true"
+                or action.get("checkable") != "true"
+                or action.get("checked") != str(expected).lower()):
             continue
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if bounds is None:
