@@ -42,6 +42,10 @@ internal interface ServerCatalogRepository {
     fun setSort(sort: CatalogSort)
     fun refreshAll()
     fun refresh(id: String)
+    val subscriptionReview: Flow<SubscriptionReviewUi?> get() = kotlinx.coroutines.flow.flowOf(null)
+    fun reviewSubscription(id: String) {}
+    fun applyReview(ticket: Long) {}
+    fun cancelReview(ticket: Long) {}
     fun setJson(id: String, enabled: Boolean)
     fun deleteSubscription(id: String)
     fun deleteServer(id: String)
@@ -100,6 +104,13 @@ internal class LegacyServerCatalogRepository(context: Context) : ServerCatalogRe
     override fun refresh(id: String) = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active && internetNow()) AppState.subs.firstOrNull { it.id == id }?.let { AppState.refreshSub(it) }
     }
+    override val subscriptionReview = SubscriptionReviewOwner.state
+    override fun reviewSubscription(id: String) = CatalogActions.submit {
+        if (!AppState.frozen && !Demo.active && internetNow())
+            AppState.subs.firstOrNull { it.id == id }?.let { AppState.reviewSub(it) }
+    }
+    override fun applyReview(ticket: Long) = CatalogActions.submit { AppState.applySubscriptionReview(ticket) }
+    override fun cancelReview(ticket: Long) = SubscriptionReviewOwner.cancel(ticket)
     override fun setJson(id: String, enabled: Boolean) = CatalogActions.submit {
         if (!AppState.frozen && !Demo.active && (!enabled || internetNow())) AppState.subs.firstOrNull { it.id == id }?.let { AppState.setJson(it, enabled) }
     }

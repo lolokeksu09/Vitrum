@@ -312,6 +312,7 @@ object AppState {
     }
 
     private fun publishCatalog(next: AutoCatalogSnapshot) {
+        SubscriptionReviewOwner.invalidate()
         androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
             servers.clear(); servers.addAll(next.servers)
             subs.clear(); subs.addAll(next.subs)

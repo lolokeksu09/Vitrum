@@ -43,6 +43,7 @@ internal fun MainActivity.ServersTab() {
     val model = serverCatalogViewModel
     val ui by model.state.collectAsStateWithLifecycle()
     val internetAvailable = ui.internetAvailable
+    val review by model.subscriptionReview.collectAsStateWithLifecycle(initialValue = null)
     var confirmDel by remember { mutableStateOf<Sub?>(null) }
     var infoSub by remember { mutableStateOf<String?>(null) }
     val comparison by model.comparison.collectAsStateWithLifecycle()
@@ -264,7 +265,10 @@ internal fun MainActivity.ServersTab() {
                                     Icon(RayIcons.More, I18n.tr("Меню подписки") + ": " + sub.name)
                                 }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; model.refresh(sub.id) }, enabled = internetAvailable && group.refresh?.phase?.inProgress != true)
+                                    DropdownMenuItem({ Text(I18n.tr("Проверить изменения")) }, { menu = false; model.reviewSubscription(sub.id) },
+                                        enabled = internetAvailable && review == null && group.refresh?.phase?.inProgress != true)
+                                    if (sub.json) DropdownMenuItem({ Text(I18n.tr("Обновить")) }, { menu = false; model.refresh(sub.id) },
+                                        enabled = internetAvailable && review == null && group.refresh?.phase?.inProgress != true)
                                     DropdownMenuItem({ Text(I18n.tr(if (sub.json) "Авто-серверы (JSON): выключить" else "Авто-серверы (JSON): включить")) }, { menu = false; model.setJson(sub.id, !sub.json) }, enabled = sub.json || internetAvailable)
                                     DropdownMenuItem({ Text(I18n.tr("Сведения и поддержка")) }, { menu = false; infoSub = sub.id })
                                     DropdownMenuItem({ Text(I18n.tr("Копировать адрес")) }, { menu = false; copy(sub.url) })
@@ -284,6 +288,10 @@ internal fun MainActivity.ServersTab() {
                 if (expanded) items(list, key = { it.server.id }, contentType = { "server" }) { ServerRow(it, canDelete = false, modifier = Modifier.animateItem(), showSubscription = false) }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+    review?.let { value ->
+        SubscriptionReviewDialog(value, onApply = { model.applyReview(value.ticket) },
+            onDismiss = { model.cancelReview(value.ticket) })
     }
     if (showComparison) ServerComparisonDialog(model, comparison) { showComparison = false }
     confirmDel?.let { s ->
@@ -307,8 +315,12 @@ internal fun MainActivity.ServersTab() {
                         Text(subscriptionRefreshLabel(current.phase), style = MaterialTheme.typography.titleSmall)
                         if (current.usedFallback) Text(I18n.tr("Использован запасной адрес"), style = MaterialTheme.typography.bodySmall)
                     }
-                    FilledTonalButton({ model.refresh(s.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        enabled = internetAvailable && current?.phase?.inProgress != true) {
+                    FilledTonalButton({ infoSub = null; model.reviewSubscription(s.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = internetAvailable && review == null && current?.phase?.inProgress != true) {
+                        Text(I18n.tr("Проверить изменения"))
+                    }
+                    if (s.json) TextButton({ model.refresh(s.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        enabled = internetAvailable && review == null && current?.phase?.inProgress != true) {
                         Text(I18n.tr("Обновить"))
                     }
                     Text(I18n.tr("История обновлений"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
@@ -371,6 +383,7 @@ private fun subscriptionRefreshLabel(phase: SubscriptionRefreshPhase): String = 
     SubscriptionRefreshPhase.DOWNLOADING -> "Обновление подписок…"
     SubscriptionRefreshPhase.JSON -> "Загрузка авто-серверов"
     SubscriptionRefreshPhase.DONE -> "Обновление завершено"
+    SubscriptionRefreshPhase.REVIEWED -> "Предпросмотр подготовлен; изменения не применены"
     SubscriptionRefreshPhase.PARTIAL -> "Обычные серверы обновлены; JSON не обновлён"
     SubscriptionRefreshPhase.FAILED -> "Ошибка обновления подписки"
     SubscriptionRefreshPhase.PROTECTED -> "Обновление не применено: активный сервер"

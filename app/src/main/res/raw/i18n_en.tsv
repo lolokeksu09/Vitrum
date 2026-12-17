@@ -1708,3 +1708,18 @@ S	Сравнение IP не подтверждено: адреса разных
 S	Kill switch включён: при сбое Xray удерживается уже созданный TUN. Это не проверка блокировки трафика; для защиты при остановке приложения нужен системный VPN с блокировкой.	Kill switch is enabled: an existing TUN is retained if Xray fails. This is not a traffic blocking test; protection when the app stops requires Android VPN lockdown.
 S	Kill switch выключен: при сбое Xray туннель может закрыться. Системная блокировка VPN действует отдельно.	Kill switch is off: the tunnel may close if Xray fails. Android VPN lockdown applies separately.
 S	Kill switch выключен: при сбое возможен прямой трафик	Kill switch is off: direct traffic is possible if Xray fails
+S	Сначала завершите предпросмотр подписки.	Finish the subscription preview first.
+S	Предпросмотр устарел. Проверьте изменения заново.	The preview is outdated. Check for changes again.
+S	Предпросмотр подготовлен; изменения не применены	Preview prepared; changes not applied
+S	Проверить изменения	Review changes
+S	Изменения подписки	Subscription changes
+S	Список не изменится до подтверждения.	The list will not change until you confirm.
+S	Только обычные серверы и метаданные. Авто-серверы JSON не изменятся.	Ordinary servers and metadata only. JSON auto servers will not change.
+S	Будет добавлено	To be added
+S	Будет удалено	To be removed
+S	Останется	Retained
+S	Изменены названия	Renamed
+S	Метаданные изменятся	Metadata will change
+S	Метаданные без изменений	Metadata unchanged
+S	Выбранный сервер исчезнет. При активном VPN обновление запрещено.	The selected server will disappear. Updating is blocked while VPN is active.
+S	Ещё	More
