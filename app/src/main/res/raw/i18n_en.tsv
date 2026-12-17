@@ -1757,3 +1757,4 @@ S	HTTP {0} мс	HTTP {0} ms
 S	Разброс HTTP: {0} мс	HTTP variation: {0} ms
 S	Без HTTP-ответа: {0}%	No HTTP response: {0}%
 S	Нет HTTP-ответа	No HTTP response
+S	HTTP {0} мс · Разброс HTTP: {1} мс · Без HTTP-ответа: {2}%	HTTP {0} ms · HTTP variation: {1} ms · No HTTP response: {2}%
