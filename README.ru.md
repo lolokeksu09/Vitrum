@@ -4,7 +4,7 @@
 
 **Vitrum** — бесплатный VPN-клиент с открытым исходным кодом для Android на базе [Xray-core](https://github.com/XTLS/Xray-core). Импортируйте собственные конфигурации, переключайте серверы, управляйте маршрутизацией приложений и проверяйте сетевые настройки. Без рекламы, аналитики и трекинговых SDK.
 
-**[Скачать Vitrum 2.1.1 (подписанный APK)](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk)** · [О релизе](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1) · [English README](README.md)
+**[Скачать Vitrum 2.2.8 (тестовый APK с авторской подписью, ZIP)](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17125570286)** · [Результаты сборки](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066) · [Заметки версии](docs/releases/v2.2.8.md) · [English README](README.md)
 
 | Подключение | Управление | Диагностика |
 |---|---|---|
@@ -14,15 +14,13 @@
 
 **Текущий стабильный релиз:** `v2.1.1` (`versionCode 286`). Исправляет падение WorkManager при запуске проблемной предварительной версии `v2.1.0`. Устанавливайте официальный APK поверх предыдущей версии, не очищая данные. [Причина ошибки и проверки](docs/releases/v2.1.1.md).
 
-**Текущая тестовая версия:** [2.2.7 (309) с улучшениями стабильности VPN](docs/releases/v2.2.7.md), опубликована 16.12.2026.
+**Последний подписанный тестовый кандидат:** [2.2.8 (310)](docs/releases/v2.2.8.md), собран 17.12.2026, доступен только в Actions. Извлеките `Vitrum-release-author.apk` из ZIP; перед обновлением сделайте резервную копию. Физическая приёмка ещё не завершена.
 
-**Следующий тестовый кандидат:** [2.2.8 (310)](docs/releases/v2.2.8.md), подготовлен; подписанный APK ещё не собран и не опубликован.
-
-**Тестовая версия 2.2.7 (309).** Физическая приёмка ещё не завершена. [Скачать APK с авторской подписью](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.7/Vitrum-2.2.7.apk) · [Страница релиза](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) · [Функциональный аудит](docs/FUNCTIONAL_AUDIT_2.2.7.md). Перед обновлением сделайте резервную копию.
+**Последняя опубликованная тестовая версия:** [2.2.7 (309)](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). [Функциональный аудит 2.2.7](docs/FUNCTIONAL_AUDIT_2.2.7.md).
 
 ## Быстрый старт
 
-1. **Скачайте** официальный `Vitrum-2.1.1.apk` по ссылке выше и установите на совместимый Android. Контрольная сумма и отпечаток подписи указаны в [релизе](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1) и [SECURITY.md](SECURITY.md).
+1. **Скачайте** подписанный тестовый ZIP 2.2.8 выше и извлеките APK либо выберите [стабильный APK 2.1.1](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk). Проверка сертификата описана в [SECURITY.md](SECURITY.md).
 2. **Импортируйте** конфигурацию по ссылке, QR-коду или из подписки. Vitrum — VPN-клиент, а не поставщик серверов или подписок.
 3. **Подключитесь**, подтвердив системный запрос Android на создание VPN. При необходимости настройте раздельное туннелирование и DNS.
 
@@ -76,23 +74,24 @@
 - Зашифрованные резервные копии .vitrumbak, блокировка приложения и виджет.
 - Русский и английский интерфейс, поддержка увеличенного шрифта и TalkBack.
 
-[Тестовый выпуск 2.1.16](docs/releases/v2.1.16.md) · [Стабильный выпуск 2.1.1](docs/releases/v2.1.1.md) · [История изменений](CHANGELOG.md).
+[Тестовый кандидат 2.2.8](docs/releases/v2.2.8.md) · [Стабильный выпуск 2.1.1](docs/releases/v2.1.1.md) · [История изменений](CHANGELOG.md).
 
 ## Загрузка
 
-Скачивайте APK только со страницы [GitHub Releases](https://github.com/lolokeksu09/Vitrum/releases).
+Скачивайте официальные APK со страницы [GitHub Releases](https://github.com/lolokeksu09/Vitrum/releases) или из указанного здесь проверенного тестового артефакта Actions.
 
 | Выпуск | Application ID | Android | Архитектура |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — стабильный](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.2.7 — тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.2.8 — подписанный тестовый кандидат (ZIP Actions)](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17125570286) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.2.7 — опубликованная тестовая версия](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum Lite 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/lite-v1.0.0) | app.rayclient.lite | 6.0+ | ARMv7 |
 
 Vitrum Lite — отдельная упрощённая сборка. Она не заменяет и не обновляет основное приложение.
 
-История тестовых выпусков — [2.1.8](docs/releases/v2.1.8.md) · [2.1.9](docs/releases/v2.1.9.md) · [2.1.10](docs/releases/v2.1.10.md) · [2.1.11](docs/releases/v2.1.11.md) · [2.1.12](docs/releases/v2.1.12.md).
+Предыдущие выпуски: [архив заметок](docs/releases/README.md).
 
 ## Совместимость
 
