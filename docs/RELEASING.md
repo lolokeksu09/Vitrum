@@ -42,6 +42,7 @@ For a manual release dispatch:
 - `tag` is the intended tag such as `v2.1.0`;
 - for a **new tag**, provide `source_ref` as the exact branch or, preferably, immutable commit SHA to build; the workflow validates that `versionName` matches the tag before creating the release tag;
 - if `source_ref` is left empty, the workflow checks out the tag supplied in `tag` and requires that tag to already exist and match the checked-out source;
+- `artifact_only=true` builds the signed candidate and provenance in Actions without creating any tag or GitHub Release. It does not bypass source, new-release, certificate or Rust acceptance checks; use `allow_pending_rust_prerelease=true` only with maintainer approval for pending physical acceptance. Omit `artifact_only` (default false) for the existing publication flow, which requires separate approval.
 - `stable=true` is rejected by the build workflow. All new builds are published as pre-releases. Promote a previously accepted APK by changing release metadata only, without rebuilding.
 
 The workflow verifies that `versionName` matches the tag when a source ref is supplied, verifies the author signing certificate, uploads the author-signed APK and a separately signed debug fallback, and records SHA-256 hashes in the release notes.
