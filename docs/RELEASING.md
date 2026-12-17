@@ -36,7 +36,9 @@ Never commit the keystore or password. Never replace the key as a shortcut. A di
 
 ## 4. Publish the main release
 
-The current `.github/workflows/build.yml` supports eligible version-tag pushes and manual dispatch.
+The current `.github/workflows/build.yml` supports eligible version-tag pushes, manual dispatch and explicitly opted-in automatic artifact-only candidates.
+
+For an automatic candidate, include an updated `docs/releases/auto-candidate.json` in the maintainer-approved version PR, with the exact `tag`, integer `versionCode` and boolean `allow_pending_rust_prerelease` (true only for authorized testing with pending physical acceptance). Both version fields must increase relative to the first parent of the main merge. After `PR checks` succeeds on a push to this repository's exact current `main`, a read-only preflight validates the request and immutable source. Unchanged requests, ordinary commits, PR/fork runs, failed checks and superseded main revisions cannot initiate signing. The automatic path reuses all existing signing, source, Rust acceptance, JUnit and certificate checks and never enters the publication job. It uploads Actions artifacts only; no tag, release or stable promotion. Re-running a successful eligible main check can request another artifact-only build of that same revision. Manual dispatch remains available as recovery for a superseded candidate.
 
 For a manual release dispatch:
 - `tag` is the intended tag such as `v2.1.0`;

@@ -57,6 +57,7 @@ jobs:
       - name: Verify release integrity guards
         run: |
           bash tools/test-release-guards.sh
+          python3 tools/auto-candidate.py --self-test
           python3 tools/verify-rust-promotion.py --self-test
           python3 tools/verify-rust-apk.py --self-test
       - name: Check translation coverage (no new missing entries)
