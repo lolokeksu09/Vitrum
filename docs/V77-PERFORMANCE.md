@@ -52,3 +52,7 @@ python3 tools/rust-device-evidence.py --rish --package app.rayclient --sha256 79
 ```
 
 Record date, comparable workload, network and actual VPN observation separately. Recent-window CPU and memory are snapshots, not interval energy/FPS or proof of leak-free traffic; process counts only include observed direct Xray children. Compare phase medians after physical results exist; identify a reproducible hot path with profiling before changing runtime behavior. Startup, battery, long-session growth and real 16 KiB acceptance remain unmeasured. No new APK or stable promotion.
+
+### V81 follow-up — rish output framing
+
+Maintainer reported `Expected one installed base APK for the selected package`; the previously supplied plain Android base path matches the existing regex. The diagnostic stdout excerpt was incomplete, so the exact real-device transport failure remains unconfirmed. Reproduced the same error with synthetic rish startup/exit noise. Isolate command stdout with explicit shell delimiters, reject incomplete/duplicated frames and unsuccessful commands; distinguish transport failure from invalid/split package paths. Exact APK hash checks and ADB transport unchanged. RED on synthetic noisy output before the fix; 13 local unit tests PASS after it. Local shell-wrapper integration also passes successful output, unsuccessful exit and quoted arguments (3 assertions). Real-device rerun pending; no resource or speed-up claim.
