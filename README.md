@@ -4,7 +4,7 @@
 
 **Vitrum** is a free, open-source Android VPN client powered by [Xray-core](https://github.com/XTLS/Xray-core). Import your own connection profiles, switch servers, control which apps use the tunnel, and inspect routing and network diagnostics. No ads, analytics or tracking SDKs.
 
-**[Download Vitrum 2.2.8 (author-signed testing APK, ZIP)](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17125570286)** · [Build evidence](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066) · [Release notes](docs/releases/v2.2.8.md) · [Russian README](README.ru.md)
+**[Download Vitrum 2.2.9 (author-signed testing APK, ZIP)](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369/artifacts/17159770721)** · [Build evidence](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369) · [Release notes](docs/releases/v2.2.9.md) · [Russian README](README.ru.md)
 
 | Connect | Control | Diagnose |
 |---|---|---|
@@ -14,15 +14,13 @@
 
 **Current stable:** `v2.1.1` (`versionCode 286`). It fixes the WorkManager startup crash in the superseded `v2.1.0` pre-release. Install the author-signed APK over an existing version without clearing app data. [Fix and verification details](docs/releases/v2.1.1.md).
 
-**Latest signed testing candidate:** [2.2.8 (310)](docs/releases/v2.2.8.md), built 2026-12-17, available in Actions only. Extract `Vitrum-release-author.apk` from the ZIP; back up before updating. Physical acceptance remains pending.
-
-**Next candidate:** [2.2.9 (311)](docs/releases/v2.2.9.md) — source preparation; signed APK not yet available.
+**Latest signed testing candidate:** [2.2.9 (311)](docs/releases/v2.2.9.md), built 2026-12-17, available in Actions only. Extract `Vitrum-release-author.apk` from the ZIP; back up before updating. Physical acceptance remains pending.
 
 **Latest published testing pre-release:** [2.2.7 (309)](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). [Functional audit of 2.2.7](docs/FUNCTIONAL_AUDIT_2.2.7.md).
 
 ## Quick start
 
-1. **Download** the signed 2.2.8 testing ZIP above and extract the APK, or choose the [stable 2.1.1 APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk). See [SECURITY.md](SECURITY.md) for certificate verification.
+1. **Download** the signed 2.2.9 testing ZIP above and extract the APK, or choose the [stable 2.1.1 APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.1.1/Vitrum-2.1.1.apk). See [SECURITY.md](SECURITY.md) for certificate verification.
 2. **Import** a compatible profile using a share link, QR code or subscription. Vitrum is a VPN client; it does not provide a VPN server or subscription.
 3. **Connect** after reviewing Android's VPN permission prompt. Configure split tunneling or DNS options only as needed.
 
@@ -76,7 +74,7 @@
 - Encrypted .vitrumbak backups, app lock and widget.
 - Russian and English interface; large-font and TalkBack support.
 
-See the [2.2.8 testing notes](docs/releases/v2.2.8.md), [2.1.1 stable notes](docs/releases/v2.1.1.md) and [full changelog](CHANGELOG.md).
+See the [2.2.9 testing notes](docs/releases/v2.2.9.md), [2.1.1 stable notes](docs/releases/v2.1.1.md) and [full changelog](CHANGELOG.md).
 
 ## Downloads
 
@@ -85,7 +83,7 @@ Get official APKs from [GitHub Releases](https://github.com/lolokeksu09/Vitrum/r
 | Release | Package ID | Android | Architecture |
 |---|---|---:|---|
 | **[Vitrum 2.1.1 — Stable](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1)** | **app.rayclient** | **8.0+** | **ARM64** |
-| [Vitrum 2.2.8 — Signed testing candidate (Actions ZIP)](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17125570286) | app.rayclient | 8.0+ | ARM64 |
+| [Vitrum 2.2.9 — Signed testing candidate (Actions ZIP)](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369/artifacts/17159770721) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.2.7 — Published testing pre-release](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 2.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.0.0) | app.rayclient | 8.0+ | ARM64 |
 | [Vitrum 1.0.0](https://github.com/lolokeksu09/Vitrum/releases/tag/v1.0.0) | app.rayclient | 8.0+ | ARM64 |

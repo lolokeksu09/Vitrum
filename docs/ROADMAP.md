@@ -10,7 +10,7 @@ Approved 2026-11-29. Scope: main Android app `:app` (app.rayclient) and shared r
 
 ## Post-V73 functional audit — V74–V78 integration and remaining acceptance
 
-Baseline: [published 2.2.7](releases/v2.2.7.md) and [functional audit](FUNCTIONAL_AUDIT_2.2.7.md). V74–V78 are integrated in the signed 2.2.8 candidate; see [current evidence](releases/v2.2.8.md). The table records the original scope and remaining acceptance criteria, not unimplemented feature work. Reuse existing modules; no Lite/TV, root, package/signing or routing-semantic changes without a confirmed defect.
+Baseline: [published 2.2.7](releases/v2.2.7.md) and [functional audit](FUNCTIONAL_AUDIT_2.2.7.md). V74–V84 are integrated in the signed 2.2.9 candidate; see [current evidence](releases/v2.2.9.md). V79–V83 repository checks and V84 automated signed build passed; physical acceptance and the pre-existing Shield wording follow-up remain open. The table records the original scope and remaining acceptance criteria, not unimplemented feature work. Reuse existing modules; no Lite/TV, root, package/signing or routing-semantic changes without a confirmed defect.
 
 | Stage | Scope | Acceptance |
 |---|---|---|
