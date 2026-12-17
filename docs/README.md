@@ -1,6 +1,7 @@
 # Documentation index
 
 ## Current project references
+- [Vitrum 2.2.8 signed testing candidate](releases/v2.2.8.md) — Actions artifact and verification limits; not a published release.
 
 - [Active modernization roadmap](ROADMAP.md) — sequential main-app work and acceptance gates.
 - [Vitrum 2.2.7 functional audit](FUNCTIONAL_AUDIT_2.2.7.md) — post-V73 capability inventory, observed emulator results, verification gaps and proposed follow-up.
