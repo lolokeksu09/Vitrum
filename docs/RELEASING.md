@@ -63,7 +63,7 @@ The published `lite-v1.0.0` is a separate package and signing lineage from the m
 - Verify the official APK's package ID, version, ABI and author certificate.
 - Compare uploaded assets against the SHA-256 values in release notes.
 - Verify the Release title, notes and pre-release/stable status.
-- Update [HANDOFF.md](HANDOFF.md) and [CHANGELOG.md](../CHANGELOG.md) if the current repository or public release state changed.
+- After each successful author-signed candidate build or publication, synchronize both root READMEs, [HANDOFF.md](HANDOFF.md), [CHANGELOG.md](../CHANGELOG.md), [release index](releases/README.md), version notes and any stale current-state pointers in one focused documentation PR. Record exact source SHA, run/artifact or release links, certificate and verified digests; distinguish APK SHA-256 from ZIP digest. Retain the last published/stable labels until GitHub Releases and physical gates actually justify a change. Preserve historical notes and assets; no unattended merge, publication or stable promotion.
 - Do not edit release assets in place after users have downloaded them; publish a new patch release when a correction is needed.
 
 ## Release integrity
