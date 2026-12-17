@@ -3,6 +3,7 @@
 ## Current project references
 
 - [Active modernization roadmap](ROADMAP.md) — sequential main-app work and acceptance gates.
+- [Vitrum 2.2.7 functional audit](FUNCTIONAL_AUDIT_2.2.7.md) — post-V73 capability inventory, observed emulator results, verification gaps and proposed follow-up.
 
 - [Feature completion and correction workflow](DEVELOPMENT_WORKFLOW.md) — complete capabilities, evidence and quality gates.
 - [Repository handoff](HANDOFF.md) — current GitHub repository state and public releases.
