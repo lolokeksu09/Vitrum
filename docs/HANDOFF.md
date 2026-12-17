@@ -4,6 +4,21 @@ Last synchronized: 2026-12-16.
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). Physical upgrade and network acceptance remain open.
 
+## V77 — paired performance profiling (measurement candidate)
+
+V75 head a2639149f6c796fe3828a5d5f0742406d5de8bc3: all three CI gates PASS after packaging heap correction. V76 head 7fee24bc9749360483e724b9559d7b62002c805f: PR checks and startup PASS; visual QA was running at collection.
+
+Observed Android 13 x86_64 cold process startup/PSS from job logs (five samples per variant; UI only, different CI runners; not an apples-to-apples improvement claim):
+
+| Revision / run | Debug median ms / PSS KiB | R8-release median ms / PSS KiB |
+|---|---:|---:|
+| V75 / 49997164681 | 2571 / 92692 | 1985 / 46525 |
+| V76 / 49997867048 | 2406 / 94135 | 1950 / 47354 |
+
+The existing navigation capture has only aggregate frames and different host conditions. No production hot path has been causally identified. New paired-performance.yml builds exact V75 and V76 source worktrees with only the existing temporary x86_64 ABI substitution, then compares them on one isolated emulator in four balanced pairs AB/BA/BA/AB. Each arm resets synthetic app data, warms once, measures a cold launch, and repeats Servers/Routes/Settings/Home twice with verified hierarchy. Existing frame and CPU parsers are reused, PSS and source/APK identities recorded; missing counters or fewer than ten valid frames per phase stay insufficient. Direction consistency across all pairs and a minimum 20% / absolute floor are advisory, not causal proof. Self-test and actual paired capture pending. No production code, policy, dependencies, signing or published APK changed.
+
+Physical ARM64 measurements remain NOT RUN: no connected native ADB device. Existing tools/rust-device-evidence.py supports read-only SHA-bound app and Xray child resource snapshots. Collect at least three consistent observations per phase (idle, connected, reconnect, failover, after-stop) with the same signed APK, native device and workload; operator phase labels and child existence alone do not prove TUN data-plane acceptance. No battery, physical FPS or active-VPN improvement claim. Do not select or edit a production bottleneck until the observed results justify it. See docs/V77-PERFORMANCE.md.
+
 ## V76 — multi-edit routing draft candidate
 
 Detached rules/default-action draft captures the exact profile object and full routing configuration. Add/edit/remove/enable/reorder and default action are local until explicit Apply; Cancel does not persist or restart VPN. Compare saved versus proposed with the existing ordered RouteExplain TUN evaluator and one local geodata/whitelist/ASN snapshot; no app-inclusion, DNS or actual network measurement claim, UNKNOWN stays UNKNOWN. Apply rechecks profile identity, rule references and captured configuration after syntax/geodata validation; existing transactional SettingsMutation/trySave rolls back on failure, no new reload path. Existing ordinary rule editor and read-only subscription profile behavior unchanged. New rule count limited to 512 and input to 8192 characters; existing larger lists may be reduced without silent truncation. Six authored JVM regressions; exact-head CI and targeted interactive UI evidence pending. Stacked on V75 including scoped packaging heap mitigation; no merge or signed APK.
