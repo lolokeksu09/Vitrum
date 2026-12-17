@@ -16,6 +16,8 @@
 
 **Current testing:** [2.2.7 (309) VPN stability testing pre-release](docs/releases/v2.2.7.md), published 2026-12-16.
 
+**Next testing candidate:** [2.2.8 (310)](docs/releases/v2.2.8.md), prepared; signed artifact not yet built or published.
+
 **Testing pre-release 2.2.7 (309).** Physical acceptance remains pending. [Download author-signed APK](https://github.com/lolokeksu09/Vitrum/releases/download/v2.2.7/Vitrum-2.2.7.apk) · [Release page](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7) · [Functional audit](docs/FUNCTIONAL_AUDIT_2.2.7.md). Back up your data before upgrading.
 
 ## Quick start

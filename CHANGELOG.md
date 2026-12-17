@@ -1,5 +1,16 @@
 # Vitrum Changelog
 
+## Vitrum 2.2.8 (310) — prepared signed testing candidate (not published)
+
+[Candidate scope and gates](docs/releases/v2.2.8.md).
+
+- V74 (#374): detached subscription diff, explicit apply, stale and active-route guards.
+- V75 (#375): optional local recovery archive, bounded retention, separate process groups, clear and disable.
+- V76 (#376): multi-edit route draft, saved/proposed comparison, explicit apply and stale rejection.
+- V77 (#377): paired Android 13 performance evidence; no consistent startup/PSS/CPU threshold signal; frame evidence insufficient.
+- V78 (#378): distinguish HTTP timing/no response from game UDP latency/loss; instrument archive and route draft persistence.
+- V74–V78 integrated at `625a1a0e3457dd74feea0e70a39866a6aef1ad7c`; identical file tree to tested V78 `0908203c90629b75f5692ed0f3abc695caaa0b8c`. JVM 1046 PASS, 5 SKIP, 0 failures/errors; eight Android instrumentation phases PASS; automated visual checks PASS. Exact version-bumped build/signing pending; physical acceptance remains open.
+
 ## Vitrum 2.2.7 (309) — published VPN stability testing pre-release
 
 [Scope and release gates](docs/releases/v2.2.7.md).

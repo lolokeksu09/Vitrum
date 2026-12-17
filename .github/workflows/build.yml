@@ -18,7 +18,11 @@ on:
         description: 'Caller workflow run ID used to correlate this build (optional)'
         required: false
       allow_pending_rust_prerelease:
-        description: 'Maintainer approval for a signed testing pre-release with incomplete physical acceptance; never stable'
+        description: 'Maintainer approval for a signed testing candidate with incomplete physical acceptance; never stable'
+        type: boolean
+        default: false
+      artifact_only:
+        description: 'Build author-signed APK and evidence in Actions only; never create a tag or GitHub Release'
         type: boolean
         default: false
       stable:
@@ -160,6 +164,8 @@ jobs:
 
   release:
     needs: tests-and-debug-apk
+    # Artifact-only manual builds retain all source, signing and provenance gates.
+    if: ${{ success() && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

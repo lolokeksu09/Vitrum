@@ -1,8 +1,14 @@
 # Vitrum — Current Project Status
 
-Last synchronized: 2026-12-16.  
+Last synchronized: 2026-12-17.  
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Testing: [2.2.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). Physical upgrade and network acceptance remain open.
+
+## 2.2.8 — integrated V74–V78 testing candidate preparation
+
+PRs #373–378 merged into main at `625a1a0e3457dd74feea0e70a39866a6aef1ad7c`; zero changed files relative to tested V78 `0908203c90629b75f5692ed0f3abc695caaa0b8c`. All 15 stage CI runs PASS; final [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/50029926050), [Android 13 startup and instrumentation](https://github.com/lolokeksu09/Vitrum/actions/runs/50029925985), [visual QA](https://github.com/lolokeksu09/Vitrum/actions/runs/50029926003) PASS. 1046 JVM passed, 5 skipped, 0 failures/errors; eight separate-process instrumentation phases passed. The previous missing composite HTTP notification translation was corrected in the same V78 PR; baseline translation gate unchanged. Earlier pending/stacked statements below are historical checkpoints.
+
+Version candidate 2.2.8 (310), exact version-bumped CI and author-signed artifact pending. Existing build workflow adds opt-in artifact_only mode for manual signing without tag/release creation; original publication mode and physical Rust gate retained. No published release change; stable stays 2.1.1 and testing stays 2.2.7 until a separate authorized publication. Physical ARM64/TUN, provider/network tests, TalkBack and cross-device backup remain NOT RUN; prior signed 2.2.7 translated ARM64 execution exit 139 remains failed. Do not equate x86 UI or repository checks with physical acceptance. See [candidate notes](releases/v2.2.8.md).
 
 ## V78 — remaining acceptance (partial candidate)
 
