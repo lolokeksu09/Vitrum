@@ -41,8 +41,22 @@ def verify_elf(data):
         raise ValueError("Missing LOAD segments")
 
 
+def verify_stored_alignment(raw, info):
+    # Only stored native libraries are mmap'ed directly from the ZIP. Deflated
+    # libraries use the existing extraction path (useLegacyPackaging=true).
+    if info.compress_type != zipfile.ZIP_STORED:
+        return
+    raw.seek(info.header_offset)
+    header = raw.read(30)
+    if len(header) != 30 or header[:4] != b"PK\x03\x04":
+        raise ValueError("Invalid ZIP local header")
+    name_len, extra_len = struct.unpack_from("<HH", header, 26)
+    if (info.header_offset + 30 + name_len + extra_len) % 16384:
+        raise ValueError("Stored native library is not ZIP-aligned to 16 KiB")
+
+
 def verify_apk(mode, apk):
-    with zipfile.ZipFile(apk) as archive:
+    with zipfile.ZipFile(apk) as archive, open(apk, "rb") as raw:
         entries = archive.namelist()
         native = [n for n in entries if n.startswith("lib/") and not n.endswith("/")]
         if len(native) != len(set(native)):
@@ -63,12 +77,15 @@ def verify_apk(mode, apk):
             raise ValueError("Candidate native library set mismatch")
         if PREFIX + "libxray.so" not in native:
             raise ValueError("Candidate missing Xray")
-        # Gradle may strip native symbols; inspect actual packaged Rust ELF
-        # bytes rather than equating them with the pre-packaging digest.
-        for entry in expected:
+        # Every packaged native library must meet the ARM64/16 KiB contract,
+        # including Xray and third-party libraries, not just Rust/JNI.
+        for entry in sorted(native):
+            if not entry.startswith(PREFIX) or "/" in entry[len(PREFIX):] or not entry.endswith(".so"):
+                raise ValueError(f"Unexpected native APK entry: {entry}")
             data = archive.read(entry)
             try:
                 verify_elf(data)
+                verify_stored_alignment(raw, archive.getinfo(entry))
             except ValueError as exc:
                 raise ValueError(f"{entry}: {exc}") from exc
             print(entry, hashlib.sha256(data).hexdigest())
@@ -98,12 +115,23 @@ def self_test():
         rejected(lambda: verify_elf(bad))
     with tempfile.TemporaryDirectory() as tmp:
         apk = pathlib.Path(tmp) / "fixture.apk"
-        def package(entries):
+        def package(entries, overrides=None, stored=False, aligned=False):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", UserWarning)
-                with zipfile.ZipFile(apk, "w") as archive:
+                with zipfile.ZipFile(apk, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                     for entry in entries:
-                        archive.writestr(entry, elf())
+                        data = (overrides or {}).get(entry, elf())
+                        if stored:
+                            info = zipfile.ZipInfo(entry)
+                            if aligned:
+                                pad = (-(archive.fp.tell() + 30 + len(entry.encode("ascii")))) % 16384
+                                if 0 < pad < 4:
+                                    pad += 16384
+                                if pad:
+                                    info.extra = struct.pack("<HH", 0xFFFF, pad - 4) + bytes(pad - 4)
+                            archive.writestr(info, data)
+                        else:
+                            archive.writestr(entry, data)
         base = [PREFIX + "libxray.so", *(PREFIX + name for name in NAMES)]
         package(base)
         verify_apk("candidate", apk)
@@ -115,6 +143,19 @@ def self_test():
         for bad in (base + [base[0]], base + [PREFIX + "libspawn.so"], base[1:], base[:-1]):
             package(bad)
             rejected(lambda: verify_apk("candidate", apk))
+        extra = PREFIX + "libandroidx.graphics.path.so"
+        package(base + [extra])
+        verify_apk("candidate", apk)
+        package(base, {base[0]: elf(4096)})
+        rejected(lambda: verify_apk("candidate", apk))
+        package(base + [extra], {extra: elf(machine=62)})
+        rejected(lambda: verify_apk("candidate", apk))
+        package(base + ["lib/x86_64/libextra.so"])
+        rejected(lambda: verify_apk("candidate", apk))
+        package(base, stored=True)
+        rejected(lambda: verify_apk("candidate", apk))
+        package(base + [extra], stored=True, aligned=True)
+        verify_apk("candidate", apk)
         package([PREFIX + "libxray.so", PREFIX + "libspawn.so"])
         verify_apk("absent", apk)
     print("Rust APK verification self-test PASS")
