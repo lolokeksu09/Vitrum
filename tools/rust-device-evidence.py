@@ -4,8 +4,10 @@ import argparse
 import datetime
 import json
 import re
+import shlex
 import subprocess
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -54,8 +56,10 @@ def sum_known(values):
 
 def adb_read(serial, *args):
     try:
-        result = subprocess.run(["adb", "-s", serial, "shell", *args],
-                                capture_output=True, text=True, timeout=20)
+        # None is selected only by the explicit on-device --rish option.
+        command = (["rish", "-c", shlex.join(args)] if serial is None else
+                   ["adb", "-s", serial, "shell", *args])
+        result = subprocess.run(command, capture_output=True, text=True, timeout=20)
         return result.stdout.strip() if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -130,6 +134,23 @@ def snapshot(serial, package, expected_sha, phase):
     }
 
 
+def collect_snapshots(serial, package, expected_sha, phase, samples, interval):
+    if not 1 <= samples <= 10 or not 0 <= interval <= 120:
+        raise ValueError("Expected 1–10 samples and a 0–120 second interval")
+    rows = []
+    identity = None
+    for index in range(samples):
+        if index:
+            time.sleep(interval)
+        row = snapshot(serial, package, expected_sha, phase)
+        current = (row["kernel_arch"], row["android_sdk"], row["page_size_bytes"])
+        if identity is not None and current != identity:
+            raise ValueError("Device environment changed during the series")
+        identity = current
+        rows.append(row)
+    return rows
+
+
 class ParserTests(unittest.TestCase):
     def test_exact_package_and_parent(self):
         raw = ("PID PPID NAME\n10 1 app.rayclient\n11 1 app.rayclient.clone\n"
@@ -193,6 +214,40 @@ class ParserTests(unittest.TestCase):
             self.assertIsNone(result["app"]["fd_count"])
             self.assertEqual(result["observed_direct_xray_children"]["count"], 0)
 
+    def test_explicit_rish_transport_quotes_shell_args(self):
+        with patch(__name__ + ".subprocess.run", return_value=subprocess.CompletedProcess([], 0, "ok\n", "")) as run:
+            self.assertEqual(adb_read(None, "sha256sum", "/data/app/a b/base.apk"), "ok")
+            run.assert_called_once_with(["rish", "-c", "sha256sum '/data/app/a b/base.apk'"],
+                                        capture_output=True, text=True, timeout=20)
+
+    def test_adb_transport_unchanged_and_failure_not_retried(self):
+        with patch(__name__ + ".subprocess.run", return_value=subprocess.CompletedProcess([], 1, "bad", "")) as run:
+            self.assertIsNone(adb_read("device", "uname", "-m"))
+            run.assert_called_once_with(["adb", "-s", "device", "shell", "uname", "-m"],
+                                        capture_output=True, text=True, timeout=20)
+        with patch(__name__ + ".subprocess.run", side_effect=OSError) as run:
+            self.assertIsNone(adb_read(None, "uname", "-m"))
+            self.assertEqual(run.call_count, 1)
+
+    def test_collect_samples_preserves_identity_and_intervals(self):
+        sample = {"kernel_arch": "aarch64", "android_sdk": 37, "page_size_bytes": 4096}
+        with patch(__name__ + ".snapshot", return_value=sample) as capture, patch(__name__ + ".time.sleep") as sleep:
+            self.assertEqual(collect_snapshots(None, "app.rayclient", "a" * 64, "connected", 3, 10), [sample] * 3)
+            self.assertEqual(capture.call_count, 3)
+            self.assertEqual(sleep.call_count, 2)
+            sleep.assert_called_with(10)
+        for count, interval in ((0, 10), (11, 10), (3, -1), (3, 121)):
+            with self.assertRaises(ValueError):
+                collect_snapshots(None, "app.rayclient", "a" * 64, "connected", count, interval)
+
+    def test_collect_samples_rejects_environment_change_or_failed_capture(self):
+        first = {"kernel_arch": "aarch64", "android_sdk": 37, "page_size_bytes": 4096}
+        second = dict(first, page_size_bytes=16384)
+        for series in ([first, second], [first, ValueError("bad APK")]):
+            with patch(__name__ + ".snapshot", side_effect=series), patch(__name__ + ".time.sleep"):
+                with self.assertRaises(ValueError):
+                    collect_snapshots(None, "app.rayclient", "a" * 64, "idle", 2, 0)
+
     def test_cpu_uses_pid(self):
         raw = "  2.3% 12/app.rayclient: 2% user\n  0% 13/libxray.so: 0% user\n"
         self.assertEqual(cpuinfo(raw), {12: 2.3, 13: 0.0})
@@ -204,15 +259,27 @@ def main():
         unittest.main(argv=[sys.argv[0]])
         return
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--serial", required=True, help="Explicit ADB target")
+    transport = parser.add_mutually_exclusive_group(required=True)
+    transport.add_argument("--serial", help="Explicit ADB target")
+    transport.add_argument("--rish", action="store_true", help="Read-only local Shizuku/rish transport")
     parser.add_argument("--package", required=True, choices=PACKAGES)
     parser.add_argument("--sha256", required=True, help="Expected installed APK SHA-256")
     parser.add_argument("--phase", required=True, choices=PHASES)
+    parser.add_argument("--samples", type=int, default=1, help="Number of snapshots (1–10)")
+    parser.add_argument("--interval", type=int, default=10, help="Seconds between snapshots (0–120)")
     args = parser.parse_args()
     if not SHA.fullmatch(args.sha256):
         parser.error("Expected a 64-digit SHA-256")
     try:
-        print(json.dumps(snapshot(args.serial, args.package, args.sha256, args.phase), indent=2))
+        rows = collect_snapshots(args.serial, args.package, args.sha256, args.phase,
+                                 args.samples, args.interval)
+        # Preserve the existing single-snapshot JSON contract.
+        output = rows[0] if args.samples == 1 else {
+            "transport": "rish" if args.rish else "adb",
+            "interval_seconds": args.interval,
+            "samples": rows,
+        }
+        print(json.dumps(output, indent=2))
     except ValueError as exc:
         sys.exit(str(exc))
 
