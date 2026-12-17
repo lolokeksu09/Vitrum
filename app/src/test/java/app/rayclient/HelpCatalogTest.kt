@@ -29,6 +29,13 @@ class HelpCatalogTest {
         assertEquals(HelpCatalog.topics, HelpCatalog.search("   ", translate))
     }
 
+    @Test fun shieldHelpDescribesObservationsNotProtectionScore() {
+        val shield = HelpCatalog.topics.single { it.id == "shield" }
+        assertEquals(HelpCategory.PROTECTION, shield.category)
+        assertEquals("Показывает результаты проверок настроек и сети и рекомендации. Это не оценка уровня защиты.", shield.text)
+        assertEquals("shield", HelpCatalog.search("Щит приватности") { it }.first().id)
+    }
+
     @Test fun disclosureTogglesOnlyOneId() {
         assertEquals("dns", HelpCatalog.toggle(null, "dns"))
         assertNull(HelpCatalog.toggle("dns", "dns"))
