@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("xml")
-parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down", "assert-selected", "assert-unselected"])
+parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down", "assert-selected", "assert-unselected", "assert-enabled", "assert-disabled"])
 parser.add_argument("label")
 args = parser.parse_args()
 root = ET.parse(args.xml).getroot()
@@ -53,6 +53,17 @@ for node in root.iter("node"):
                 or action.get("enabled") != "true"
                 or action.get("checkable") != "true"
                 or action.get("checked") != str(expected).lower()):
+            continue
+    if args.mode in ("assert-enabled", "assert-disabled"):
+        # A disabled Compose button may expose the Button role without a click action.
+        action = node
+        while action is not None and action.get("class") != "android.widget.Button" and action.get("clickable") != "true":
+            action = parents.get(action)
+        expected = args.mode == "assert-enabled"
+        if (action is None or node.get("package") != "app.rayclient"
+                or action.get("package") != "app.rayclient"
+                or action.get("enabled") != str(expected).lower()
+                or (expected and action.get("clickable") != "true")):
             continue
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if bounds is None:
