@@ -12,6 +12,10 @@ Integrated source baseline `a4a2da1a6000cb72b2c11e01a13204ce31b2ffe0`; PRs #380�
 
 Post-build UI review completed for the available debug showcase: 160 screenshots screened and 12 paired prior-version cases compared. V83 checked-state assertions PASS; one pre-existing misleading Privacy Shield wording defect (medium) recorded. See [candidate evidence and limits](releases/v2.2.9.md). Physical 2.2.9 acceptance remains open.
 
+## V85 — Privacy Shield wording follow-up (candidate)
+
+Correct the confirmed pre-existing settings subtitle and help definition in RU/EN to describe observations and recommendations, not overall protection score. No change to diagnostics, scoring implementation, networking, package or release version. HelpCatalog regression and bilingual emulator assertions added. Initial JVM suite passed; translation gate detected a remaining old string in Onboarding.kt. Updated the onboarding copy to use the same translated definition; exact corrected-head CI pending. Signed 2.2.9 remains unchanged; physical acceptance open.
+
 ## 2.2.8 — integrated V74–V78 signed testing candidate
 
 PRs #373–378 merged into main at `625a1a0e3457dd74feea0e70a39866a6aef1ad7c`; zero changed files relative to tested V78 `0908203c90629b75f5692ed0f3abc695caaa0b8c`. All 15 stage CI runs PASS; final [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/50029926050), [Android 13 startup and instrumentation](https://github.com/lolokeksu09/Vitrum/actions/runs/50029925985), [visual QA](https://github.com/lolokeksu09/Vitrum/actions/runs/50029926003) PASS. 1046 JVM passed, 5 skipped, 0 failures/errors; eight separate-process instrumentation phases passed. The previous missing composite HTTP notification translation was corrected in the same V78 PR; baseline translation gate unchanged. Earlier pending/stacked statements below are historical checkpoints.

@@ -781,11 +781,22 @@ sleep 2
 assert_label help-empty "No results found"
 tap_label help-empty-reset "Reset search"
 assert_label help-reset "Connection"
+tap_label help-shield-category-en "Protection"
+assert_game_label help-shield-topic-en "Privacy Shield"
+tap_label help-shield-topic-en "Privacy Shield"
+assert_game_label help-shield-copy-en 'Shows settings and network check results and recommendations. This is not a protection level.' assert-contains
+capture_frame help-shield-copy-en
 set_capture_font 2.0
 capture help-200 settings:help light ru
 assert_game_label help-200 "Поиск по справке"
 assert_game_label help-200-diagnostics "Диагностика"
 set_capture_font 1.0
+capture help-shield-ru-entry settings:help light ru
+tap_label help-shield-category-ru "Защита"
+assert_game_label help-shield-topic-ru "Щит приватности"
+tap_label help-shield-topic-ru "Щит приватности"
+assert_game_label help-shield-copy-ru 'Показывает результаты проверок настроек и сети и рекомендации. Это не оценка уровня защиты.' assert-contains
+capture_frame help-shield-copy-ru
 capture settings-about settings:about dark en
 assert_label settings-about "Vitrum"
 assert_label settings-about "Report a problem"
@@ -857,6 +868,9 @@ capture protection-compact settings:protect dark en
 assert_label protection-compact "Kill switch"
 assert_game_label protection-system "System always-on VPN"
 assert_game_label protection-shield "Privacy Shield"
+assert_game_label protection-shield-copy-en "Settings and network checks, recommendations"
+python3 tools/showcase-ui-assert.py emulator-showcase/protection-shield-copy-en.xml absent "A protection score and tips on how to strengthen it" | tee -a emulator-showcase/navigation.txt
+capture_frame protection-shield-copy-en
 assert_game_label protection-privacy "Privacy details"
 tap_label protection-privacy "Privacy details"
 assert_game_label protection-privacy-open "App lock"
@@ -873,6 +887,10 @@ capture protection-200 settings:protect dark ru
 assert_game_label protection-200 "Kill switch"
 assert_game_label protection-200-system "Системный постоянный VPN"
 set_capture_font 1.0
+capture protection-shield-ru-entry settings:protect light ru
+assert_game_label protection-shield-copy-ru "Проверки настроек и сети, рекомендации"
+python3 tools/showcase-ui-assert.py emulator-showcase/protection-shield-copy-ru.xml absent "Оценка защиты и советы, как её усилить" | tee -a emulator-showcase/navigation.txt
+capture_frame protection-shield-copy-ru
 capture settings-protection settings:protect light en
 assert_game_label settings-protection-data "Open data management"
 tap_label settings-protection-data-entry "Open data management"
