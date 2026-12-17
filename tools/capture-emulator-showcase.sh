@@ -551,6 +551,23 @@ tap_label routing-app-preview-form "Change app"
 assert_label routing-app-preview-return "Find an app"
 adb shell input keyevent 4
 sleep 2
+# Profile selection: test real accessibility selected state, not the decorative checkmark.
+capture routing-profile-selection routing dark en --ez vitrum_profile_menu true
+tap_label routing-profile-menu-open "QA profile A"
+dump_ui routing-profile-menu-before
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-profile-menu-before.xml assert-selected "QA profile A" | tee -a emulator-showcase/navigation.txt
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-profile-menu-before.xml assert-unselected "QA profile B" | tee -a emulator-showcase/navigation.txt
+capture_frame routing-profile-menu-before
+tap_label routing-profile-menu-before "QA profile B"
+assert_label routing-profile-switch "QA profile B"
+tap_label routing-profile-switch "QA profile B"
+dump_ui routing-profile-menu-after
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-profile-menu-after.xml assert-unselected "QA profile A" | tee -a emulator-showcase/navigation.txt
+python3 tools/showcase-ui-assert.py emulator-showcase/routing-profile-menu-after.xml assert-selected "QA profile B" | tee -a emulator-showcase/navigation.txt
+capture_frame routing-profile-menu-after
+adb shell input keyevent 4
+sleep 2
+assert_label routing-profile-menu-return "QA profile B"
 # Rules presentation: expand/collapse, editor and preview cancellation, no saved mutations.
 capture routing-rules-compact routing dark en
 assert_game_label routing-rules-flow "Routing flow"

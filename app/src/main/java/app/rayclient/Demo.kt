@@ -92,6 +92,17 @@ object Demo {
                 }
                 AppState.appMode = 0
                 AppState.defaultAction = 0
+                // Isolated debug-only profile selection fixture for accessibility QA.
+                if (intent.getBooleanExtra("vitrum_profile_menu", false)) {
+                    val first = Profile("qa-profile-a", "QA profile A", AppState.rules.toList(),
+                        emptySet(), false, false, 1)
+                    val second = Profile("qa-profile-b", "QA profile B", listOf(Rule(0, "example.net", 0)),
+                        emptySet(), false, false, 1)
+                    AppState.profiles.clear()
+                    AppState.profiles.addAll(listOf(first, second))
+                    AppState.activeProfile = first.id
+                    AppState.loadProfile(first)
+                }
             }
             "shield" -> AppState.showShield = true
             "game" -> AppState.showGame = true

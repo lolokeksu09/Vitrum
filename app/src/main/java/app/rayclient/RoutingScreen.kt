@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -89,7 +90,8 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                 val profileTitle = if (ui.profile == "sub") "Из подписки" else
                     ui.profiles.firstOrNull { it.id == ui.profile }?.name ?: "Профиль"
                 Box(Modifier.fillMaxWidth()) {
-                    OutlinedButton({ profileMenu = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    OutlinedButton({ profileMenu = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .semantics { stateDescription = I18n.tr(if (profileMenu) "Развёрнуто" else "Свёрнуто") }) {
                         Text(if (ui.profile == "sub") I18n.tr(profileTitle) else profileTitle, Modifier.weight(1f))
                         Icon(RayIcons.Chevron, null, Modifier.size(16.dp).rotate(90f))
                     }
@@ -98,12 +100,14 @@ internal fun MainActivity.RoutingTab(embedded: Boolean = false) {
                             DropdownMenuItem(
                                 text = { Text(profile.name) },
                                 onClick = { model.activate(profile.id); profileMenu = false },
+                                modifier = Modifier.semantics { selected = ui.profile == profile.id },
                                 trailingIcon = if (ui.profile == profile.id) ({ Icon(RayIcons.Check, null) }) else null
                             )
                         }
                         if (subscriptionProfile) DropdownMenuItem(
                             text = { Text(I18n.tr("Из подписки")) },
                             onClick = { model.activate("sub"); profileMenu = false },
+                            modifier = Modifier.semantics { selected = ui.profile == "sub" },
                             trailingIcon = if (ui.profile == "sub") ({ Icon(RayIcons.Check, null) }) else null
                         )
                     }

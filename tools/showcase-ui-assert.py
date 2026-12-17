@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("xml")
-parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down"])
+parser.add_argument("mode", choices=["assert", "tap", "absent", "assert-contains", "tap-contains", "swipe-up", "swipe-down", "assert-selected", "assert-unselected"])
 parser.add_argument("label")
 args = parser.parse_args()
 root = ET.parse(args.xml).getroot()
@@ -40,6 +40,11 @@ for node in root.iter("node"):
             continue
     elif args.label not in values:
         continue
+    if args.mode in ("assert-selected", "assert-unselected"):
+        expected = "true" if args.mode == "assert-selected" else "false"
+        if (node.get("package") != "app.rayclient" or node.get("selected") != expected
+                or node.get("clickable") != "true" or node.get("enabled") != "true"):
+            continue
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if bounds is None:
         continue
@@ -58,4 +63,4 @@ if args.mode in ("tap", "tap-contains"):
     x1, y1, x2, y2 = max(matches, key=lambda b: b[1])
     print((x1+x2)//2, (y1+y2)//2)
 else:
-    print(f"PASS: visible {args.label}")
+    print(f"PASS: {args.mode} {args.label}")
