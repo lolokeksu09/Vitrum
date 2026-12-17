@@ -139,6 +139,13 @@ class BackupReliabilityDeviceTest {
             assertFalse(AppState.frozen)
             assertTrue("Malformed restore changed preferences", changed == prefs.all)
 
+            val malformedSubscription = Backup.seal(
+                original.values + ("subs" to """[{"id":"broken"}]"""), password)
+            val malformedOpened = requireNotNull(repository.unlock(malformedSubscription, password))
+            assertFalse("Unreadable subscription must not replace the catalog", repository.restore(malformedOpened))
+            assertFalse("Rejected restore must not freeze saves", AppState.frozen)
+            assertTrue("Rejected subscription restore changed preferences", changed == prefs.all)
+
             assertTrue(repository.restore(original))
             assertTrue("Successful restore must freeze stale in-memory saves", AppState.frozen)
             assertEquals(2, prefs.getInt("theme", -1))
