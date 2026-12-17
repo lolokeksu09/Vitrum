@@ -36,6 +36,16 @@ internal fun MainActivity.JournalDialog() {
     val totals = ui.totals
     val events = ui.events
     val eventSummary = ui.summary
+    val archiveState by model.recoveryArchive.collectAsStateWithLifecycle()
+    val archive = if (Demo.active) VpnRecoveryArchiveUi() else archiveState
+    LaunchedEffect(page) {
+        if (page == 1 && !Demo.active) {
+            while (true) {
+                model.refreshRecoveryArchive()
+                kotlinx.coroutines.delay(60_000L)
+            }
+        }
+    }
     val close = { model.reset(); AppState.showJournal = false }
     var routeMenu by remember { mutableStateOf(false) }
     var confirmClearPage by remember { mutableIntStateOf(-1) }
@@ -48,14 +58,26 @@ internal fun MainActivity.JournalDialog() {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
                 PageHeader("Журнал и события", close) {
                     if (page == 0 && all.isNotEmpty()) TextButton({ confirmClearPage = 0 }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
-                    if (page == 1 && events.isNotEmpty()) TextButton({ confirmClearPage = 1 }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
+                    if (page == 1 && (events.isNotEmpty() || archive.enabled || archive.previous.isNotEmpty() || archive.error || archive.saving)) TextButton({ confirmClearPage = 1 }, Modifier.heightIn(min = 48.dp)) { Text(I18n.tr("Очистить")) }
                 }
                 Segmented(listOf(I18n.tr("Трафик"), I18n.tr("События VPN")), page) { model.selectPage(it) }
                 if (page == 1) {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                         item { Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(I18n.tr("Последние 40 событий только в памяти процесса. IP, домены, ссылки и ключи не записываются. История исчезнет при завершении процесса."),
+                            Text(I18n.tr(if (archive.enabled)
+                                "Ниже — события текущего запуска. Сохранённые события предыдущих запусков показаны отдельно."
+                                else "Последние 40 событий только в памяти процесса. IP, домены, ссылки и ключи не записываются. История исчезнет при завершении процесса."),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (!Demo.active) {
+                                Panel {
+                                    SwitchRow("Сохранять историю восстановления",
+                                        "Только категории событий и время. До 40 записей за 7 дней, на этом устройстве, без резервной копии. При выключении сохранённая история удаляется.",
+                                        archive.enabled) { model.setRecoveryArchive(it) }
+                                }
+                                if (archive.saving) Text(I18n.tr("Сохранение истории…"), style = MaterialTheme.typography.bodySmall)
+                                if (archive.error) Text(I18n.tr("Не удалось записать или удалить историю. Повторите действие."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
                             Text(I18n.tr("Смен серверов: {0}".replace("{0}", eventSummary.switches.toString())), style = MaterialTheme.typography.bodySmall)
                             Text(I18n.tr("Сбоев: {0}".replace("{0}", eventSummary.problems.toString())), style = MaterialTheme.typography.bodySmall)
                             Text(I18n.tr("Потерь сети: {0}".replace("{0}", eventSummary.networkLosses.toString())), style = MaterialTheme.typography.bodySmall)
@@ -65,7 +87,7 @@ internal fun MainActivity.JournalDialog() {
                             if (events.isNotEmpty()) OutlinedButton(
                                 onClick = { copy(model.report(events), sensitive = false) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text(I18n.tr("Скопировать отчёт без адресов и ключей")) }
+                            ) { Text(I18n.tr(if (archive.enabled) "Скопировать отчёт текущего запуска" else "Скопировать отчёт без адресов и ключей")) }
                         } }
                         if (ui.recovery.isNotEmpty()) {
                             item {
@@ -115,6 +137,37 @@ internal fun MainActivity.JournalDialog() {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            }
+                        }
+                        if (archive.enabled && archive.previous.isNotEmpty()) {
+                            item {
+                                Text(I18n.tr("Сохранённые события предыдущих запусков"),
+                                    Modifier.padding(top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
+                                Text(I18n.tr("События разных запусков не объединяются в один интервал восстановления."),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            archive.previous.asReversed().forEach { session ->
+                                item {
+                                    Text(I18n.tr("Предыдущий запуск"),
+                                        Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
+                                }
+                                items(VpnRecoveryArchivePolicy.recovery(session)) { interval ->
+                                    VpnRecoveryCard(interval, showDate = true)
+                                }
+                                items(session.asReversed()) { event ->
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(I18n.tr(event.type.title), style = MaterialTheme.typography.bodyMedium)
+                                            Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                                                java.text.DateFormat.MEDIUM, I18n.locale).format(java.util.Date(event.atMs)),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        if (event.count > 1) Text("×${event.count}", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                }
                             }
                         }
                     }
@@ -191,7 +244,9 @@ internal fun MainActivity.JournalDialog() {
         RayConfirmDialog(
             title = I18n.tr(if (clearingEvents) "Очистить события VPN?" else "Очистить журнал трафика?"),
             message = if (clearingEvents) {
-                "Будут удалены последние события VPN, сохранённые в памяти процесса. Список нельзя восстановить."
+                if (archive.enabled || archive.error || archive.previous.isNotEmpty())
+                    "Будут удалены события VPN из памяти и сохранённой истории. Новые события могут появиться снова. Список нельзя восстановить."
+                else "Будут удалены последние события VPN, сохранённые в памяти процесса. Список нельзя восстановить."
             } else {
                 "Будут удалены записи истории трафика. Это не меняет правила маршрутизации, настройки VPN или выбранный сервер."
             },

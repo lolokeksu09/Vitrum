@@ -97,6 +97,9 @@ internal class JournalViewModel(
     fun toggleGrouping() { selection.update { it.copy(group = !it.group) } }
     fun reset() { selection.value = JournalSelection() }
 
+    val recoveryArchive = repository.recoveryArchive
+    fun refreshRecoveryArchive() = repository.refreshRecoveryArchive()
+    fun setRecoveryArchive(enabled: Boolean) = repository.setRecoveryArchive(enabled)
     fun setLogging(enabled: Boolean) = repository.setLogging(enabled)
     fun clear(page: Int) {
         require(page in 0..1)
