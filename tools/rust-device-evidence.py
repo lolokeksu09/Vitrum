@@ -79,11 +79,40 @@ def adb_read(serial, *args):
         return None
 
 
+# Resolve and hash the path inside Android, avoiding long terminal records.
+RISH_APK_IDENTITY = r"""
+raw=$(pm path "$1") || { echo ERROR:pm-path; exit 0; }
+case "$raw" in package:/*/base.apk) ;; *) echo ERROR:base-path; exit 0;; esac
+apk=${raw#package:}
+case "$apk" in *[!A-Za-z0-9_./~+=-]*) echo ERROR:invalid-or-split-path; exit 0;; esac
+hash=$(sha256sum "$apk") || { echo ERROR:apk-hash; exit 0; }
+identity=$(printf '%s' "$apk" | sha256sum) || { echo ERROR:path-hash; exit 0; }
+printf '%s\n' "${hash%% *}" "${identity%% *}"
+"""
+
+
+def rish_apk_identity(package, expected_sha):
+    output = adb_read(None, "sh", "-c", RISH_APK_IDENTITY, "vitrum-identity", package)
+    if output is None:
+        raise ValueError("rish APK identity command failed or output frame missing")
+    if output in ("ERROR:pm-path", "ERROR:base-path", "ERROR:invalid-or-split-path",
+                  "ERROR:apk-hash", "ERROR:path-hash"):
+        raise ValueError("Android APK identity check: " + output)
+    rows = output.splitlines()
+    if len(rows) != 2 or not all(SHA.fullmatch(row) for row in rows):
+        raise ValueError(f"rish APK identity response invalid: {len(rows)} lines, lengths {[len(row) for row in rows]}")
+    if rows[0].lower() != expected_sha.lower():
+        raise ValueError("Installed APK digest missing or different from the expected APK")
+    return rows[1].lower()
+
+
 def snapshot(serial, package, expected_sha, phase):
     def read(*args):
         return adb_read(serial, *args)
 
     def verified_apk_path():
+        if serial is None:
+            return rish_apk_identity(package, expected_sha)
         output = read("pm", "path", package)
         if output is None:
             raise ValueError("Could not read package path: shell command failed or rish output frame missing")
@@ -250,15 +279,14 @@ class ParserTests(unittest.TestCase):
                 self.assertIsNone(adb_read(None, "pm", "path", "app.rayclient"))
 
     def test_installed_path_with_android_token_and_rish_noise(self):
-        path = "package:/data/app/~~ExampleAbc==/app.rayclient-Example_123-==/base.apk"
         digest = "a" * 64
         inventory = "PID PPID NAME\n10 1 app.rayclient"
         def reply(args, **kwargs):
             script = args[2]
-            if "pm path app.rayclient" in script:
-                value = path
-            elif "sha256sum " in script:
-                value = digest + "  base.apk"
+            if "vitrum-identity" in script:
+                self.assertIn("pm path", script)
+                self.assertIn("sha256sum", script)
+                value = digest + "\n" + "b" * 64
             elif "uname -m" in script:
                 value = "aarch64"
             elif "getprop ro.build.version.sdk" in script:
@@ -277,6 +305,20 @@ class ParserTests(unittest.TestCase):
             self.assertEqual(result["apk_sha256"], digest)
             self.assertEqual(result["android_sdk"], 37)
             self.assertEqual(result["app"]["pss_kib"], 100)
+
+    def test_rish_identity_rejects_bad_hash_and_incomplete_output(self):
+        for output in (None, "ERROR:invalid-or-split-path", "a" * 64,
+                       "b" * 64 + "\n" + "c" * 64):
+            with patch(__name__ + ".adb_read", return_value=output):
+                with self.assertRaises(ValueError):
+                    rish_apk_identity("app.rayclient", "a" * 64)
+
+    def test_rish_identity_detects_replaced_path(self):
+        with patch(__name__ + ".adb_read", side_effect=["a" * 64 + "\n" + "b" * 64,
+                    "aarch64", "37", "4096", "PID PPID NAME", None,
+                    "PID PPID NAME", "a" * 64 + "\n" + "c" * 64]):
+            with self.assertRaisesRegex(ValueError, "Installed APK path changed"):
+                snapshot(None, "app.rayclient", "a" * 64, "idle")
 
     def test_adb_transport_unchanged_and_failure_not_retried(self):
         with patch(__name__ + ".subprocess.run", return_value=subprocess.CompletedProcess([], 1, "bad", "")) as run:
