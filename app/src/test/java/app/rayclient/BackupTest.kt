@@ -52,6 +52,36 @@ class BackupTest {
         }
     }
 
+    @Test fun authenticatedBackupRejectsOutOfRangeDomainStrategyBeforeRestore() {
+        for (invalid in listOf(
+            mapOf<String, Any>("ds" to -1),
+            mapOf<String, Any>("ds" to 3),
+            mapOf<String, Any>("ds" to "2"),
+            mapOf<String, Any>("profiles" to """[{"id":"p","name":"Synthetic","rules":[],"presets":[],"ds":99}]"""),
+            mapOf<String, Any>("profiles" to """[{"id":"p","name":"Synthetic","rules":[],"presets":[],"ds":-1}]""")
+        )) {
+            val file = Backup.seal(invalid, "correct horse", 100_000)
+            val opened = requireNotNull(Backup.open(file, "correct horse"))
+            assertTrue("Authenticated invalid domain strategy must not reach restore",
+                runCatching { Backup.normalizeRestore(opened) }.isFailure)
+        }
+    }
+
+    @Test fun validDomainStrategiesAndLegacyProfileDefaultArePreserved() {
+        for (strategy in 0..2) {
+            val profiles = """[{"id":"p","name":"Synthetic","rules":[],"presets":[],"ds":$strategy}]"""
+            val normalized = Backup.normalizeRestore(mapOf("ds" to strategy, "profiles" to profiles))
+            assertEquals(strategy, normalized["ds"])
+            assertEquals(profiles, normalized["profiles"])
+            assertEquals(strategy, AppStatePersistence.profiles(profiles).single().ds)
+        }
+        val legacy = """[{"id":"p","name":"Synthetic","rules":[],"presets":[]}]"""
+        val file = Backup.sealVersion(mapOf("profiles" to legacy), "correct horse", 100_000, 1)
+        val restored = Backup.normalizeRestore(requireNotNull(Backup.open(file, "correct horse")))
+        assertFalse(restored.containsKey("ds"))
+        assertEquals(1, AppStatePersistence.profiles(restored.getValue("profiles") as String).single().ds)
+    }
+
     @Test fun validLegacySubscriptionRetainsStartupDefaultsAndMetadata() {
         val raw = """[{"id":"s","url":"https://example.invalid/sub","name":"Synthetic","updated":123,"announce":"notice"}]"""
         val file = Backup.sealVersion(mapOf("subs" to raw), "correct horse", 100_000, 1)
