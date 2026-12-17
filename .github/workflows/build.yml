@@ -1,11 +1,15 @@
 name: build
-run-name: Vitrum ${{ inputs.tag || github.ref_name }} · ${{ inputs.source_ref || github.sha }} · ${{ inputs.request_id || github.run_id }}
+run-name: Vitrum ${{ inputs.tag || (github.event_name == 'workflow_run' && 'auto-candidate') || github.ref_name }} · ${{ github.event.workflow_run.head_sha || inputs.source_ref || github.sha }} · ${{ inputs.request_id || github.run_id }}
 
 # Historical tags v2.0.0 and v2.8.3 are excluded from automatic tag-triggered builds.
 # Manual dispatch remains explicit and is subject to the release checks below.
 on:
   push:
     tags: ['v*', '!v2.8.3', '!v2.0.0']
+  workflow_run:
+    workflows: ['PR checks']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -36,14 +40,48 @@ permissions:
 env:
   ALLOW_PENDING_RUST_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_pending_rust_prerelease && 'true' || 'false' }}
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-  RELEASE_SOURCE_REF: ${{ github.event_name == 'workflow_dispatch' && (inputs.source_ref != '' && inputs.source_ref || inputs.tag) || github.ref_name }}
+  RELEASE_SOURCE_REF: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || (github.event_name == 'workflow_dispatch' && (inputs.source_ref != '' && inputs.source_ref || inputs.tag)) || github.ref_name }}
 
 concurrency:
-  group: vitrum-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  group: vitrum-release-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || (github.event_name == 'workflow_dispatch' && inputs.tag) || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
+  prepare-auto:
+    # Only a successful push check from this repository's main may authorize signing.
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.gate.outputs.eligible }}
+      tag: ${{ steps.gate.outputs.tag }}
+      pending: ${{ steps.gate.outputs.pending }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Verify exact checked main and version-specific request
+        id: gate
+        env:
+          CHECKED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CHECKED_SHA"
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          if [ "$(git rev-parse origin/main)" != "$CHECKED_SHA" ]; then
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 tools/auto-candidate.py >> "$GITHUB_OUTPUT"
+
   tests-and-debug-apk:
+    needs: prepare-auto
+    if: ${{ always() && ((github.event_name == 'workflow_run' && needs.prepare-auto.result == 'success' && needs.prepare-auto.outputs.eligible == 'true') || (github.event_name != 'workflow_run' && needs.prepare-auto.result == 'skipped')) }}
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_run' && needs.prepare-auto.outputs.tag || (github.event_name == 'workflow_dispatch' && inputs.tag) || github.ref_name }}
+      ALLOW_PENDING_RUST_PRERELEASE: ${{ github.event_name == 'workflow_run' && needs.prepare-auto.outputs.pending || (github.event_name == 'workflow_dispatch' && inputs.allow_pending_rust_prerelease && 'true') || 'false' }}
+      AUTO_CANDIDATE: ${{ github.event_name == 'workflow_run' && 'true' || 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -63,6 +101,9 @@ jobs:
           test "$STABLE_REQUEST" = false || { echo "::error::Promote an existing verified release without rebuilding"; exit 1; }
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid release tag"; exit 1; }
           source_sha="$(git rev-parse HEAD)"
+          if [ "$AUTO_CANDIDATE" = true ]; then
+            test "$source_sha" = "$RELEASE_SOURCE_REF"
+          fi
           git fetch origin refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor "$source_sha" origin/main || { echo "::error::Release source is not on main"; exit 1; }
           actual="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*$/\1/p' app/build.gradle.kts)"
@@ -95,6 +136,8 @@ jobs:
         run: tools/FETCH_BINARIES.sh --linux
       - name: Unit tests and Debug + Clone builds
         run: ./gradlew :app:testCloneUnitTest :app:assembleDebug :app:assembleClone :app:assembleCloneAndroidTest --no-daemon --console=plain
+      - name: Verify actual JVM evidence before signing
+        run: python3 tools/check-junit-evidence.py app/build/test-results/testCloneUnitTest
       - name: Prepare pinned Rust and Android NDK
         run: bash tools/setup-rust-android.sh
       - name: Build ARM64 Rust native runtime
@@ -164,8 +207,8 @@ jobs:
 
   release:
     needs: tests-and-debug-apk
-    # Artifact-only manual builds retain all source, signing and provenance gates.
-    if: ${{ success() && (github.event_name != 'workflow_dispatch' || !inputs.artifact_only) }}
+    # Explicit allowlist: a workflow_run candidate can never publish.
+    if: ${{ always() && needs.tests-and-debug-apk.result == 'success' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && !inputs.artifact_only)) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

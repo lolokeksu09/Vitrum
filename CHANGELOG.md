@@ -1,5 +1,13 @@
 # Vitrum Changelog
 
+## Vitrum 2.2.9 (311) — V84 candidate preparation (not built or published)
+
+[Candidate scope and gates](docs/releases/v2.2.9.md).
+
+- V79–V83: physical evidence, ARM64 native layout qualification, ADB resource observations, backup startup validation and routing profile accessibility.
+- Integrated source baseline `a4a2da1a6000cb72b2c11e01a13204ce31b2ffe0`; PRs #380–385 merged. All 14 final PR workflows PASS. Integrated [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/50123574348) and [Maestro](https://github.com/lolokeksu09/Vitrum/actions/runs/50123574358) PASS. Independently parsed [JUnit ZIP 17147014349](https://github.com/lolokeksu09/Vitrum/actions/runs/50123574348/artifacts/17147014349): SHA-256 `b6398e5ef7c03af724492e47cdf53d269989202994b963b757191d54d1be7086`, CRC PASS, 190 reports, 1049 PASS, 5 SKIP, 0 FAIL/ERROR. This evidence precedes the version increment.
+- Exact versioned-head CI and signed artifact pending; published/stable versions unchanged.
+
 ## Vitrum 2.2.8 (310) — signed testing candidate (Actions only; not published)
 
 [Candidate scope and gates](docs/releases/v2.2.8.md).

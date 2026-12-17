@@ -16,6 +16,8 @@
 
 **Latest signed testing candidate:** [2.2.8 (310)](docs/releases/v2.2.8.md), built 2026-12-17, available in Actions only. Extract `Vitrum-release-author.apk` from the ZIP; back up before updating. Physical acceptance remains pending.
 
+**Next candidate:** [2.2.9 (311)](docs/releases/v2.2.9.md) — source preparation; signed APK not yet available.
+
 **Latest published testing pre-release:** [2.2.7 (309)](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). [Functional audit of 2.2.7](docs/FUNCTIONAL_AUDIT_2.2.7.md).
 
 ## Quick start
