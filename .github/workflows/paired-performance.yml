@@ -1,0 +1,97 @@
+name: V77 paired Android 13 performance
+
+on:
+  pull_request:
+    paths:
+      - 'tools/paired-performance-qa.py'
+      - '.github/workflows/paired-performance.yml'
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Exact baseline source SHA
+        required: true
+        default: a2639149f6c796fe3828a5d5f0742406d5de8bc3
+      candidate_sha:
+        description: Exact candidate source SHA
+        required: true
+        default: 7fee24bc9749360483e724b9559d7b62002c805f
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'lolokeksu09/Vitrum'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      BASE_SHA: ${{ inputs.base_sha || 'a2639149f6c796fe3828a5d5f0742406d5de8bc3' }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha || '7fee24bc9749360483e724b9559d7b62002c805f' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Validate paired measurement and immutable source inputs
+        run: |
+          set -euo pipefail
+          python3 tools/paired-performance-qa.py --self-test
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$BASE_SHA" != "$CANDIDATE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$CANDIDATE_SHA"
+          git merge-base --is-ancestor "$CANDIDATE_SHA" HEAD
+      - name: Build exact baseline and candidate debug UI APKs
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          MANAGER="$(find "$SDK/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$MANAGER"
+          "$MANAGER" "platforms;android-37.0" "build-tools;37.0.0"
+          mkdir -p "$RUNNER_TEMP/v77-apks"
+          for label in base candidate; do
+            sha="$BASE_SHA"
+            if [[ "$label" == candidate ]]; then sha="$CANDIDATE_SHA"; fi
+            work="$RUNNER_TEMP/v77-$label"
+            git worktree add --detach "$work" "$sha"
+            (
+              cd "$work"
+              test "$(git rev-parse HEAD)" = "$sha"
+              grep -Fq 'abiFilters += listOf("arm64-v8a")' app/build.gradle.kts
+              sed -i 's/abiFilters += listOf("arm64-v8a")/abiFilters += listOf("x86_64")/' app/build.gradle.kts
+              test "$(git diff --name-only)" = app/build.gradle.kts
+              tools/FETCH_BINARIES.sh --linux
+              ./gradlew :app:assembleDebug -Pkotlin.compiler.execution.strategy=in-process \
+                '-Dorg.gradle.jvmargs=-Xmx2560m -Dfile.encoding=UTF-8' --max-workers=1 --no-parallel --no-daemon --console=plain
+              cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/v77-apks/$label.apk"
+            )
+          done
+          sha256sum "$RUNNER_TEMP/v77-apks/"*.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure four balanced pairs on one isolated emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          ram-size: 3072M
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: python3 tools/paired-performance-qa.py --base-apk "$RUNNER_TEMP/v77-apks/base.apk" --candidate-apk "$RUNNER_TEMP/v77-apks/candidate.apk" --base-sha "$BASE_SHA" --candidate-sha "$CANDIDATE_SHA" --out paired-performance
+      - name: Upload paired evidence
+        if: always() && hashFiles('paired-performance/report.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitrum-v77-paired-performance
+          path: paired-performance/report.json
+          if-no-files-found: error
