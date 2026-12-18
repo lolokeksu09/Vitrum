@@ -68,8 +68,9 @@ object Diagnostics {
                     line("4. HEAD ${HeadProbe.plain(url)} через сервер: " + if (r.ms >= 0) "${r.ms} мс" else "нет ответа (${r.note})")
                 }
                 requireDiagnosticActive(allowed)
-                val tail = runCatching { log.readLines().filter { it.isNotBlank() }.takeLast(8).joinToString("\n") { it.replace(Regex("^\\d{4}/\\d\\d/\\d\\d "), "").take(220) } }.getOrDefault("")
-                if (tail.isNotBlank()) { line("Лог Xray:"); line(tail) }
+                val excerpt = runCatching { DiagnosticLogTail.read(log) }.getOrNull()
+                if (excerpt?.cropped == true) line("Показан ограниченный хвост журнала Xray (до 64 КиБ).")
+                if (excerpt != null && excerpt.text.isNotBlank()) { line("Лог Xray:"); line(excerpt.text) }
             }
             if (!started) line("4. Xray не запустился или сокет не создан")
         } catch (e: java.util.concurrent.CancellationException) { throw e }
