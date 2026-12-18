@@ -14,6 +14,7 @@
 | Performance QA (UI frames/CPU) | [capture-emulator-showcase.sh](tools/capture-emulator-showcase.sh) → [showcase-performance-qa.py](tools/showcase-performance-qa.py) |
 | QA history / cumulative changes | [qa-history.py](tools/qa-history.py) → [TESTING.md](docs/TESTING.md) |
 | Reliability QA (normal app lifecycle) | [main-app-reliability-qa.py](tools/main-app-reliability-qa.py) → [main-app-startup-smoke.sh](tools/main-app-startup-smoke.sh) |
+| Bounded server diagnostic logs | [DiagnosticLogTail.kt](app/src/main/java/app/rayclient/DiagnosticLogTail.kt) → [DiagnosticLogTailTest.kt](app/src/test/java/app/rayclient/DiagnosticLogTailTest.kt) |
 | Reliability QA (backup) | [BackupReliabilityDeviceTest.kt](app/src/androidTest/java/app/rayclient/BackupReliabilityDeviceTest.kt) → [backup-reliability-emulator.sh](tools/backup-reliability-emulator.sh) |
 | Текущее состояние и релизы | [HANDOFF.md](docs/HANDOFF.md) → [RELEASING.md](docs/RELEASING.md) → [TESTING.md](docs/TESTING.md) |
 

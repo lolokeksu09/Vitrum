@@ -1,6 +1,7 @@
 # Documentation index
 
 ## Current project references
+- [Vitrum 2.2.10 integrated testing candidate](releases/v2.2.10.md) — integration and signing pending.
 - [Vitrum 2.2.9 signed testing candidate](releases/v2.2.9.md) — Actions artifact, post-build UI review and verification limits; not a published release.
 - [Vitrum 2.2.8 signed testing candidate](releases/v2.2.8.md) — preceding artifact.
 

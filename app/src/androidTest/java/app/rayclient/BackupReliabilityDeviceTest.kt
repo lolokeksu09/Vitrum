@@ -146,6 +146,19 @@ class BackupReliabilityDeviceTest {
             assertFalse("Rejected restore must not freeze saves", AppState.frozen)
             assertTrue("Rejected subscription restore changed preferences", changed == prefs.all)
 
+            // Authenticated copies may still contain invalid routing selectors.
+            // Neither the global setting nor any saved profile may index outside the three strategies.
+            for (invalid in listOf(
+                mapOf<String, Any>("ds" to 3),
+                mapOf<String, Any>("profiles" to """[{"id":"broken","name":"Synthetic","rules":[],"presets":[],"ds":99}]""")
+            )) {
+                val malformed = Backup.seal(original.values + invalid, password)
+                val opened = requireNotNull(repository.unlock(malformed, password))
+                assertFalse("Invalid domain strategy must not be restored", repository.restore(opened))
+                assertFalse("Rejected restore must not freeze saves", AppState.frozen)
+                assertTrue("Rejected strategy restore changed preferences", changed == prefs.all)
+            }
+
             assertTrue(repository.restore(original))
             assertTrue("Successful restore must freeze stale in-memory saves", AppState.frozen)
             assertEquals(2, prefs.getInt("theme", -1))

@@ -54,7 +54,7 @@ S	Защита от утечки: если соединение с VPN обор�
 S	Мост (в названии сервера)	Bridge (in a server name)
 S	Набор правил: что пускать через VPN, что напрямую, что блокировать. Можно держать несколько профилей и переключать их, в том числе автоматически сценариями.	A set of rules: what goes through the VPN, what goes direct, what to block. You can keep several profiles and switch between them, including automatically with scenarios.
 S	Название вида «Россия → страна» обычно означает мост: соединение сначала идёт на узел в России, а оттуда в другую страну. Такие серверы помогают, когда провайдер ограничивает заграничный трафик.	A name like "Russia → country" usually means a bridge: the connection first goes to a node in Russia and from there to another country. Such servers help when your provider restricts foreign traffic.
-S	Оценка защиты по вашим настройкам и по проверке сети, с советами. Показывает, что можно усилить.	A protection score based on your settings and a network check, with advice. It shows what you can strengthen.
+S	Показывает результаты проверок настроек и сети и рекомендации. Это не оценка уровня защиты.	Shows settings and network check results and recommendations. This is not a protection level.
 S	Пинг, джиттер, потери	Ping, jitter, loss
 S	Пинг: за сколько миллисекунд приходит ответ. Джиттер: насколько он «прыгает» от замера к замеру. Потери: доля запросов без ответа. Для игр важны все три.	Ping: how many milliseconds a reply takes. Jitter: how much it jumps from one measurement to the next. Loss: the share of requests without a reply. All three matter for games.
 S	Подписка	Subscription
@@ -326,7 +326,7 @@ S	Обновление идёт в фоне, в том числе при зак�
 S	Классический ICMP-ping: часть серверов на него молчит.	A plain ping. Many servers do not answer it.
 S	Один раз подтвердите разрешение VPN в приложении. На части прошивок нужен автозапуск в системных настройках.	Confirm the VPN permission once in the app. On some firmware you also need to allow autostart in the system settings.
 S	Оформление	Appearance
-S	Оценка защиты и советы, как её усилить	A protection score and tips on how to strengthen it
+S	Проверки настроек и сети, рекомендации	Settings and network checks, recommendations
 S	Переподключаться при смене сети	Reconnect when the network changes
 S	Подключение	Connection
 S	Подключится к выбранному серверу.	Connects to the selected server.

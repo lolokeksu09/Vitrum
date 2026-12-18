@@ -75,6 +75,40 @@ class RoutingRuleDraftTest {
         assertEquals(1, calls)
     }
 
+    @Test fun revertedEditsAreNotDirtyAndDoNotPersist() {
+        val reverted = draft.toggle(0).toggle(0)
+        assertNotSame(direct, reverted.rules[0])
+        assertFalse(reverted.changed)
+        assertFalse(draft.put(0, Rule(0, direct.value, 0))
+            .put(0, Rule(direct.kind, direct.value, direct.action)).changed)
+        assertFalse(draft.remove(1).put(-1, Rule(proxy.kind, proxy.value, proxy.action)).changed)
+        assertFalse(draft.move(1, -1).move(0, 1).changed)
+        assertFalse(draft.setDefault(2).setDefault(0).changed)
+        assertEquals(RoutingDraftCommit.APPLIED,
+            RoutingDraftCommitPolicy.apply(reverted, profile, "main", base, false) { _, _ ->
+                error("Reverted draft must not persist")
+            })
+    }
+
+    @Test fun actualOrderedContentChangesRemainDirty() {
+        assertTrue(draft.toggle(0).changed)
+        assertTrue(draft.move(1, -1).changed)
+        assertTrue(draft.remove(0).changed)
+        assertTrue(draft.put(-1, Rule(2, "443", 0)).changed)
+        assertTrue(draft.put(0, Rule(1, "203.0.113.1", direct.action)).changed)
+        assertTrue(draft.put(0, Rule(0, "domain:example.net", direct.action)).changed)
+        assertTrue(draft.put(0, Rule(direct.kind, direct.value, 0)).changed)
+        assertTrue(draft.setDefault(1).changed)
+    }
+
+    @Test fun equalContentDoesNotRelaxStaleOwnership() {
+        val sameContents = base.copy(rules = listOf(Rule(direct.kind, direct.value, direct.action), proxy))
+        assertEquals(RoutingDraftCommit.STALE,
+            RoutingDraftCommitPolicy.apply(draft.toggle(0).toggle(0), profile, "main", sameContents, false) { _, _ ->
+                error("Replaced live rule identity must remain stale")
+            })
+    }
+
     @Test fun failedPersistenceAndInvalidDraftAreNotAccepted() {
         val changed = draft.remove(0)
         assertEquals(RoutingDraftCommit.SAVE_FAILED,

@@ -340,6 +340,22 @@ assert_label catalog-busy "Updating subscriptions…"
 capture catalog-subscription-protected servers dark en --es vitrum_state catalog-subscription-protected
 assert_game_label catalog-subscription-preserved "Previous servers preserved"
 capture_frame catalog-subscription-preserved
+# Real preview dialog on a detached synthetic proposal. Never apply the demo proposal.
+capture catalog-review-protected servers dark en --es vitrum_state connected --ez vitrum_review_fixture true
+assert_label catalog-review-protected "Subscription changes"
+assert_game_label catalog-review-warning "The selected server will disappear. Updating is blocked while VPN is active." assert-contains
+dump_ui catalog-review-protected-action
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-review-protected-action.xml assert-disabled "Apply" | tee -a emulator-showcase/navigation.txt
+capture_frame catalog-review-protected
+tap_label catalog-review-cancel "Cancel"
+assert_label catalog-review-cancelled "Search by name"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-review-cancelled.xml absent "Subscription changes" | tee -a emulator-showcase/navigation.txt
+capture catalog-review-ready servers light en --ez vitrum_review_fixture true
+assert_label catalog-review-ready "Subscription changes"
+python3 tools/showcase-ui-assert.py emulator-showcase/catalog-review-ready.xml assert-enabled "Apply" | tee -a emulator-showcase/navigation.txt
+capture_frame catalog-review-ready
+tap_label catalog-review-ready-cancel "Cancel"
+assert_label catalog-review-ready-return "Search by name"
 capture catalog-quality servers dark en --es vitrum_state catalog-quality
 assert_label catalog-quality "No response"
 assert_label catalog-quality "Measuring…"
@@ -616,6 +632,12 @@ python3 tools/showcase-ui-assert.py emulator-showcase/routing-advanced-filters.x
 tap_label routing-advanced-filters "Filters and network"
 assert_game_label routing-filters-expanded "Block ads"
 capture_frame "routing-filters-expanded"
+assert_game_label routing-filter-help-name "Help: Filters and network"
+tap_label routing-filter-help-open "Help: Filters and network"
+assert_label routing-filter-help-dialog "These are common settings for all routing profiles."
+capture_frame "routing-filter-help-dialog"
+tap_label routing-filter-help-dismiss "Got it"
+assert_label routing-filter-help-return "Filters and network"
 capture routing-games-entry routing light en
 tap_label routing-games-entry "Advanced"
 assert_game_label routing-games-entry "Games direct"
@@ -715,6 +737,14 @@ assert_game_label connection-200-monitor "Фоновый мониторинг"
 set_capture_font 1.0
 capture settings-network settings:network dark en
 assert_label settings-network "Encrypted DNS (DoH)"
+assert_label network-help-dns-name "Help: DNS"
+assert_label network-help-traffic-name "Help: Traffic"
+python3 tools/showcase-ui-assert.py emulator-showcase/network-help-traffic-name.xml absent "What is this?" | tee -a emulator-showcase/navigation.txt
+tap_label network-help-dns-open "Help: DNS"
+assert_game_label network-help-dns-dialog "DNS translates website names into addresses." assert-contains
+capture_frame "network-help-dns-dialog"
+tap_label network-help-dns-dismiss "Got it"
+assert_label network-help-dns-return "Encrypted DNS (DoH)"
 assert_game_label network-advanced "Advanced network settings"
 for hidden in "MTU" "Plain DNS protocol" "DNS domain strategy" "Piece length, bytes"; do
   python3 tools/showcase-ui-assert.py emulator-showcase/network-advanced.xml absent "$hidden" | tee -a emulator-showcase/navigation.txt
@@ -747,6 +777,12 @@ capture_frame "network-ping-expanded"
 set_capture_font 2.0
 capture network-200 settings:network light ru
 assert_game_label network-200 "Шифрованный DNS (DoH)"
+assert_label network-200-help-name "Справка: DNS"
+tap_label network-200-help-open "Справка: DNS"
+assert_game_label network-200-help-dialog "DNS превращает имена сайтов в адреса." assert-contains
+capture_frame "network-200-help-dialog"
+tap_label network-200-help-dismiss "Понятно"
+assert_game_label network-200-help-return "Шифрованный DNS (DoH)"
 assert_game_label network-200-advanced "Расширенные настройки сети"
 set_capture_font 1.0
 capture settings-help settings:help dark en
@@ -781,11 +817,22 @@ sleep 2
 assert_label help-empty "No results found"
 tap_label help-empty-reset "Reset search"
 assert_label help-reset "Connection"
+tap_label help-shield-category-en "Protection"
+assert_game_label help-shield-topic-en "Privacy Shield"
+tap_label help-shield-topic-en "Privacy Shield"
+assert_game_label help-shield-copy-en 'Shows settings and network check results and recommendations. This is not a protection level.' assert-contains
+capture_frame help-shield-copy-en
 set_capture_font 2.0
 capture help-200 settings:help light ru
 assert_game_label help-200 "Поиск по справке"
 assert_game_label help-200-diagnostics "Диагностика"
 set_capture_font 1.0
+capture help-shield-ru-entry settings:help light ru
+tap_label help-shield-category-ru "Защита"
+assert_game_label help-shield-topic-ru "Щит приватности"
+tap_label help-shield-topic-ru "Щит приватности"
+assert_game_label help-shield-copy-ru 'Показывает результаты проверок настроек и сети и рекомендации. Это не оценка уровня защиты.' assert-contains
+capture_frame help-shield-copy-ru
 capture settings-about settings:about dark en
 assert_label settings-about "Vitrum"
 assert_label settings-about "Report a problem"
@@ -857,6 +904,9 @@ capture protection-compact settings:protect dark en
 assert_label protection-compact "Kill switch"
 assert_game_label protection-system "System always-on VPN"
 assert_game_label protection-shield "Privacy Shield"
+assert_game_label protection-shield-copy-en "Settings and network checks, recommendations"
+python3 tools/showcase-ui-assert.py emulator-showcase/protection-shield-copy-en.xml absent "A protection score and tips on how to strengthen it" | tee -a emulator-showcase/navigation.txt
+capture_frame protection-shield-copy-en
 assert_game_label protection-privacy "Privacy details"
 tap_label protection-privacy "Privacy details"
 assert_game_label protection-privacy-open "App lock"
@@ -873,6 +923,10 @@ capture protection-200 settings:protect dark ru
 assert_game_label protection-200 "Kill switch"
 assert_game_label protection-200-system "Системный постоянный VPN"
 set_capture_font 1.0
+capture protection-shield-ru-entry settings:protect light ru
+assert_game_label protection-shield-copy-ru "Проверки настроек и сети, рекомендации"
+python3 tools/showcase-ui-assert.py emulator-showcase/protection-shield-copy-ru.xml absent "Оценка защиты и советы, как её усилить" | tee -a emulator-showcase/navigation.txt
+capture_frame protection-shield-copy-ru
 capture settings-protection settings:protect light en
 assert_game_label settings-protection-data "Open data management"
 tap_label settings-protection-data-entry "Open data management"

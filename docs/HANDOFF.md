@@ -4,13 +4,23 @@ Last synchronized: 2026-12-17.
 Primary branch: `main`. Maintenance changes use short-lived PR branches.  
 Stable: [2.1.1](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.1.1). Published testing: [2.2.7](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7). Latest signed candidate: [2.2.9 (311)](releases/v2.2.9.md) (Actions only). Physical upgrade and network acceptance remain open.
 
+## V92 — 2.2.10 (312) integration candidate
+
+V85–V91 combined in a versioned integration branch; exact integrated checks and signing pending. See [scope and gates](releases/v2.2.10.md). Previous standalone notes below remain historical. The verified signed download is still 2.2.9; no publication or stable promotion.
+
 ## V84 — 2.2.9 (311) signed testing candidate
 
 Integrated source baseline `a4a2da1a6000cb72b2c11e01a13204ce31b2ffe0`; PRs #380–385 merged. All 14 final PR workflows PASS. Integrated [PR checks](https://github.com/lolokeksu09/Vitrum/actions/runs/50123574348) and [Maestro](https://github.com/lolokeksu09/Vitrum/actions/runs/50123574358) PASS. Independently parsed [JUnit ZIP 17147014349](https://github.com/lolokeksu09/Vitrum/actions/runs/50123574348/artifacts/17147014349): SHA-256 `b6398e5ef7c03af724492e47cdf53d269989202994b963b757191d54d1be7086`, CRC PASS, 190 reports, 1049 PASS, 5 SKIP, 0 FAIL/ERROR. This evidence precedes the version increment.
 
 [Automatic signed artifact-only build](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369) PASS from exact main `c3ea7934dde7254d2d044261ead93aa0e0b1fbb4` (2026-12-17); preflight, JUnit, native layout, R8 and author certificate verification PASS, publication job SKIPPED. [Vitrum-release-apk ZIP](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369/artifacts/17159770721): SHA-256 `c3e26e66f843eec7a9ca55ebb55daaa0de859af9f1fbacabae248f0cd6c1208a`; extracted APK SHA-256 `37e7e12d7e6342125f11bb9a617dfca16dda0bd6c4ca7efa5ff0095adb2abea3` (22874592 bytes). Both digests independently recomputed, ZIP CRC and provenance source/digest match PASS. CI apksigner verified original certificate `8cb8b675f97239948f0b93ac4208464e856397d6141268798129c00337205c61`, package app.rayclient, versionCode 311 / versionName 2.2.9. [Release JUnit XML](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369/artifacts/17160420947): ZIP SHA-256 `8967d34490307450d9cf9c2e1ce214f9479d7b37c3bffb0887313e230a3a9377`, 190 reports, 1049 PASS, 5 SKIP, 0 FAIL/ERROR. No new GitHub Release; published testing 2.2.7 and stable 2.1.1 unchanged.
 
+V86 follow-up: subscription review Apply availability aligned with protected-route warning; see [roadmap](ROADMAP.md#v86--subscription-preview-acceptance-candidate). Existing repository guard remains authoritative. Exact-head tests pending.
+
 Post-build UI review completed for the available debug showcase: 160 screenshots screened and 12 paired prior-version cases compared. V83 checked-state assertions PASS; one pre-existing misleading Privacy Shield wording defect (medium) recorded. See [candidate evidence and limits](releases/v2.2.9.md). Physical 2.2.9 acceptance remains open.
+
+## V85 — Privacy Shield wording follow-up (candidate)
+
+Correct the confirmed pre-existing settings subtitle and help definition in RU/EN to describe observations and recommendations, not overall protection score. No change to diagnostics, scoring implementation, networking, package or release version. HelpCatalog regression and bilingual emulator assertions added. Initial JVM suite passed; translation gate detected a remaining old string in Onboarding.kt. Updated the onboarding copy to use the same translated definition; exact corrected-head CI pending. Signed 2.2.9 remains unchanged; physical acceptance open.
 
 ## 2.2.8 — integrated V74–V78 signed testing candidate
 

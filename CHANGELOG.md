@@ -1,5 +1,9 @@
 # Vitrum Changelog
 
+## Vitrum 2.2.10 (312) — integration candidate (not signed or published)
+
+[Scope and acceptance gates](docs/releases/v2.2.10.md). V85–V91: diagnostic wording, protected subscription preview, routing draft no-op, backup validation, transport-specific diagnostics, bounded diagnostic log and help accessibility. Integrated CI and signing pending. Current signed download remains 2.2.9.
+
 ## Vitrum 2.2.9 (311) — signed testing candidate (Actions only; not published)
 
 [Candidate scope and gates](docs/releases/v2.2.9.md).
