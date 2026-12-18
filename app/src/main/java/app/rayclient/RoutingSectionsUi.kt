@@ -64,7 +64,7 @@ internal fun RoutingAdvancedSection(title: String, summary: String, expanded: Bo
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (help != null) IconButton({ showHelp = true }, Modifier.size(48.dp)) {
-                Icon(RayIcons.Info, I18n.tr("Что это?"), Modifier.size(17.dp),
+                Icon(RayIcons.Info, I18n.tr("Справка") + ": " + I18n.tr(title), Modifier.size(17.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

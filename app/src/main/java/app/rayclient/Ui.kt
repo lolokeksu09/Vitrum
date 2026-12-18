@@ -125,7 +125,7 @@ fun GroupTitle(text: String, help: String? = null) {
     // Text-first section header: hierarchy from typography, not all-caps decoration.
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(I18n.tr(text), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        if (help != null) IconButton({ show = true }, Modifier.size(48.dp)) { Icon(RayIcons.Info, I18n.tr("Что это?"), Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (help != null) IconButton({ show = true }, Modifier.size(48.dp)) { Icon(RayIcons.Info, I18n.tr("Справка") + ": " + I18n.tr(text), Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (show && help != null) RayInfoDialog(
         title = I18n.tr(text),

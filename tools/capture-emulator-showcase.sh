@@ -616,6 +616,12 @@ python3 tools/showcase-ui-assert.py emulator-showcase/routing-advanced-filters.x
 tap_label routing-advanced-filters "Filters and network"
 assert_game_label routing-filters-expanded "Block ads"
 capture_frame "routing-filters-expanded"
+assert_game_label routing-filter-help-name "Help: Filters and network"
+tap_label routing-filter-help-open "Help: Filters and network"
+assert_label routing-filter-help-dialog "These are common settings for all routing profiles."
+capture_frame "routing-filter-help-dialog"
+tap_label routing-filter-help-dismiss "Got it"
+assert_label routing-filter-help-return "Filters and network"
 capture routing-games-entry routing light en
 tap_label routing-games-entry "Advanced"
 assert_game_label routing-games-entry "Games direct"
@@ -715,6 +721,14 @@ assert_game_label connection-200-monitor "Фоновый мониторинг"
 set_capture_font 1.0
 capture settings-network settings:network dark en
 assert_label settings-network "Encrypted DNS (DoH)"
+assert_label network-help-dns-name "Help: DNS"
+assert_label network-help-traffic-name "Help: Traffic"
+python3 tools/showcase-ui-assert.py emulator-showcase/network-help-traffic-name.xml absent "What is this?" | tee -a emulator-showcase/navigation.txt
+tap_label network-help-dns-open "Help: DNS"
+assert_game_label network-help-dns-dialog "DNS translates website names into addresses." assert-contains
+capture_frame "network-help-dns-dialog"
+tap_label network-help-dns-dismiss "Got it"
+assert_label network-help-dns-return "Encrypted DNS (DoH)"
 assert_game_label network-advanced "Advanced network settings"
 for hidden in "MTU" "Plain DNS protocol" "DNS domain strategy" "Piece length, bytes"; do
   python3 tools/showcase-ui-assert.py emulator-showcase/network-advanced.xml absent "$hidden" | tee -a emulator-showcase/navigation.txt
@@ -747,6 +761,12 @@ capture_frame "network-ping-expanded"
 set_capture_font 2.0
 capture network-200 settings:network light ru
 assert_game_label network-200 "Шифрованный DNS (DoH)"
+assert_label network-200-help-name "Справка: DNS"
+tap_label network-200-help-open "Справка: DNS"
+assert_game_label network-200-help-dialog "DNS превращает имена сайтов в адреса." assert-contains
+capture_frame "network-200-help-dialog"
+tap_label network-200-help-dismiss "Понятно"
+assert_game_label network-200-help-return "Шифрованный DNS (DoH)"
 assert_game_label network-200-advanced "Расширенные настройки сети"
 set_capture_font 1.0
 capture settings-help settings:help dark en
