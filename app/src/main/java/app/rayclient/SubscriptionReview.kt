@@ -42,7 +42,10 @@ internal class SubscriptionReviewProposal(
 }
 
 internal data class SubscriptionReviewUi(val ticket: Long, val title: String, val json: Boolean,
-    val diff: SubscriptionDiff? = null)
+    val diff: SubscriptionDiff? = null) {
+    /** Advisory UI guard; the catalog owner revalidates the live snapshot and VPN state. */
+    fun canApply(routeProtected: Boolean): Boolean = diff?.let { !it.selectedRemoved || !routeProtected } == true
+}
 
 /** Single-owner, bounded lifetime; caller serializes access with AppState. */
 internal class SubscriptionReviewSlot {

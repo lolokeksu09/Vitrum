@@ -2,6 +2,7 @@
 
 Public releases are listed in root [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
 
+- [Vitrum 2.2.10 integrated testing candidate](v2.2.10.md) — integration and signing pending; not published.
 - [Vitrum 2.2.9 signed testing candidate](v2.2.9.md) — [signed artifact](https://github.com/lolokeksu09/Vitrum/actions/runs/50145552369/artifacts/17159770721) built 2026-12-17; not published; physical acceptance pending.
 - [Vitrum 2.2.8 testing candidate](v2.2.8.md) — [signed artifact](https://github.com/lolokeksu09/Vitrum/actions/runs/50069749066/artifacts/17125570286) built 2026-12-17; not published; physical acceptance pending.
 - [Vitrum 2.2.7 signed testing pre-release](v2.2.7.md) — [published 2026-12-16](https://github.com/lolokeksu09/Vitrum/releases/tag/v2.2.7); physical acceptance pending.

@@ -290,7 +290,8 @@ internal fun MainActivity.ServersTab() {
         item { Spacer(Modifier.height(24.dp)) }
     }
     review?.let { value ->
-        SubscriptionReviewDialog(value, onApply = { model.applyReview(value.ticket) },
+        SubscriptionReviewDialog(value, routeProtected = ui.connected || ui.routeBusy,
+            onApply = { model.applyReview(value.ticket) },
             onDismiss = { model.cancelReview(value.ticket) })
     }
     if (showComparison) ServerComparisonDialog(model, comparison) { showComparison = false }

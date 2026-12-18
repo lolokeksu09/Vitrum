@@ -13,6 +13,10 @@ import javax.net.ssl.SSLSocket
 
 /** Пошаговая проверка одного сервера: где именно обрывается цепочка. */
 object Diagnostics {
+    /** A JSSE socket handshake is TCP, not QUIC/Hysteria2 evidence. */
+    internal fun shouldProbeTcpTls(protocol: String, security: String): Boolean =
+        protocol != "hysteria2" && (security == "tls" || security == "reality")
+
     fun run(sv: Server, allowed: () -> Boolean = { true }): String {
         requireDiagnosticActive(allowed)
         val out = StringBuilder()
@@ -37,8 +41,9 @@ object Diagnostics {
                 catch (e: Exception) { "2. TCP ${p.port}: ${e.javaClass.simpleName} ${e.message ?: ""}" })
         } else line("2. TCP пропущен: Hysteria2 работает по UDP")
         requireDiagnosticActive(allowed)
-        // 3. TLS-рукопожатие без отправки данных
-        if (security == "tls" || security == "reality") {
+        // 3. TCP/TLS-рукопожатие не проверяет QUIC.
+        if (p.proto == "hysteria2") line("3. TCP/TLS пропущен: Hysteria2 использует QUIC/UDP; доступность проверяется через Xray.")
+        else if (shouldProbeTcpTls(p.proto, security)) {
             val sni = net?.optJSONObject(if (security == "tls") "tlsSettings" else "realitySettings")?.optString("serverName") ?: p.host
             val t0 = System.nanoTime()
             line(try {
@@ -68,8 +73,9 @@ object Diagnostics {
                     line("4. HEAD ${HeadProbe.plain(url)} через сервер: " + if (r.ms >= 0) "${r.ms} мс" else "нет ответа (${r.note})")
                 }
                 requireDiagnosticActive(allowed)
-                val tail = runCatching { log.readLines().filter { it.isNotBlank() }.takeLast(8).joinToString("\n") { it.replace(Regex("^\\d{4}/\\d\\d/\\d\\d "), "").take(220) } }.getOrDefault("")
-                if (tail.isNotBlank()) { line("Лог Xray:"); line(tail) }
+                val excerpt = runCatching { DiagnosticLogTail.read(log) }.getOrNull()
+                if (excerpt?.cropped == true) line("Показан ограниченный хвост журнала Xray (до 64 КиБ).")
+                if (excerpt != null && excerpt.text.isNotBlank()) { line("Лог Xray:"); line(excerpt.text) }
             }
             if (!started) line("4. Xray не запустился или сокет не создан")
         } catch (e: java.util.concurrent.CancellationException) { throw e }

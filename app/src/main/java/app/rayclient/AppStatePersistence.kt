@@ -68,7 +68,12 @@ internal object AppStatePersistence {
         field("apps")?.let(::strings)
         field("presets")?.let(::strings)
         field("rules")?.let(::rules)
-        field("profiles")?.let(::profiles)
+        // Startup and profile loading feed this index into the three routing strategies.
+        // Reject malformed copies rather than silently changing routing policy.
+        values["ds"]?.let { require(it is Int && it in 0..2) }
+        field("profiles")?.let { raw ->
+            require(profiles(raw).all { it.ds in 0..2 })
+        }
         field("scen")?.let(::scenarios)
     }
 
