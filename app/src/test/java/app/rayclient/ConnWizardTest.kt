@@ -27,13 +27,25 @@ class ConnWizardTest {
         assertEquals(WState.WARN, ConnWizard.permissionStep(false).state); assertEquals(WState.WARN, ConnWizard.backgroundStep(false).state); assertEquals(WState.OK, ConnWizard.backgroundStep(true).state)
     }
 
+    @Test fun autoServerDoesNotCertifyUnmeasuredAddressOrPort() {
+        val steps = listOf(ConnWizard.networkStep(true, true, false), ConnWizard.permissionStep(true),
+            ConnWizard.clockStep(true, now), ConnWizard.backgroundStep(true), ConnWizard.serverStep(true),
+            ConnWizard.autoServerStep())
+        assertEquals(WState.WARN, steps.last().state)
+        assertTrue(steps.last().detail.contains("не проверялись"))
+        val report = ConnWizard.format(steps)
+        assertFalse(ConnWizard.hasCause(report))
+        assertTrue(report.contains("Явной причины не найдено"))
+        assertFalse(report.contains("адрес и порт сервера в порядке"))
+    }
+
     @Test fun verdictNamesTheFirstFailureThenWarnings() {
         val steps = listOf(ConnWizard.networkStep(true, true, false), ConnWizard.permissionStep(false), ConnWizard.dnsStep(false, 0), ConnWizard.tcpStep(false, 0, false))
         assertTrue(ConnWizard.verdict(steps).startsWith("Причина: адрес сервера"))
         val warnOnly = listOf(ConnWizard.networkStep(true, true, false), ConnWizard.backgroundStep(false))
         assertTrue(ConnWizard.verdict(warnOnly).startsWith("Явной причины не найдено")); assertTrue(ConnWizard.verdict(warnOnly).contains("экономия заряда"))
         val allOk = listOf(ConnWizard.networkStep(true, true, false), ConnWizard.permissionStep(true), ConnWizard.serverStep(true), ConnWizard.tcpStep(true, 20, false))
-        assertTrue(ConnWizard.verdict(allOk).startsWith("Сеть, разрешение"))
+        assertTrue(ConnWizard.verdict(allOk).startsWith("Проверенные шаги не выявили проблем"))
     }
 
     @Test fun formatListsEveryStepAndTheVerdict() {
